@@ -1,0 +1,9 @@
+_build/
+_opam/
+
+# Nix
+.direnv/
+result
+*.o
+*.s
+*.install
