@@ -66,12 +66,12 @@ check_source() {
   fi
 }
 
-# The documentation and website checks pass their own examples in here.
+# The grammar doesn't have to parse the design sketches in examples/future.
 while IFS=$'\t' read -r path category _; do
   test "${path}" != path || continue
   case "${category}" in
     future) continue ;;
-    frontend|native|reject) expected=accept; class=supported ;;
+    frontend|native|reject|program|trap|abi) expected=accept; class=supported ;;
     *) fail "unknown conformance category ${category} for ${path}" ;;
   esac
   check_source "${project_root}/${path}" "${expected}" "${class}: ${path}"
