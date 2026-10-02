@@ -22,8 +22,8 @@ and t =
   | Scalar of scalar
   | StorageSlice of scalar * scalar    (** stored element, traversal rack domain *)
   | CompoundScalar of compound
-  | Stack of ident * field list        (** SoA struct type *)
-  | Pack of ident * field list         (** collection of stacks *)
+  | Pack of ident * field list        (** SoA struct type *)
+  | Stack of ident * field list
   | Single of ident * field list       (** all-scalar struct *)
   | Mask                               (** boolean vector (tine result) *)
   | Fun of t list * t
@@ -118,8 +118,8 @@ let rec show_concise = function
   | StorageSlice (stored, domain) ->
       show_concise (Scalar stored) ^ " storage viewed by " ^ show_concise (Rack domain)
   | CompoundScalar c -> show_compound c
-  | Stack (name, _) -> name ^ " stack"
   | Pack (name, _) -> name ^ " pack"
+  | Stack (name, _) -> name ^ " stack"
   | Single (name, _) -> name ^ " single"
   | Mask -> "mask"
   | Fun (args, ret) ->
