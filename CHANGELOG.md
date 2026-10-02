@@ -5,6 +5,14 @@ set and website. Releases before 1.0 may still change the source language and
 the binary boundaries between versions. A design in the documentation gets a
 version only when the compiler implements it and the tests cover it.
 
+## 0.5.0-beta
+
+- Rakes end with `sweep:`, without `return`.
+- `slow { ... }` is a scoped scalar escape in runs and slow functions, with
+  loops, calls, state, memory views and a scalar result. Rack values can't
+  cross it.
+- Tree-sitter and the browser tutorial support slow blocks.
+
 ## 0.4.0-beta
 
 ### Language and compiler
