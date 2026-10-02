@@ -5,6 +5,22 @@ set and website. Releases before 1.0 may still change the source language and
 the binary boundaries between versions. A design in the documentation gets a
 version only when the compiler implements it and the tests cover it.
 
+## 0.6.0-beta
+
+- Float scratches and rakes now compile for SSE2 and AVX-512F as well as AVX2
+  and NEON.
+- `native` picks the best of AVX-512F, AVX2 with FMA, and SSE2 on x86. There's
+  no fused multiply-add in SSE2, so you can't use `fma` there.
+- You don't write `return` in a scratch any more. It ends with its result.
+  Tines say `means` where they used to say `when`. You'll have to change your
+  code for both of these.
+- You can look at the kernels for all five vector profiles in the browser
+  tutorial.
+- A line with nothing but a comment on it no longer splits a function in two
+  in Tree-sitter.
+- The introduction goes through the notation in order, and the reference page
+  is now called Primitives, operations, and targets.
+
 ## 0.5.0-beta
 
 - Rakes end with `sweep:`, without `return`.

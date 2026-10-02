@@ -1,6 +1,4 @@
-(** Virtual-register machine IR for the x86-64 AVX2+FMA profile.
-
-    Every value in this IR occupies one YMM register.  Destructive FMA form
+(** Machine IR for the x86 targets. Every value takes one whole vector register.
     Register allocation picks the form of each FMA. *)
 
 type vreg = int

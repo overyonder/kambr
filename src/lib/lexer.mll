@@ -20,7 +20,7 @@ let () = List.iter (fun (k, v) -> Hashtbl.add keywords k v) [
 
   ("crunch", CRUNCH); ("rake", RAKE); ("run", RUN);
 
-  ("tine", TINE); ("when", WHEN);
+  ("tine", TINE); ("means", MEANS);
   ("through", THROUGH); ("sweep", SWEEP);
   ("else", ELSE); ("into", INTO); ("return", RETURN); ("yield", YIELD);
   ("in", IN);
@@ -195,7 +195,7 @@ let show_token = function
   | MASK -> "MASK" | STACK -> "STACK" | PACK -> "PACK"
   | CRUNCH -> "CRUNCH" | RAKE -> "RAKE" | RUN -> "RUN"
   | TINE_REF s -> Printf.sprintf "TINE_REF(%s)" s
-  | TINE -> "TINE" | WHEN -> "WHEN"
+  | TINE -> "TINE" | MEANS -> "MEANS"
   | THROUGH -> "THROUGH" | SWEEP -> "SWEEP" | ELSE -> "ELSE" | INTO -> "INTO"
   | RETURN -> "RETURN" | YIELD -> "YIELD"
   | IN -> "IN" | FOR -> "FOR" | USING -> "USING"
