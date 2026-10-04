@@ -5,6 +5,117 @@ set and website. Releases before 1.0 may still change the source language and
 the binary boundaries between versions. A design in the documentation gets a
 version only when the compiler implements it and the tests cover it.
 
+## 0.7.0
+
+### Language
+
+- `crunch` is now called `scratch`, so you'll have to change your code. A
+  `pack` is one record, and `stack PackType { field: column }` makes a stack
+  of them out of columns you've already got.
+- You can write a tine outside a comb and use it from several of them. You
+  give it a type for each rack and uniform it takes.
+- `gaps` gives you every lane that a tine or a longer mask left out.
+- You don't have to write an `else` on a `through` block any more. If you
+  leave it out, the lanes it skipped have no value, and you'll get an error if
+  you try to read one.
+- A sweep can do without `_` when the other arms cover every lane.
+- `<true>` and `<false>` are Boolean uniforms.
+- In a mask, an integer literal can be anything its type can hold, so with
+  `u32s` you can go up to 4294967295. Literals in a call are checked against
+  the parameter.
+- You can use a uniform on either side of an integer `min`, `max` or bitwise
+  operation.
+
+### Integer racks
+
+- `i32s` and `u32s` now have wrapping arithmetic, bitwise operations,
+  `bit_andnot`, signed and unsigned comparisons, `min` and `max` on SSE2,
+  AVX2, AVX-512F and NEON. `i32s` also has `abs` and negation.
+- Shifts take a literal from 0 to 31, or a runtime `u32` that wraps at 32.
+- Shuffles, `extract` and `insert` with literal indices work on the four
+  physical profiles, but not in native streams yet.
+- `sum`, `product`, `minimum`, `maximum` and their `scan_` forms accept `i32s`
+  and `u32s` on every CPU profile.
+- `bitcast` between `f32s`, `i32s` and `u32s` keeps every bit.
+
+### Float racks
+
+- `abs`, `floor`, `ceil`, `trunc`, `nearest`, `min` and `max` work on SSE2,
+  AVX2, AVX-512F and NEON. `min` and `max` keep NaNs and signed zeros.
+- Shuffles, `extract` and `insert` with literal indices work on the four
+  physical profiles.
+- Comparison masks have `all`, `any` and `bitmask` on the four physical
+  profiles.
+- NEON has the float reductions and inclusive scans.
+- Floating-point control state is unchanged in native code.
+
+### Uniforms and conditions
+
+- Native register kernels can take `f32`, `i32`, `u32` and C `bool` uniforms
+  and calculate with them. Floats round to binary32 at each step and integers
+  wrap at 32 bits. Arithmetic under a partial lane mask doesn't work yet.
+- On the four physical profiles, a conditional can choose a whole rack from a
+  comparison of uniforms or a Boolean uniform, including the result of `all`
+  or `any`. Conditions can use `and`, `or` and `not`.
+
+### Conversions
+
+- `to_u32`, and `to_f32` from `u32s`, compile on all five CPU profiles.
+- Signed `to_f32` and `to_i32` compile on SSE2, AVX2, AVX-512F and NEON.
+- Float-to-integer conversions round to nearest even, saturate and turn NaN
+  into zero.
+
+### Native streams
+
+- Native streams traverse stacks on SSE2, AVX2, AVX-512F and NEON, reading one
+  to four same-width `f32`, `i32` or `u32` columns, with guarded partial racks.
+- `widen` reads `i8`, `i16`, `u8` and `u16` columns into 32-bit racks.
+- A stream can update one column in place or write one column to a separate
+  destination stack.
+- Counts can be `i32` or `i64`, and up to eight `f32` uniforms and any `i32`,
+  `u32` or `bool` uniforms follow the count.
+- Stream bodies support local rack assignments, arrays of rack locations and
+  unrolled `repeat`.
+- Runtime-counted inner loops, cross-lane operations and general native runs
+  remain work in progress.
+
+### Slow code and C
+
+- You can now build a program that's nothing but slow code. It goes through your
+  platform's C compiler and comes out as an x86-64 or AArch64 object, and C can
+  call its public functions.
+- You can mix slow code with kernels as well. Rake still picks the
+  instructions, and they go in the C file as assembly.
+- C unions work if they come from a header. So do opaque typedefs, as long as
+  they're behind a pointer, and `ptr const T` if you only want to read.
+- There are typed C function pointers now, so you can pass a callback to C with
+  `addr(function)`. If you call a null one, it traps.
+- `main` can take `argc: i32, argv: ptr ptr u8`. When you're using the
+  interpreter, put the arguments after `--`.
+- Every thread has its own slow frames now. We put the big locals in an arena,
+  so it's fine to call an exported function from a thread that hasn't got much
+  stack.
+- If a C struct has a pointer in it, we check the field against
+  `sizeof(void *)`.
+
+### WebAssembly
+
+- Object verification accepts narrower comparisons and extending multiplies
+  when column types and literals bound the operands.
+- Uniform choices, partial stores and unsigned comparisons stay packed, so the
+  strict object verifier accepts them.
+- Generated C no longer clashes with C keywords or its own temporaries.
+
+### Tools
+
+- `--emit-c` writes C for WebAssembly, native whole programs and native
+  kernels. `--emit-asm` writes assembly for kernels on physical targets.
+- The interpreter takes a target profile for its `f32` rack width. It clamps
+  floats that are out of range when converting to integers, keeps negative
+  zero in `nearest`, and pointers see later writes.
+- The package's tests don't need the target assemblers or disassemblers any
+  more.
+
 ## 0.6.0-beta
 
 - Float scratches and rakes now compile for SSE2 and AVX-512F as well as AVX2

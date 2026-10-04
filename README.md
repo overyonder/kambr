@@ -134,7 +134,7 @@ Run `rakec --help` for all modes, `rakec --print-targets` for profiles and
 
 ## Upgrading from Rake
 
-Release: 0.6.0-beta
+Release: 0.7.0
 
 To move from Rake 0.7 to Rake 0.8.0, rename `.rk` files to `.rk`, change
 `rake` declarations to `comb` and invoke `rakec`. See

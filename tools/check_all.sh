@@ -18,7 +18,7 @@ run() {
   "$@"
 }
 
-run "build" dune build -j "${KAMBR_BUILD_JOBS:-1}"
+run "build" dune build -j "${RAKE_BUILD_JOBS:-1}"
 run "capabilities" bash test/capability_profile_test.sh
 if "$check_website"; then
   run "version numbers" bash tools/check_version.sh
@@ -27,9 +27,9 @@ else
 fi
 run "language tests" bash test/conformance_test.sh
 run "documentation examples" bash tools/check_documentation_examples.sh
-run "unit tests" dune runtest -j "${KAMBR_BUILD_JOBS:-1}" --force
-run "native objects" dune build -j "${KAMBR_BUILD_JOBS:-1}" @runtest-native --force
-run "WebAssembly objects" dune build -j "${KAMBR_BUILD_JOBS:-1}" @runtest-wasm --force
+run "unit tests" dune runtest -j "${RAKE_BUILD_JOBS:-1}" --force
+run "native objects" dune build -j "${RAKE_BUILD_JOBS:-1}" @runtest-native --force
+run "WebAssembly objects" dune build -j "${RAKE_BUILD_JOBS:-1}" @runtest-wasm --force
 run "target profiles" bash test/target_profile_test.sh
 run "AVX2" bash test/native_backend_test.sh
 run "every target against the interpreter" bash test/native_runtime_test.sh

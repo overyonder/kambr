@@ -1,7 +1,8 @@
 _build/
 _opam/
-
-# Nix
+target/
+/out/
+.build/
 .direnv/
 result
 *.o
