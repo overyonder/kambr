@@ -48,8 +48,7 @@ slow main() -> i32:
 
 ## Process arguments
 
-`slow main` takes either no parameters or an argument count and a pointer to
-byte strings:
+`slow main` accepts either no arguments or an argument count and a pointer to byte strings:
 
 <!-- rake-check: run 1 -->
 ```rake
@@ -59,16 +58,9 @@ slow main(argc: i32, argv: ptr ptr u8) -> i32:
   return 255
 ```
 
-`argc` includes the program at `argv[0]`, each string ends with a zero byte,
-and `argv[argc]` is a null pointer. A UTF-8 character may occupy several
-bytes. Pointer indexing is `unchecked`, so the program needs to stay within
-the argument count and each string's bounds.
+`argv[argc]` is a null pointer. The strings are zero-terminated byte strings. The strings may have multi-byte characters, encoded as UTF-8. The program must not exceed the array bounds or the string bounds. argc includes the program name at `argv[0]`.
 
-The emitted entry is C's `int main(int argc, char **argv)`, which needs the
-platform C runtime, or WASI libc on WebAssembly. It passes `main` a copy of
-the pointer array, freed when `main` returns, so don't retain the array's
-address beyond the call. In `rakec --interpret`, `argv[0]` is the input file
-path, and the browser interpreter supplies `program` and no other arguments.
+This produces C's `int main(int argc, char **argv)`, which requires the C runtime library on the platform (or WASI libc on WebAssembly). It passes `argc` and `argv` as a copied array to `main`, and frees this when `main` exits, so don't use the pointer to this array beyond the `main` call. For `rakec --interpret` `argv[0]` is the name of the input file, and for the browser interpreter, it passes only the program and no other arguments.
 
 ## An example
 
@@ -103,10 +95,7 @@ slow main() -> i32:
 
 ## Slow blocks
 
-`slow {` enters scalar code and `}` returns to the enclosing mode. A block
-can contain scalar loops, calls, records, arrays and access to module state.
-Its last expression produces its scalar value, while a final semicolon or no
-final expression produces nothing.
+`slow {` enters scalar code and `}` returns to the surrounding mode. The block may contain scalar loops, calls, records and arrays, and access to module state. The last expression in the block determines the scalar result, or there is no result if the block ends in a semicolon or no expression.
 
 <!-- rake-check: run 22 -->
 ```rake
@@ -127,26 +116,13 @@ slow main() -> i32:
   return shifted[0] + shifted[1] + shifted[2] + shifted[3]
 ```
 
-Inside the block, `steps` is a bare scalar name, and outside it `<offset>`
-explicitly broadcasts the result.
+Inside the block, steps is simply a scalar name. Outside the block, `<offset>` explicitly broadcasts the result.
 
-Blocks have lexical scope and may nest. Their locals end at `}` and can't
-shadow an enclosing binding, although sibling blocks may reuse a name. A block
-inside a slow function shares that function's mutable locations. A block in a
-run can read the run's uniforms and scalar-element views and write a mutable
-view, but it can't refer to a rack, mask, rack array or stack column. Block
-results are scalar or void, so no local array, record or borrowed view
-escapes.
+A block has lexical scope and can be nested. Its locals are terminated by } and cannot shadow any binding from a surrounding block; sibling blocks can re-use a name. A block within a slow function can use the same mutable locations. A block within a run can use the run's uniforms and scalar-element views, and can write to a mutable view. It cannot access a rack, mask, rack array or stack column. Because a block's result is always scalar or void, it cannot escape any local array, record or borrowed view.
 
-Semicolons separate statements on one line, as in
-`slow { let x = 2; x + 1 }`, which produces 3, and multiline bodies are
-indented like other Rake bodies. `slow {}` is empty. A `return` inside a slow
-function's block returns from that function. Runs have no early `return`, and
-in a run, `break` and `continue` inside a block refer only to scalar loops
-inside that block.
+Statements within the same line are separated by semicolons, as in `slow { let x = 2; x + 1 }` which gives 3. For multiline bodies, indentation is the same as other Rake bodies. `slow {}` is an empty block. Inside a slow function's block, a return statement returns from the slow function. There is no early return from a run. Inside a run, break and continue statements within a block only apply to scalar loops within that block.
 
-Scratches, rakes and fused regions reject slow blocks. Blocks and whole
-programs with memory runs compile for WebAssembly only.
+Slow blocks are not allowed within scratches, rakes, or fused regions. Blocks and entire programs containing memory runs will only compile to WebAssembly.
 
 ## Definitions
 
@@ -272,10 +248,7 @@ count, columns, moves and copies. Slow functions can't take or return stacks.
 | `return`, `return e` | leave the function |
 | `e` | a call evaluated for its effect |
 
-A name is bound once in its scope and can't shadow an enclosing binding or a
-module definition. A counted loop's index is `i32` unless declared otherwise.
-Its step needs to be positive, and the loop stops at the bound without
-stepping past it, so the index can't overflow.
+A name is only bound once in scope and cannot shadow a module definition or a binding in an enclosing scope. The index of a counted loop is `i32` by default (it can be explicitly changed). It must be a positive step and the loop terminates at the upper bound, not including it. Therefore it cannot overflow.
 
 ## Expressions
 
@@ -429,25 +402,15 @@ parameters are uniform and its result is a scalar.
 
 ## The explicitness rules
 
-- Slow code can't name, hold, pass or return a rack, mask or rack array.
-- Slow code reaches vector work only by calling a run, or a scratch or rake
-  with uniform parameters, and every scalar that becomes a rack is marked
-  `<...>` at the call. A `<...>` mark anywhere else in slow code is an error.
-- Outside a slow block, vector code can't call slow code or an extern, and
-  can't read module state.
-- Inside vector code, uniform scalars are marked at their declaration and
-  use, broadcasts are explicit, and a computation that can't stay in the
-  target's racks is rejected.
-- A run may keep a rack alive across a slow block, but the block can't
-  capture it or turn it into scalar lanes.
-- Slow code can't appear in a fused binding.
-- Slow code's `if` is scalar control flow around vector calls and never
-  selects lanes, which remains the job of tines, `through`, sweeps and mask
-  `if`s.
+- Slow code can not name, hold, pass or return a rack, mask or rack array.
+- Slow code can only get at vector work by calling a run, or a scratch or rake with uniform parameters, and all scalar that gets converted to a rack is tagged `<...>` at the call. A `<...>` tag anywhere else in slow code is an error.
+- Outside a slow block, vector code cannot call slow code or an extern, or access module state.
+- Inside vector code, uniform scalars are tagged at declaration and use, broadcasts are explicit, and a computation that cannot fit in the target's racks is rejected.
+- A run can hold a rack alive across a slow block, but it cannot be captured or converted to scalar lanes in the block.
+- Slow code cannot appear in a fused binding.
+- Slow code's if is scalar control flow around vector calls, and never lane selection, which is still the province of tines, through, sweeps and mask ifs.
 
-Scratches, rakes and runs in a whole program get the same selection, C
-emission, checks and object verification as in any other program, and slow
-code is plain C beside them.
+Scratches, rakes and runs in an entire program are subject to the same selection, C emission, checking and object verification as they would be in any other program, and slow code is just plain C around them.
 
 ## Executable semantics
 
@@ -461,35 +424,13 @@ implementation there, so programs that call C are tested through C.
 
 ## The C unit
 
-Ordinary slow functions have external C linkage, including on WebAssembly, so
-independently compiled C can call them. A parameterless entry is
-`int main(void)`. Records, arrays and views are structs, state and embedded
-data are statics, and each run is an external, never-inlined `void` function.
-Checked operations call `__builtin_trap`.
+Slow functions are C functions (with C linkage, even on WebAssembly) and thus callable from any other C code you might have compiled. The entry point with no arguments is `int main(void)`. Arrays, views and records are structs. Static data holds state and embedded data. Each run is an external, never-inlined `void` function. Checked operations invoke `__builtin_trap`.
 
-On the native path, slow functions use the platform C ABI. Scalar and pointer
-arguments pass by value, array and record arguments are borrowed pointers, and
-record results return by value. Header-backed records and unions keep their C
-layout, including native pointer widths and padding. Module state is
-process-wide and needs the caller's usual synchronization when several
-threads use it.
+On native targets, slow functions follow the C ABI for the target platform: Arguments of scalar type or pointer type are passed by value. Array arguments and record arguments are borrowed pointers. Record return values are returned by value. Records and unions with a backing header preserve their C representation, including native size of pointers and padding. Module state is process-wide and must be synchronized by the caller in the usual way if accessed by multiple threads.
 
-A slow block in a run becomes a never-inlined scalar helper that takes
-captured uniforms as scalars and captured views as pointer/count pairs, so
-the run needs no C stack frame.
+A slow block in a run becomes a never-inlined scalar helper function which takes scalar arguments for captured uniform values and pointer/count arguments for captured view values; thus the run does not require a C stack frame.
 
-A slow function's aggregate locals form one frame. Frames of at most 256
-bytes stay on the host stack, and larger ones use Rake's bounded arena, which
-lives in linear memory on WebAssembly and is thread-local on native targets.
-On WebAssembly this keeps large locals off the C stack, because wasm-ld places
-its default 64 KiB stack after static data, where an overflow would overwrite
-that data without a trap.
-`RAKE_FRAME_BYTES` sets its capacity, 4 MiB unless defined otherwise when
-compiling the C, and alignment padding counts against it. Each call releases
-its frame on normal return, after copying any returned value. Running out of
-capacity or failing to allocate a thread's arena traps. Nonlocal exits such as
-C `longjmp` bypass frame cleanup and are unsupported across active Rake
-frames.
+All aggregate local variables of a slow function together constitute a single stack frame. Frames of up to 256 bytes are allocated on the host stack; larger ones are allocated in Rake's bounded arena, which on WebAssembly is linear memory; on native targets the arena is thread-local. On WebAssembly this avoids large locals on the C stack; wasm-ld places the stack (default size 64 KiB) after static data, so an overflow would write over that static data, without trapping. `RAKE_FRAME_BYTES` sets the size of the arena (4 MiB by default if not overridden when compiling the C), including alignment padding. Each frame is released on normal return from the call, copying back any returned value. Exceeding the capacity of the arena or not being able to allocate one for the current thread causes a trap. Non-local exits like C longjmp do not clean up frames; such exits are not supported between active Rake frames.
 
 ## Verification
 

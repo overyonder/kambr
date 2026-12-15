@@ -1,9 +1,6 @@
 # Reductions and scans
 
-A reduction combines every lane of a rack into one scalar. A scan returns a
-rack whose lane `i` holds the reduction of lanes 0 to `i`. Both are spelled
-as identifiers rather than operators, so they're easy to find in code and to
-read aloud.
+A reduction reduces all lanes of a rack to a scalar, and a scan produces a rack with the reduction of lanes 0 through i in lane i. The names are identifiers, not operators, so they're easy to locate in code and say out loud.
 
 | Form | Operand | Result | Each step |
 | --- | --- | --- | --- |
@@ -25,12 +22,9 @@ read aloud.
 | `scan_product(x)` | `i32s` / `u32s` | same rack type | wrapping 32-bit multiplication |
 | `scan_minimum(x)` / `scan_maximum(x)` | `i32s` / `u32s` | same rack type | signed / unsigned extrema |
 
-Nothing converts an operand to fit. `extract(x, lane)`, defined in [primitives, operations, and targets](01_primitives_operations_and_targets.md),
-also turns a rack into a scalar.
+Nothing converts an operand to fit. `extract(x, lane)` in [primitives, operations, and targets](01_primitives_operations_and_targets.md) also turns a rack into a scalar.
 
-A scratch can return a reduction's scalar, and in a run `let <x: T> = ...`
-binds one as a uniform. This WebAssembly run computes the spread once, then
-broadcasts it into the output rack:
+A scratch can produce the scalar from a reduction, and a run can bind that as a uniform with `let <x: T> = ...`. This WebAssembly run computes the spread once, and then broadcasts it to all lanes of the output rack:
 
 <!-- rake-check: run 103 -->
 ```rake
@@ -53,8 +47,7 @@ slow main() -> i32:
   return i32(sums[3] * 10.0 + width[0])
 ```
 
-Register kernels also accept arithmetic on uniform results, so subtracting a
-rack's minimum from its maximum produces one `f32` value:
+Register kernels can also perform arithmetic on uniform results, so you can produce a single `f32` value by subtracting the minimum value in a rack from its maximum:
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -69,42 +62,22 @@ scratch negative_total(values: f32s) -> f32:
   -sum(values)
 ```
 
-`f32` uniforms support addition, subtraction, multiplication and division,
-with a binary32 rounding at each step, while `i32` and `u32` support wrapping
-addition, subtraction and multiplication. When the scalar meets a rack, mark
-it as a uniform, as `<offset>` is above. Unary minus also accepts `f32` and
-`i32` uniforms. Float negation flips the sign bit, preserving zero signs and
-NaN payloads, and signed negation wraps, so negating −2147483648 gives
-−2147483648. Arithmetic under a partial lane mask, including inside a masked
-stack run, remains WIP* (*work in progress*).
+Arithmetic is defined on `f32` uniforms as addition, subtraction, multiplication and division, with rounding each step using binary32, and on `i32` and `u32` as wrapping addition, subtraction and multiplication. When a scalar meets a rack, it's tagged as a uniform, as with `<offset>` above. You can also use unary minus on `f32` and `i32` uniforms. Float negation inverts the sign bit and preserves zero signs and NaN payloads, and signed negation wraps (so negating −2147483648 yields −2147483648). Arithmetic is WIP (work in progress) under a partial lane mask (including within a masked stack run).
 
 ## Lane order
 
-For a float rack `x` of `N` lanes:
+For float rack x of N lanes:
 
 ```text
 p[0] = x[0]
 p[i] = step(p[i - 1], x[i])    for i from 1 to N - 1
 ```
 
-A reduction returns `p[N - 1]`, and a scan returns `p[0]` to `p[N - 1]`, so
-every scan is inclusive. The fold always runs from lane 0 upwards. No
-implementation may use a tree, reassociate, contract, or keep a wider
-intermediate, so each addition and multiplication rounds to binary32 in turn.
-A rack always has lanes, so there's no empty case and no identity value.
+A reduction produces `p[N - 1]` and a scan produces `p[0]` to `p[N - 1]` (each scan is inclusive). The fold is always from lane 0 to higher. No implementation is allowed to use a tree or reassociate, contract, or store a larger intermediate value (each addition and multiplication are rounded to binary32, in that order). Racks always have lanes (no empty case, no identity value).
 
-Mask reductions use associative bitwise operations, so their implementation
-may combine lane groups in a tree. `all` and `any` give the same truth value
-in any order, and `bitmask` preserves each lane's bit position.
+For mask reductions, the associative bitwise operations allow a tree combination of lane groups in an implementation. `all` and `any` give the same truth value regardless of order, and `bitmask` preserves the bit position of each lane.
 
-Integer addition and multiplication wrap modulo 2³², including on signed
-inputs, and integer extrema keep the input's signed or unsigned ordering.
-These operations are associative, so an implementation can combine lane
-groups in a tree without changing the result. A reduction includes every
-lane, including values across the subdivisions of an AVX register. For a rack
-holding `[2, 3, 1, 4]`, `scan_sum` gives `[2, 5, 6, 10]`. Each call starts a
-new prefix at lane 0, and carrying a running prefix from one rack to the next
-is separate work, in a general run's loop.
+For integer add and mult, wrapping is modulo 2³² (even for signed values), and extrema preserve the ordering of the input (signed or unsigned). These operations are also associative, allowing tree combination of lane groups in an implementation without changing the result. A reduction will include all lanes (values from divisions in an AVX register). For `[2, 3, 1, 4]`, `scan_sum` will give `[2, 5, 6, 10]`. Each invocation begins a new prefix from lane 0; carrying forward the running prefix is separate work (in a general run's loop).
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -123,28 +96,19 @@ scratch best_so_far(scores: i32s) -> i32s:
 
 ## Floating-point minimum and maximum
 
-For floats, each step of `minimum`, `maximum`, `scan_minimum` and `scan_maximum`:
+For floats, the minimum, maximum, `scan_minimum` and `scan_maximum` steps each
 
-1. returns the quiet NaN `0x7fc00000` when either operand is NaN,
-2. for two zeros, returns −0 from `minimum` when either is −0, and from
-   `maximum` only when both are,
-3. otherwise returns the smaller or larger operand, and the left one when
-   they are equal.
+1. return the quiet NaN `0x7fc00000` if either argument is NaN,
+2. when both arguments are zero return -0 for minimum if either is -0, and for maximum only if both are,
+3. otherwise return the smaller or larger argument, and the left one if they are equal.
 
-Once a NaN enters, every later prefix and the reduction are that NaN. A
-backend can't use a machine minimum or maximum directly where its NaN or
-signed-zero rule differs.
+Once you've got a NaN in, all the following prefixes and the reduction are that NaN. The backend can't just use a machine minimum or maximum directly where the NaN or signed-zero rules differ.
 
 ## Restrictions and profiles
 
-Each lane of a reduction or scan depends on the others, so neither can run
-under a mask. They're rejected in a `through` block and in a stack run, where
-the tail's mask would apply. They're also outside fused bindings, because a
-reduction leaves the rack and a scan orders its lanes.
+All lanes of a scan or reduction are dependent and therefore can't be executed under a mask. This means they fail a through block and a stack run, since the mask of the tail would apply to them, and they fall outside fused bindings, since a reduction exits the rack and a scan determines its lanes.
 
-Every profile supports the reductions, scans and mask reductions on `f32s`,
-`i32s`, `u32s` and float masks. Scans and reductions at other integer widths
-remain WIP*.
+All profiles implement scans, reductions and mask reductions on `f32s`, `i32s`, `u32s` and float masks. Other integer widths for scans and reductions are WIP.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -160,25 +124,8 @@ scratch running_total(values: f32s) -> f32s:
 | `aarch64-neon` | 3 steps, each broadcasting the next lane with `dup` before full-width arithmetic, with `ins` placing a scan's prefix | 2 stages |
 | `wasm-simd128` | 3 steps, each moving a lane into place with `i8x16.shuffle` | `all` and `any` as `all_true` and `v128.any_true` |
 
-The x86 steps use shuffles, permutations, blends and packed arithmetic. Where
-a machine minimum or maximum handles NaN differently, a comparison afterwards
-selects `0x7fc00000`. NEON uses a quiet comparison after `fmin` or `fmax`,
-while `wasm-simd128` follows `f32x4.min` or `f32x4.max` with an `f32x4.ne`
-self-comparison of each operand, a `v128.or` and a `v128.bitselect`, because
-WebAssembly leaves a NaN result's payload unspecified.
+x86 steps use shuffles, permutations, blends and packed arithmetic. Where the machine minimum or maximum differs in its treatment of NaN, a comparison is used afterwards to select `0x7fc00000`. NEON uses a quiet compare after fmin or fmax, and `wasm-simd128` has `f32x4.min` or `f32x4.max`, followed by `f32x4.ne` self-comparisons of each operand, a `v128.or` and a `v128.bitselect`, since WebAssembly doesn't define the payload of a NaN result.
 
-Mask reductions combine with AND for `all` and OR for `any`, then a vector
-mask converts the result to zero or one. `bitmask` first gives each true lane
-its bit weight, then combines the weights with OR. Integer reductions combine
-disjoint lane groups with full-width shuffles and packed arithmetic or
-extrema. Integer scans combine prefixes at distances 1, 2, 4 and 8 as the
-rack width requires, filling the initial lanes with the operation's neutral
-value and carrying prefixes across AVX register subdivisions.
+Mask reductions are ANDed for all and ORed for any, and a vector mask converts this to one or zero. bitmask first gives each true lane a bit weight, and ORs these. Integer reductions shuffle the disjoint groups of lanes with full-width shuffles and packed arithmetic or extrema. Integer scans combine prefixes at distances 1, 2, 4 and 8 as the rack width demands, with the initial lanes being filled in with the neutral element of the operation and with prefix carries being propagated across subdivisions of AVX registers.
 
-Integer reductions introduce no scalar lane arithmetic. A float result
-returns in `xmm0` on x86 and in the low lane of `v0` on NEON, following
-AAPCS64, while integer and mask results cross into the C integer return
-register only once complete. The allocator counts NEON's intermediate
-registers and the mask reductions' one temporary vector register, and the
-object verifier permits lane transfers only in selected cross-lane
-functions.
+Integer reductions have no scalar lane arithmetic. The result of a float reduction is returned in `xmm0` on x86 and the low lane of `v0` on NEON, in line with AAPCS64, whereas the integer and mask results pass back into the C integer return register only when complete. The allocator takes into account the intermediate registers on NEON, and the one extra temporary vector register for the mask reductions, and the object verifier only allows lane transfers in the specified cross-lane functions.

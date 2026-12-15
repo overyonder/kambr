@@ -46,30 +46,15 @@ where while with
 
 ## Literals
 
-Integers are written in decimal or in hexadecimal with `0x`. A decimal
-literal up to 2^64 - 1 is accepted, and one above 2^63 - 1 is read as the bit
-pattern of a `u64`. Floats need a decimal point or an exponent: `1.0`, `2.`
-and `1e-3`. `true` and `false` are the Boolean literals. A string literal in
-double quotes gives a file after `from`, or passes text to a C function, and
-its escapes are kept as written for C to read.
+Integers are either decimal or prefixed `0x` hexadecimal. Decimals up to 2^64 - 1 are accepted, and one above 2^63 - 1 is interpreted as the bit pattern of a `u64`. Floats require a decimal point or exponent: `1.0`, `2.` and `1e-3`. `true` and `false` are the Boolean literals. A double-quoted string literal is a file name in a `from`, or a C string argument. Its escapes are preserved for the benefit of C.
 
-A minus sign before a literal makes it negative, and a minus sign between two
-operands subtracts, so `n-1` and `n - 1` mean the same. A literal's type comes
-from the value beside it or the type expected where it stands: in `x * 2`
-with `x` an `f32s`, the `2` is a float rack constant.
+A preceding minus makes the following literal negative. A minus between two operands means subtraction. `n-1` is identical to `n - 1`. The type of a literal is determined by the context in which it appears, or by the value next to it: `x * 2` where `x` is an `f32s` means the float rack constant 2.
 
-Three marks carry machine meaning:
+These three constructs have machine significance:
 
-- `<value>` is uniform, one scalar shared by every lane. The brackets appear
-  where a uniform is declared, as in `<scale: f32>`, and where it is used, as
-  in `<scale>`. They also mark literals and elements used as uniforms:
-  `<0.5>`, `<-1>`, `<config.limit>` and `<weights[i]>`, so a broadcast from a
-  scalar into a rack is always visible in the source.
-- `#active` is a tine, a named lane mask, with the `#` directly against the
-  name.
-- `| result <| expression` binds one stage of a fused computation. Read it
-  from right to left: the expression flows into `result`, and the leading
-  bar lines up consecutive stages.
+- `<value>` is uniform: a single scalar value broadcast to all lanes. The angle brackets appear when a uniform is declared, such as `<scale: f32>`, and used, such as `<scale>`. They also enclose literal and member values to be used as uniforms: `<0.5>`, `<-1>`, `<config.limit>` and `<weights[i]>`. The source code always makes explicit a broadcast from a scalar to a rack.
+- `#active` is a tine: a named lane mask. The # is adjacent to the name.
+- `| result <| expression` binds a computation stage into a fused expression. Think right to left: the expression is an input to the result, and the leading bar aligns multiple stages.
 
 ## Definitions
 

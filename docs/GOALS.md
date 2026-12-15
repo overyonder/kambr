@@ -24,12 +24,7 @@ WebAssembly runtime.
 
 ## Scalars are marked
 
-Plural types, such as `f32s`, are racks. Angle brackets mark a uniform scalar
-where it is declared and where it is used, so every broadcast from a scalar
-into a rack is visible, and a kernel full of brackets prompts the question of
-whether those values should vary by lane. The type checker rejects an
-implicit conversion between a scalar and a rack. `lanes`, the lane count, and
-`@`, the lane index, are reserved for later.
+Rack types such as `f32s` are plural. Angle brackets indicate a uniform scalar when declared and used. Thus all broadcasts from scalar to rack are visible. When a kernel is full of angle brackets you wonder whether the values should vary by lane. An implicit conversion from scalar to rack is not permitted by the type checker. lanes, the number of lanes, and @, the lane index, are reserved for later.
 
 ## Lane choices are masks
 
@@ -79,21 +74,11 @@ lists what each profile compiles.
 
 ## Data layout is explicit
 
-A `pack` describes one record. A `stack` collects those records in
-structure-of-arrays storage, and a stack run applies calculations to its
-whole columns while the compiler visits them a rack at a time. Layout
-conversions and memory operations are written in the source or set by a
-documented calling convention. A stack run's tail never reads or writes past
-the count.
+A pack is the description of one record. A stack is a collection of them in structure-of-arrays format and a stack run is the execution of computations over their entire columns as the compiler sees them rack by rack. Memory and format conversions are specified in the source or by documented calling conventions. The tail of a stack run does not read or write beyond the count.
 
-Stacks move into the run returning them, so every update is in place and a
-copy happens only where the source writes `copy`. A run selects records by
-masking, with `where`, or by compaction, with `compact`, and the kernel
-report shows the selection method on each target.
+Stacks are moved to the run that returns them and thus updates are always in place and copying is done only where the source code calls for it. A run may select records by masking, with where, or compaction, with compact, and the kernel report indicates which was used on which targets.
 
-Today: stack runs compile on SSE2, AVX2, AVX-512, NEON and `wasm-simd128`, and
-general runs over views on `wasm-simd128`. [Packs and
-runs](spec/02_packs_and_run.md) defines their boundaries and checked tails.
+Today: stack runs compile on SSE2, AVX2, AVX-512, NEON and `wasm-simd128`, general runs over views on `wasm-simd128`. [Packs and runs](spec/02_packs_and_run.md) define their boundaries and have checked tails.
 
 ## Scalar code stays scalar
 
@@ -127,27 +112,10 @@ them, and `--verify-native` checks the result.
 
 ## GPU work keeps its parallel structure
 
-A GPU rack will map its lanes onto a specified warp, wave or subgroup, so
-per-invocation arithmetic is the parallel work, and a hidden loop over the
-rack inside one invocation is forbidden. Uniform values, lane masks,
-collective participation, memory address patterns and synchronisation scopes
-will be explicit parts of the profile, and the compiler will verify the
-declared lane mapping and permitted control flow.
+For a GPU rack, the lanes will be mapped to a given warp, wave or subgroup, so per-invocation arithmetic is the parallel work, and you are not allowed to have a hidden loop over the rack per invocation. Uniformity of values, lane masks, collective participation, memory address patterns and synchronisation scopes will be explicit parts of the profile, and you will be able to check that the declared lane mapping and control flow allowed by the profile are respected at compile time.
 
-On NVIDIA, the same rule covers the tensor cores. A matrix product runs on
-tensor-core instructions or compilation fails, and `slow { ... }` marks one
-kept on the CUDA cores. A declared number format runs as itself, so a format
-the profile has no instruction for is rejected, never widened, and declaring a
-wider format than the values need, where a narrower one runs at the same
-speed, gets a warning. A fused region compiles to one kernel whose intermediate values stay
-in registers and shared memory.
+The same principle applies to tensor cores on NVIDIA: you will either run the matrix product with tensor core instructions, or your compilation will fail. `slow { ... }` marks a matrix product kept on the CUDA cores. The declared number format will be executed as such, so if you declare a number format that has no corresponding instruction in the profile you will be rejected (and never widened), and you will be warned if you declare a wider format than needed where a narrower one runs at the same speed. The fused region will compile as a single kernel, with all intermediate values kept in registers and shared memory.
 
-The initial NVIDIA PTX route leaves final register allocation and
-instruction scheduling to NVIDIA, then verifies the exact cubin. Register
-count, memory address structure and the absence of forbidden lowering can be
-checked, whereas occupancy, cache behaviour and elapsed time need
-measurement. Each resource policy has an explicit profile, and the compiler
-refuses a program that would need a different one.
+The initial NVIDIA PTX route postpones final register allocation and instruction scheduling to NVIDIA, and then checks the exact cubin. You can check register count, memory address structure, absence of forbidden lowering, but you need to measure occupancy, cache behaviour, elapsed time, etc. Every resource policy has its own explicit profile, and your program will be rejected if it requires a different one.
 
-Today: GPU support is a design. [GPU profiles](GPU.md) defines the first
-proposed NVIDIA profile, its artifact verifier and runtime boundary.
+Today: GPU support is a design. [GPU profiles](GPU.md) introduces the first proposed NVIDIA profile, its artifact verifier and runtime boundary.

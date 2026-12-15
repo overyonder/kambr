@@ -47,10 +47,7 @@ run advance(particles: stack Particle, <dt: f32>) -> stack Particle:
   } where #alive
 ```
 
-Inside a stack run, `particles.posx` is the whole `posx` column, and an
-expression over columns applies to every record. `step` takes racks, so the
-compiler calls it once per rack of records. The run's body has these forms,
-in source order:
+For a stack run, `particles.posx` is the whole `posx` column. Expressions on columns are done for each record, and `step` is a rack operation so it is called once for each rack of records. The run is composed of these forms in source order:
 
 | Form | Meaning |
 | --- | --- |
@@ -63,36 +60,19 @@ in source order:
 | `compact s where p` | keep only the records where `p` holds |
 | `compact s with { ... } where p` | replace the fields, then keep those records |
 
-The last statement specifies one stack parameter, `s`, whose pack is the
-declared result, and omitted fields keep their values. A replacement has the
-field's working rack type, so an `f32` field takes `f32s`. Replacing a byte or
-16-bit field is work in progress. `p` can be any predicate accepted by a
-rake's sweep, such as a local tine, `#alive(kill)` or
-`(#alive and #near) gaps`.
+The last form names a stack parameter, `s`, with pack the same as the declared result, and any omitted fields are unchanged. The replacement type is the working rack type for the field, so for an `f32` field the replacement would be `f32s`. Replacement for byte or 16-bit fields is still a work in progress. `p` may be any predicate on a rake sweep, including local tines, `#alive(kill)` or `(#alive and #near) gaps`.
 
 ### Masking and compaction
 
-`where` masks: the run computes the new fields for every record, and records
-outside the predicate keep their old values. The count doesn't change, so
-every later operation still visits the unselected records.
+`where` masks: All the records are updated to the new fields, and those not satisfying the predicate are left with the old values. Count is not changed, so all further operations still see the unselected records.
 
-`compact` removes: the selected records move to the front of each column in
-their original order, and the count becomes the number selected. A compaction
-rewrites every column, including unreplaced ones.
+`compact` removes: The selected records are moved to the front of each column in order, and count is set to the number selected. Compaction affects all the columns, replaced or otherwise.
 
-Compaction costs roughly the same per record, while masking carries
-unselected records through all the work that follows. The faster choice
-depends on how many records survive, and the compiler can't know that, so the
-source chooses. Every target compacts with vector instructions, such as
-`vcompressps` on AVX-512 and `i8x16.swizzle` by a table of selection bits on
-WebAssembly, and the [kernel report](#kernel-report) shows each build's
-method. Compacting a run whose widest column has 8 bits is work in progress
-on WebAssembly.
+Compaction is roughly the same cost per record, but masking drags along all the unselected records for the whole ride, so which is faster depends on the number that survive, which the compiler doesn't know so it is determined at source level. All targets use vector instructions for compaction, such as `vcompressps` on AVX-512 and `i8x16.swizzle` using a table of selection bits on WebAssembly, and the [kernel report](#kernel-report) shows which is used for each build. Compacting a run with 8 bits in the widest column is still a work in progress on WebAssembly.
 
 ### Several stacks
 
-A run can read stacks other than its result, with the same count as the
-result's stack:
+A run can also read other stacks in addition to the result, in the same counts as the result stack:
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -116,9 +96,7 @@ run roots(input: stack Samples, output: stack Roots) -> stack Roots:
   output with { root: safe_root(input.value) }
 ```
 
-The result's stack, `output`, moves into the run, and every other stack
-parameter is read only. A call traps before the run starts if the counts
-differ.
+The result stack, `output`, is pulled into the run, and all the other stack parameters are read only. If the counts are different then the call traps before entering the run.
 
 ## Moves and copies
 
@@ -219,23 +197,13 @@ to its endpoints, and for `to_u32` negative values become zero.
 
 ## Count and tail
 
-A stack of zero records runs nothing. A count that isn't a multiple of the lane
-count ends with a tail rack whose mask is `lane < count mod lanes`. Its memory
-transfers touch only existing records, using lane-sized loads and stores on
-WebAssembly and guarded or masked transfers on the native targets. In the tail
-a column's inactive lanes hold zero. Expressions run under the tail's mask,
-and inactive operands are made benign before exception-capable arithmetic.
+A stack of zero records does nothing. A count not a multiple of the lane count ends in a tail rack masked with `lane < count mod lanes`, which does guarded/masked load/store operations on the native targets, lane-sized on WebAssembly, accessing only existing records. The tail sets all inactive lanes of a column to zero. Expressions are evaluated with the tail mask, with inactive operands being made benign prior to exception-raising arithmetic.
 
-Each rack loads all its input columns before storing its results, so a
-replacement sees the record's values as they were.
+Racks load all of their input columns before storing their output, so a replacement sees the values in the record as they were.
 
 ## Kernel report
 
-A successful build that emits code ends with a report on standard error. It
-lists each run with the compiler's decisions: the domain and lanes, the
-columns read and written, whether the result is updated in place, the
-selection (every record, masked or compacted) and its method, and the tail's
-memory transfers. For example, an AVX2 build of the first example reports:
+If the build succeeds and produces code, the final message will be written to standard error. It will show the summary of the runs and the compiler decisions for each one: domain, lanes, read and written columns, update in place, selection (all records, masked, compacted) and selection method, memory transfers in the tail. For example, for the first example with AVX2 build we have:
 
 ```text
 rakec: kernel report for x86-avx2
@@ -302,18 +270,9 @@ call C, or read module state.
 
 ## Addressing
 
-In each counted loop, accesses whose index is affine in the loop index share
-one strength-reduced pointer for each view, stride and invariant base, and the
-index's constant term becomes the instruction's offset. A uniform used only in
-such accesses isn't recomputed each iteration. Bounds are checked once, before
-the loop, for the first and last iterations, which together cover every
-iteration of an affine index.
+All accesses with an affine index in any of the counted iterations share the same reduced strength pointers, one for each view, stride and invariant base, and the constant term of the index becomes an offset in the instruction. If a uniform is used only for such accesses, it is not recomputed on each iteration. A single check is made before the loop to cover all iterations of affine indices in the first and last iterations of the loop.
 
-Clang folds a constant offset into a WebAssembly load only when it can see
-that the address doesn't wrap, and loop strength reduction hides that. The
-default `--wasm-addressing barrier` keeps each pointer opaque with an empty
-`asm` statement at the top of every iteration, so the offsets fold.
-`--wasm-addressing plain` omits these barriers.
+In clang, constant offsets are only folded into webassembly loads if the address is known not to wrap, which is not the case when the loop has had strength reduction applied. The default `--wasm-addressing barrier` inserts an empty asm statement at the start of each iteration to keep all pointers opaque, allowing the offsets to fold. The `--wasm-addressing plain` option removes these barriers.
 
 ## The C boundary
 
@@ -380,8 +339,4 @@ and fail compilation.
 
 ## Verification
 
-The final-object verifier compares each native run with its separately
-assembled selection, including branch offsets, memory operands and embedded
-literals, and rejects any difference or unresolved relocation. On
-WebAssembly, every SIMD instruction in a run needs to come from instruction
-selection for its source operations.
+The final-object verifier compares the separately assembled instructions (with branch offsets, memory operands and embedded literals) to each native run and fails on any difference or unresolved relocation. In the case of WebAssembly, every SIMD instruction in the run has to be selected from the source operations.

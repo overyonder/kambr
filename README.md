@@ -122,13 +122,9 @@ slow main() -> i32:
 
 ## Using the compiler
 
-The opam submission is awaiting review. Its package tests run portable
-compiler checks, without requiring toolchains for every output target.
-Producing and verifying objects needs the target tools described in the
-[compiler reference](docs/RAKEC.md#tools-and-environment).
+The opam package is pending review and the package tests are portable compiler tests which don't require a toolchain for each possible output. The target toolchains mentioned in the [compiler reference](docs/RAKEC.md#tools-and-environment) are required for creation and verification of objects.
 
-The compiler is `rakec`, written in OCaml. The Nix development shell has
-everything it needs:
+The compiler is `rakec`, an OCaml program. It is self-contained in the Nix development shell:
 
 ```sh
 nix develop --command dune build
@@ -138,22 +134,7 @@ nix develop --command dune exec rakec -- --emit-asm --target x86-avx2 -o kernels
 nix develop --command dune exec rakec -- --verify-native --target wasm-simd128 -o program.o program.rk
 ```
 
-`--interpret` runs `main` in Rake's executable semantics. `--emit-c` writes a C
-unit for a whole program or register kernels. On a physical target, that unit
-embeds Rake-selected assembly, while the platform C compiler lowers slow code.
-`--emit-asm` writes physical-target register-kernel assembly.
-`--verify-native` builds an object,
-disassembles it and checks its vector functions against the profile's rules. A
-scratch or rake contains only register work from the profile's instruction
-list, with no calls and no stack. On x86 and AArch64 each rack is one whole
-physical register, and the object has exactly the fused multiply-adds the
-compiler selected. On WebAssembly, Rake keeps to the virtual machine's
-`v128` values and SIMD instructions. It doesn't try to replace the runtime's
-physical register allocation. A wasm run also contains the uniform address,
-loop and bounds work written in the source, but it never scalarises rack work.
-`rakec --help` lists every mode, `--print-targets` the profiles and
-`--print-capabilities` each language feature's status in the frontend and on
-each profile.
+`--interpret` runs main in the semantics of the Rake executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit incorporates Rake's selection of assembly and the slow code is lowered by the platform C compiler. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a rake contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Rake adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `rakec --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
 
 ## Documentation
 

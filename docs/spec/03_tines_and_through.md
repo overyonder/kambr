@@ -38,11 +38,7 @@ A scratch, rake or run can call one.
 
 ## Tines
 
-`tine #valid(values: f32s) means values >= <0.0>` defines a reusable
-predicate with an explicit input. Applying `#valid(values)` computes one
-Boolean per lane. A global tine captures no surrounding values and stores
-no runtime mask. Every parameter has a type, with angle brackets around a
-uniform parameter and its argument:
+`tine #valid(values: f32s) means values >= <0.0>` creates a named, reusable predicate with an explicit value. The operation of `#valid(values)` on an input results in a lane-wise Boolean computation. Global tines have no external values and no associated runtime mask. All arguments have types, including the uniform parameters enclosed in angle brackets and their arguments.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -57,49 +53,25 @@ rake clipped_root(values: f32s) -> f32s:
     | #valid(values) gaps => <0.0>
 ```
 
-Global tines can refer to other global tines, including later ones in the
-file, but not recursively. Their arguments use pure
-arithmetic and fields, with no ordinary function calls.
+Global tines can reference other global tines (including later ones in the same file), but not recursively. Argument expressions may only contain pure field and arithmetic expressions, and not ordinary function calls.
 
-A rake can also define a local tine such as
-`tine #valid means values >= <0.0>`. It refers directly to that rake's
-inputs or setup bindings and is applied as `#valid`, without arguments.
-Local tines can refer only to earlier local tines. A predicate combines
-comparisons and tines with `not`, `and` and `or`.
+A rake may also contain local tines, e.g. `tine #valid means values >= <0.0>` which refer directly to the inputs or setup bindings of that rake, and is invoked without arguments as `#valid`. Local tines may only reference earlier local tines. A predicate is a combination of comparisons and tines joined by not, and, and or.
 
-`#valid(values) gaps` selects the complement: every lane outside the tine.
-Parentheses invert a composed mask, as in `(#positive or #negative) gaps`.
-You might read the gaps of `x >= <0.0>` as `x < <0.0>`, but `gaps` inverts
-the Boolean mask instead of the comparison, so a NaN, which fails both
-comparisons, belongs to the gaps.
+`#valid(values) gaps` computes the complement of the tine, all the lanes without the tine. Parenthesis reverses the order of the mask, e.g. `(#positive or #negative) gaps`. This may seem counterintuitive as you could interpret the gaps of `x >= <0.0>` to mean `x < <0.0>`. However, the gaps function reverses the Boolean mask, not the comparison, so a NaN that does not satisfy either comparison will still be a member of the gaps.
 
 ## Through blocks
 
-`through #valid(values) into rooted:` computes roots in the selected lanes
-and binds them to `rooted`. Without `else`, the other lanes have no defined
-value. The compiler permits a later read only under a mask that implies
-the original mask. Reading `rooted` under `#valid(values) gaps`, or moving
-its undefined lanes into a selected lane with a shuffle, is a compile error.
+`through #valid(values) into rooted:` evaluates the roots in the selected lanes and stores them in rooted. Otherwise, the lanes are not defined. The compiler allows reading them later if and only if the mask implies the original mask. Reading rooted through `#valid(values) gaps` (moving the undefined lanes into the selected lane with a shuffle) is a compile error.
 
-The header accepts a local tine, a global application, or a composed
-predicate in parentheses, such as `through (#valid and #large gaps)`.
-A fallback such as `else <0.0>` supplies a value for every inactive lane, so
-a later calculation can read the binding as a complete rack under any mask.
+The header can be a local tine, a global application or a parenthesized compound predicate: `through (#valid and #large gaps)`. If you provide a fallback such as `else <0.0>`, then you define the inactive lanes for any subsequent use, where the binding will be treated as a full rack for any mask.
 
-The body is any `let` and fused bindings, then a final expression giving
-the result. It can't assign, loop, call a function other than a built-in
-operation, reduce across lanes, scan, or use `%`.
+The body is any combination of lets and fused bindings, followed by an expression for the result. It may not use assignments, loops, non-intrinsic function calls, lane reduction, scan or %.
 
-Bindings inside the body are local to it, while the identifier after `into`
-belongs to the enclosing rake.
+The bindings declared in the body are local to it. The identifier after into is part of the enclosing rake.
 
-An inactive lane's computation doesn't happen. It can't fail on an invalid
-operand, raise a floating-point exception, touch memory or have any other
-effect from its through body, and `rakec --interpret` skips it.
+Inactive lanes do not execute. They can neither produce a fault due to an invalid operand nor raise an fp exception nor have any other effect through their through body. They are simply skipped by `rakec --interpret`.
 
-A vector backend computes every lane, so it replaces the operands of
-inactive lanes with benign values before each operation that could raise an
-exception, then selects the results:
+For vector backends, all the lanes are evaluated; thus, the operands of inactive lanes are replaced by benign values just before each operation that could possibly raise an exception, and then the results are selected:
 
 | Operation | Benign operands in inactive lanes |
 | --- | --- |
@@ -109,11 +81,7 @@ exception, then selects the results:
 | `/` | `0.0` divided by `1.0` |
 | `fma` | `0.0` |
 
-The native IR records each replacement, and the IR verifier rejects an
-exception-capable operation under a mask whose operands weren't replaced.
-WebAssembly has no floating-point exception state, so on `wasm-simd128` the
-compiler replaces no operands and the final selection discards each inactive
-lane's value. Memory accesses stay masked on every target.
+Each replacement is recorded in the native IR, and the IR verifier forbids use of an exception-capable operation under a mask where not all operands have been replaced. WebAssembly has no fp exception state, so on `wasm-simd128` the compiler never replaces any operand and the final selection simply discards the value of inactive lanes. Memory accesses are masked on all targets.
 
 ## Sweeps
 
@@ -143,27 +111,15 @@ slow main() -> i32:
   return i32(result[0] * 1000.0 + result[1] * 100.0 + result[2] * 10.0 + result[3])
 ```
 
-A sweep lists arms in priority order, and for each lane the first arm whose
-tine holds gives the result, so a score of 95, which is in both tines, gets 3.
-A final `_` arm is optional when the preceding masks provably cover every
-lane. Otherwise the sweep needs `_` or an explicit complementary mask using
-`gaps`. Unreachable arms are rejected.
+The sweep lists arms in priority order and returns the first one with a tine match for each lane, thus 95 (match in both tines) gives score 3. A trailing `_` arm is optional if all lanes are covered by the preceding ones (can be proven); otherwise it requires `_` or a complementary mask of `gaps`. Unreachable arms are rejected.
 
-The coverage proof follows the Boolean relationships between tines, so it
-can prove `#a or #a gaps`, but it doesn't relate separate numeric
-comparisons: `x >= <0.0>` and `x < <0.0>` leave NaNs uncovered. A later read
-is checked under its arm's effective mask, after earlier arms have taken
-priority.
+The coverage check derives from the logic of tine matches and can thus handle `#a or #a gaps`, but doesn't consider disjoint numeric inequalities (`x >= <0.0>` and `x < <0.0>` results in NaNs being unhandled); it also checks the following read under the effective mask of its arm after the priority arms.
 
-Backends implement the sweep with vector selections. Checked source can't
-read their temporary values in inactive lanes or use them as a fallback.
+Backends realize the sweep by using vector selection. The temporary results are inaccessible from the checked source and cannot be used as fallback on inactive lanes.
 
 ## Intermediate and final fallbacks
 
-A through block's optional `else` fills the inactive lanes of its
-intermediate rack. A sweep's optional `_` supplies a final result for every
-lane left unselected by earlier arms, so they have different scopes even when both are
-zero.
+The optional `else` part of a through block fills inactive lanes in its intermediate rack. The `_` part of the sweep is optional and provides a final result for each lane not selected by the earlier arms, so they have different scopes even if both are zero.
 
 <!-- rake-check: run 7 -->
 ```rake
@@ -192,13 +148,6 @@ slow main() -> i32:
 | `rooted` | 4 | 0 | 3 | 1 |
 | Result | 4 | −1 | 3 | 1 |
 
-Here the sweep reads `rooted` only where `#valid` holds, so the intermediate
-zero in lane 1 is unused and a fallback of `<999.0>` would give the same
-result. The optimiser collapses the nested selections on that same mask into
-one selection. If the sweep's `_` arm read `rooted` instead, its fallback
-lanes would become part of the final result.
+In this case the sweep reads `rooted` only where `#valid` is true, so the intermediate zero in lane 1 is ignored and the result would be the same with a fallback of `<999.0>` in the same place. The compiler combines the multiple selections on the same mask into one selection. If the sweep's `_` arm read `rooted` instead, the fallback lanes would contribute to the final result.
 
-Tines, through blocks and sweeps are pure computations, evaluated where they
-appear, and the compiler optimises their data flow together. A sweep selects
-a value for each lane in place, with no scattering, compaction or
-rearrangement of lanes.
+Tines, through blocks and sweeps are pure computations that are evaluated in place and the compiler combines their data flow for optimisations. The sweep is a local selection of a value for each lane and does not scatter, compact or reorder lanes.

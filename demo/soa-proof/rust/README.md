@@ -1,32 +1,23 @@
 # Rust SoA comparison kernels
 
-This crate implements the canonical runtime-length SoA operation:
+The reference implementation of a SoA operation is provided by this crate.
 
 ```text
 output_x[i] = position_x[i] + velocity_x[i] * dt
 ```
 
-It contains a scalar implementation and separately hand-written SSE2 (4-lane)
-and AVX2 (8-lane) intrinsic implementations. Each intrinsic implementation has
-its own scalar tail. The default demo count is 400, but passing a count on the
-command line (for example, `403`) exercises a non-multiple tail.
+There is a scalar version and hand-optimized SSE2 (4 lane) and AVX2 (8 lane) versions that use intrinsics. Each of the intrinsic versions has an accompanying scalar version of the tail. The default particle count is 400, and a command line number (e.g., `403`) will exercise a non-multiple tail.
 
-The SIMD functions explicitly call multiply and add intrinsics, so they retain
-two operations and two rounding points. Requesting FMA requires another
-width-specific intrinsic and the corresponding target feature. The Rake source
-instead gives the compiler one fused data-flow region; its current AVX2 and
-NEON backends select FMA without an extra spelling or a user-selected slow
-mode. The shared formula is therefore a machine-contract comparison, not a
-bit-equivalence claim for rounding-sensitive inputs.
+The SIMD versions explicitly call the multiply and add intrinsics, holding onto two operations and two roundings. To activate FMA, one needs to use a separate width-specific intrinsic and target feature. In the Rake source, there is a single fused data-flow region that the compiler can see; the current AVX2 and NEON backends use FMA without further incantation or user-selected slow path. The formula itself is a machine-contract comparison, not a bit-wise equality on rounding-sensitive inputs.
 
-Build and verify on the host:
+To compile and sanity-check on the host:
 
 ```sh
 cargo run --release --manifest-path demo/soa-proof/rust/Cargo.toml -- 400
 cargo run --release --manifest-path demo/soa-proof/rust/Cargo.toml -- 403
 ```
 
-No global target feature is required. The exact per-function features are:
+Note there is no global target feature necessary. The per-function features are:
 
 ```text
 advance_x_sse2:  #[target_feature(enable = "sse2")]
@@ -36,60 +27,25 @@ reject_register_pressure_avx2: #[target_feature(enable = "avx2")]
 RUSTFLAGS:       unset
 ```
 
-Runtime dispatch uses `is_x86_feature_detected!`. To emit inspectable assembly
-without changing feature assumptions:
+The runtime dispatch is done with `is_x86_feature_detected!`. To get assembly for inspection without changing the feature assumptions:
 
 ```sh
 cargo rustc --release --manifest-path demo/soa-proof/rust/Cargo.toml \
   --lib -- --emit=asm
 ```
 
-The `.s` output is under `demo/soa-proof/rust/target/release/deps/`. Search for
-the exported `advance_x_*` and `pressure20_avx2` symbols. For a host-specific
-comparison build, use `RUSTFLAGS='-C target-cpu=native'`; this is optional and
-may also autovectorize the scalar baseline, so it is not the canonical build.
+The `.s` files are under `demo/soa-proof/rust/target/release/deps/`. Note the exported `advance_x_*` and `pressure20_avx2` symbols. To build a host-specific comparison version, use `RUSTFLAGS='-C target-cpu=native'` (optional, might autovectorize scalar baseline as well, not the reference build).
 
-`pressure20_avx2` intentionally makes 20 old `__m256` column values live before
-any output store. AVX2 exposes only 16 architectural YMM registers. Rust accepts
-the function and delegates spilling/reloading to LLVM; it has no language rule
-that rejects a SIMD intrinsic program whose desired vector values cannot all
-remain resident in registers.
+`pressure20_avx2` creates 20 distinct `__m256` column values that are live at once, without ever being stored as part of an output. There are only 16 architectural YMM registers in AVX2. Rust allows the function to compile, and leaves the spilling/reloading to LLVM; there is no language prohibition on a SIMD intrinsic program if you can't keep all the desired vector values in registers.
 
-`reject_register_pressure_avx2` transcribes the Rake negative test's exact DAG:
-eight input racks, nine separately named `a + b` temporaries, then a
-left-associated sum of `t0..t8` and `a..h`. It is exported and non-inlined, but
-uses no volatile access, assembly, `black_box`, or optimizer barrier. Since the
-nine additions have identical observable values, Rust does not promise that the
-nine source temporaries survive optimization. Inspect its assembly to see
-whether the tested compiler eliminates, recomputes, or spills them.
+`reject_register_pressure_avx2` is a verbatim translation of the negative Rake DAG: eight input racks, nine distinct named `a + b` temporaries, followed by a left-associative sum of `t0..t8` and `a..h`. It's exported and not inlined, but there is no use of volatile access, assembly, `black_box`, or optimizer barrier. Because the nine adds have identical observed values, Rust does not guarantee that the nine temporaries will survive optimization. See the assembly and check if the test compiler eliminates them, recomputes them, or spills them.
 
-With the canonical build on `rustc 1.96.0`, LLVM common-subexpression-
-eliminates the nine identical source additions. The assembly computes `a + b`
-once, retains that one value, and adds it repeatedly in the required order. It
-folds inputs `c..h` into memory operands and emits no vector stack spill in this
-function. Thus Rust accepts the source by optimizing away its source-level
-register pressure; it neither preserves the nine rack identities nor diagnoses
-that preserving them would exceed the intended register contract. The separate
-`pressure20_avx2` case remains as a stress test whose values cannot collapse;
-the same canonical build emits vector spills/reloads for it.
+The canonical build on `rustc 1.96.0` removes the 9 source additions that are common expressions thanks to common-subexpression elimination in LLVM. It calculates `a + b` once, holds on to this value, and keeps adding it in the desired sequence. It fuses `c..h` into memory operands and does not spill a vector in this function. So Rust is able to accept the source by optimizing away the source-level register pressure, and does not recognize the 9 rack identities or that maintaining them would violate the desired register contract. The `pressure20_avx2` case is left as an uncollapsible stress test; the canonical build for this case does spill/reload vectors.
 
-`sin_array_scalar` is the other negative comparison. It applies strict
-`f32::sin` across a runtime-length column with no fast-math and no custom
-approximation. Stable x86 Rust provides no packed sine intrinsic, so any packed
-math-library call or scalar `sinf` loop is an optimizer/backend outcome rather
-than an intrinsic implementation supplied by this program.
+The second negative example is `sin_array_scalar`, which has strict `f32::sin` over a column of runtime length without fast-math and without any custom approximation. Stable Rust on x86 has no packed sine intrinsic; any packed call to a math library or a scalar loop over sinf is an optimizer/backend artifact rather than an intrinsic that this program can supply.
 
-On `rustc 1.96.0`, the canonical `sin_array_scalar` assembly is unrolled in
-groups of four but still calls scalar `sinf` four times. LLVM temporarily saves
-and reshuffles scalar results through XMM/stack storage; it emits neither a
-packed sine instruction nor a packed vector-math call.
+The canonical assembly for `sin_array_scalar` on `rustc 1.96.0` unrolls in groups of 4 but still makes 4 calls to scalar sinf. LLVM is shuffling scalar results through XMM/stack temporary storage, and does not generate either a packed sine instruction or a packed call to a vector math library.
 
 ## AVX-512 limitation on stable Rust
 
-As of the tested stable `rustc 1.96.0`, the `std::arch::x86_64` AVX-512
-intrinsics and AVX-512 `target_feature` names remain unstable. Consequently this
-stable-only crate cannot honestly provide an intrinsic `advance_x_avx512`
-variant. Doing so requires nightly feature gates, stable inline assembly, or a
-non-Rust SIMD backend. This is itself part of the comparison: portable source
-does not automatically select 4, 8, or 16 lanes; the programmer has written the
-4-lane and 8-lane loops separately and needs a third implementation for 16 lanes.
+As of the tested stable `rustc 1.96.0`, the `std::arch::x86_64` AVX-512 intrinsics and AVX-512 `target_feature` names are still unstable; thus this stable-only crate cannot honestly provide an intrinsic `advance_x_avx512` variant (that would require nightly feature gates or stable inline assembly or a non-Rust SIMD backend, and that's all part of the comparison - portable source does not magically choose 4 or 8 or 16 lanes, you wrote the 4- and 8-lane loops and now you want a 16-lane one).

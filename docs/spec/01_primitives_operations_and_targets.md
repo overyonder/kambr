@@ -15,14 +15,9 @@ of `f32` lanes, and the target profile gives its width.
 | `wasm-simd128-relaxed` | one `v128` | 4 | `wasm-simd128` and the relaxed SIMD operations |
 | `scalar` | none | 1 | WIP*, without the one-register guarantee |
 
-*WIP: work in progress, and the compiler rejects it.*
+WIP: work in progress and rejected by the compiler.
 
-`--target native`, the default, chooses the strongest available profile:
-AVX-512F, then AVX2 with FMA, then SSE2 on x86, or Advanced SIMD on AArch64.
-The compiler rejects other targets, including the proposed
-[GPU profiles](../GPU.md). `--width n` asserts the `f32` lane count, and a
-mismatch with the profile is an error, because the compiler never splits or
-narrows a rack.
+`--target native` is the default and selects the strongest available profile, i.e. AVX-512F, then AVX2 with FMA, then SSE2 on x86 or Advanced SIMD on AArch64. Other targets are rejected, including the proposed [GPU profiles](../GPU.md). `--width n` asserts the `f32` lane count and any mismatch with the profile is an error (the compiler never splits or narrows a rack).
 
 ## Float racks
 
@@ -87,8 +82,7 @@ scratch whole_values(values: f32s) -> f32s:
 
 ## Integer racks
 
-Integer arithmetic on racks wraps. The physical profiles compile this
-`i32s` and `u32s` subset, with the same lane counts as `f32s`:
+Integer arithmetic on racks wraps. These are the `i32s` and `u32s` operations compiled on the physical profiles, which have the same number of lanes as the `f32s` racks:
 
 | Native operation | `i32s` | `u32s` |
 | --- | :-: | :-: |
@@ -101,17 +95,9 @@ Integer arithmetic on racks wraps. The physical profiles compile this
 | reductions and inclusive scans | yes | yes |
 | negation and `abs` | yes | WIP* |
 
-Rack work stays in full vector registers, with no scalar loop over lanes,
-and the compiler rejects a kernel that would need to spill.
-[The backend](../BACKEND.md) lists each profile's instruction sequences.
-Integer and float masks can select either kind of rack. The
-[native stack runs](02_packs_and_run.md#stack-runs) accept `f32`, `i32` and
-`u32` columns, and `widen` loads signed byte and 16-bit columns into `i32s`,
-or unsigned ones into `u32s`.
+Rack arithmetic is done in full vector registers, without a scalar loop over lanes, and a kernel that would need to spill will not compile. [The backend](../BACKEND.md) prints out the sequences of instructions for each rack profile. Integer and float masks can select either kind of rack, and the [native stack runs](02_packs_and_run.md#stack-runs) accept `f32`, `i32` and `u32` columns, and widening loads from signed byte and 16-bit columns to `i32s` or from unsigned to `u32s`.
 
-`bitcast` keeps every bit while changing the rack's element type, so −1 in
-an `i32s` lane becomes 4294967295 in `u32s`. Float zero signs and NaN
-payloads survive a round trip without raising a floating-point exception.
+bitcast preserves all the bits, but converts to a rack of a different element type, so −1 in an `i32s` lane becomes 4294967295 in `u32s`. Float zero signs and NaN payloads are preserved through a round trip without raising a floating-point exception.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -125,10 +111,7 @@ scratch floats_from_bits(values: u32s) -> f32s:
   bitcast(f32s, values)
 ```
 
-An integer literal passed to a typed parameter takes that parameter's type
-and range, so a `u32` parameter can receive `<4294967295>`, while an untyped
-literal keeps the signed `i32` range. A typed rack binding, such as
-`let values: u32s = <value>`, broadcasts the uniform across every lane.
+An integer literal in a typed parameter will be of the same type and range as the parameter, so `<4294967295>` will work for a `u32` parameter, but an untyped literal will use the signed `i32` range. A rack binding such as `let values: u32s = <value>` will broadcast the constant value to all the lanes.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -143,10 +126,7 @@ scratch repeated_bits(<value: u32>) -> u32s:
   values
 ```
 
-Negation and `abs` wrap too, so both give −2³¹ for −2³¹, and unary minus
-takes signed racks only. Multiplication keeps the low 32 bits of each
-product. `u32s` comparisons, `min` and `max` order lanes from 0 to 2³²−1,
-so a lane with bit 31 set is larger than one without it.
+Negation and abs also wrap, so both produce −2³¹ for −2³¹, and unary minus only works on signed racks. Multiplication truncates to the low 32 bits of each product. Comparisons, min and max on `u32s` order from 0 to 2³²−1, so a lane with bit 31 set is greater than one without.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -178,9 +158,7 @@ scratch unsigned_high_bits(values: u32s) -> u32:
   bitmask(values >= <2147483648>)
 ```
 
-WebAssembly supports a wider integer operation set, shown in the next table.
-On its 128-bit register a `u8s` rack has 16 lanes, `i16s` 8, `i32s` and
-`u32s` 4, and `i64s` and `u64s` 2.
+WebAssembly supports a larger set of integer operations, as shown in the next table. On the 128-bit register, a `u8s` rack has 16 lanes, `i16s` 8, `i32s` and `u32s` 4, and `i64s` and `u64s` 2.
 
 | Operation | `u8s` | `i16s` | `i32s` | `u32s` | `i64s` | `u64s` |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
@@ -195,35 +173,19 @@ On its 128-bit register a `u8s` rack has 16 lanes, `i16s` 8, `i32s` and
 | `sum` `product` `minimum` `maximum` | WIP* | WIP* | yes | yes | WIP* | WIP* |
 | `scan_sum` `scan_product` `scan_minimum` `scan_maximum` | WIP* | WIP* | yes | yes | WIP* | WIP* |
 
-`u8s` and `u32s` lanes compare unsigned, and the other integer racks
-compare signed. `abs` of a `u8s` rack treats its lanes as signed bytes, and
-no integer rack divides. Reductions and scans wrap, and their extrema
-follow the input's signedness. An integer literal beside an integer rack is
-broadcast in the rack's element type, as in `a + 1` or `min(a, <0>)`.
+`u8s` and `u32s` lanes compare as unsigned, while the other integer racks compare signed. abs on a `u8s` rack treats its lanes as signed bytes, and no integer rack divides. Reductions and scans wrap, and the extrema are signed according to the input. An integer literal next to an integer rack will broadcast according to the element type, such as in `a + 1` or `min(a, <0>)`.
 
 Conversions between integer and float racks:
 
-- `dot(a, b)` takes two `i16s` racks and returns an `i32s` rack whose lane
-  `i` is `a[2i] * b[2i] + a[2i+1] * b[2i+1]`, wrapping.
-- `narrow(a, b)` takes two `i32s` racks and returns one `i16s` rack, `a`'s
-  lanes then `b`'s, each saturated to the 16-bit range.
-- `widen_low(x)` and `widen_high(x)` take the low or high eight lanes of a
-  `u8s` rack, zero-extended to an `i16s` rack.
-- `to_f32(x)` converts an `i32s` or `u32s` rack to `f32s`, rounding to nearest with
-  ties to even.
-- `to_i32(x)` converts an `f32s` rack to `i32s`, rounding to nearest with ties
-  to even and saturating to the 32-bit range. NaN becomes zero.
-- `to_u32(x)` converts an `f32s` rack to `u32s`, with the same rounding rule.
-  Negative values and NaNs become zero, and values above 4294967295 saturate
-  to that endpoint.
-- `bitcast(i32s, x)` keeps the bits of a rack and changes its element type.
+- `dot(a, b)` takes two `i16s` racks and computes an `i32s` rack where lane `i` is `a[2i] * b[2i] + a[2i+1] * b[2i+1]` (wrapping).
+- `narrow(a, b)` takes two `i32s` racks and computes one `i16s` rack, the lanes of `a` then the lanes of `b`, all saturated to the 16-bit range.
+- `widen_low(x)` and `widen_high(x)` take the lower or upper eight lanes of a `u8s` rack and zero-extend them to an `i16s` rack.
+- `to_f32(x)` converts an `i32s` or `u32s` rack to `f32s` with nearest rounding (ties to even).
+- `to_i32(x)` converts an `f32s` rack to `i32s` with nearest rounding (ties to even) and saturation to the 32-bit range. NaN maps to zero.
+- `to_u32(x)` converts an `f32s` rack to `u32s` with the same rounding. Negative values or NaNs map to zero, values above 4294967295 saturate to this value.
+- `bitcast(i32s, x)` just keeps the bits of the rack and changes the element type.
 
-`to_f32`, `to_i32` and `to_u32` also compile on the physical profiles, in
-register kernels and native stack runs. Inactive lanes inside `through` and
-partial racks convert zero instead of their value, while an active
-signalling NaN can raise invalid-operation and an active conversion can
-raise inexact, under the caller's
-[floating-point environment](#floating-point-values).
+`to_f32`, `to_i32` and `to_u32` also compile in the physical profiles, for register kernels and native stack runs. In this case, if the lanes inside through and partial racks are inactive, zero is returned instead of the value. An active signalling NaN may raise invalid-operation, and an active conversion may raise inexact (depending on the caller's [floating-point environment](#floating-point-values)).
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -253,16 +215,9 @@ scratch requantise(low: i32s, high: i32s, low_scale: f32s, high_scale: f32s) -> 
 
 ## Bitwise operations and bit shifts
 
-`bit_and(a, b)`, `bit_or(a, b)` and `bit_xor(a, b)` combine two integer racks
-of one type bit by bit, and `bit_andnot(a, b)` computes `a & ~b`. Either
-operand can be a marked uniform of the same type, and the result is a rack
-even when both are.
+Bitwise operations `bit_and(a, b)`, `bit_or(a, b)` and `bit_xor(a, b)` perform bitwise operations on two integer racks of the same bit width. `bit_andnot(a, b)` performs `a & ~b`. a or b may be marked uniforms of the same type, and the result is a rack even if both a and b are.
 
-`shift_bits_left(x, n)` moves each lane's bits towards its high end, filling
-with zeros. `shift_bits_right(x, n)` moves them towards the low end, filling
-with zeros, and `shift_bits_right_signed(x, n)` fills with the sign bit. The
-count is an integer literal below the lane's width in bits, or a uniform
-`u32` taken modulo that width.
+`shift_bits_left(x, n)` shifts all bits of a lane towards the high end, with zero fill. `shift_bits_right(x, n)` shifts all bits of a lane towards the low end, with zero fill. `shift_bits_right_signed(x, n)` shifts all bits of a lane towards the low end, with sign bit fill. n is an integer literal less than the bit width of the lane, or a uniform `u32` reduced modulo the bit width of the lane.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -270,9 +225,7 @@ scratch clear_bits(values: u32s, <removed: u32>) -> u32s:
   bit_andnot(values, <removed>)
 ```
 
-The signed right shift copies each lane's high bit, even in a `u32s` rack.
-A runtime `<amount: u32>` uses its low five bits on 32-bit lanes, so 32
-means zero and 4294967295 means 31.
+Note that the signed right shift operation propagates the sign bit of each lane (including when a and b are racks of `u32s`). When using a runtime `<amount: u32>` value for the shift amount, only the bottom five bits are used for 32-bit lane values (so 32 means zero and 4294967295 means 31).
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -289,8 +242,7 @@ scratch shifted_by(values: u32s, <amount: u32>) -> u32s:
   shift_bits_left(values, <amount>)
 ```
 
-The reserved `shift_left`, `shift_right`, `rotate_left` and `rotate_right`
-would move whole lanes, and are unavailable.
+The reserved operations `shift_left`, `shift_right`, `rotate_left` and `rotate_right` would operate on entire lanes and are not available.
 
 <!-- rake-check: verify wasm-simd128 -->
 ```rake
@@ -302,10 +254,7 @@ scratch step_east(here: u64s, open: u64s, board: u64s, <carry: u32>) -> u64s:
 
 ## Lane extraction
 
-`extract(values, 3)` takes lane 3 of a rack and returns its scalar value.
-The index is an integer literal within the profile's width: 0–3 on SSE2 and
-NEON, 0–7 on AVX2 and 0–15 on AVX-512. The physical profiles support `f32s`,
-`i32s` and `u32s`, and WebAssembly all its rack types.
+`extract(values, 3)` extracts the value of lane 3 in the rack of values, which is a scalar. The index is a literal integer, which is always in the range of the profile (0-3 for SSE2 and NEON, 0-7 for AVX2, 0-15 for AVX-512). `f32s`, `i32s` and `u32s` are supported on physical profiles and WebAssembly supports all rack types.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -320,15 +269,11 @@ scratch fourth_unsigned(values: u32s) -> u32:
   extract(values, 3)
 ```
 
-Extraction preserves every bit, including a signalling NaN, without raising
-an exception, and an integer result keeps the rack's signedness. Native
-stack runs reject extraction for now (WIP*).
+Extraction never fails and never raises an exception, and preserves all bits, even a signalling NaN. The signedness of the input rack is preserved for integer results. Currently, native stack runs reject extraction (WIP).
 
 ## Lane insertion
 
-`insert(values, 3, <replacement>)` produces a rack with lane 3 replaced by
-a uniform of the same element type, and leaves `values` unchanged. The index
-follows the same rules as extraction.
+`insert(values, 3, <replacement>)` will replace lane 3 with a uniform of the same type of element and not modify values. Indexing is done according to the same rules as extraction.
 
 <!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
 ```rake
@@ -343,17 +288,11 @@ scratch replace_fourth_unsigned(values: u32s, <replacement: u32>) -> u32s:
   insert(values, 3, <replacement>)
 ```
 
-Insertion also preserves bits without raising an exception, and it's WIP*
-in native stack runs.
+It also keeps every bit without throwing an exception and is WIP in native stack runs.
 
 ## Shuffles
 
-`shuffle(a, [i0, i1, ...])` builds a rack from lanes of `a` chosen by static
-indices, one for each lane. `shuffle(a, b, [i0, i1, ...])` chooses from both,
-with `b`'s lanes numbered after `a`'s as if the two racks were laid end to
-end. Indices may repeat or omit input lanes, and the list needs one index
-per output lane. The compiler reports a wrong count or an out-of-range index
-at the shuffle. Shuffles support the same rack types as extraction.
+`shuffle(a, [i0, i1, ...])` creates a rack selecting from the lanes of a at static indices, one per lane. `shuffle(a, b, [i0, i1, ...])` selects from both a and b, with lanes of b indexed as though the racks were laid end to end. Indices may repeat or skip over input lanes, and there must be one per output lane. The compiler will throw an error for incorrect numbers or indices out of range at the shuffle. The same rack types that are available for extraction are available for shuffles.
 
 <!-- rake-check: verify x86-sse2 aarch64-neon wasm-simd128 -->
 ```rake
@@ -367,8 +306,7 @@ scratch interleaved_bits(a: u32s, b: u32s) -> u32s:
   shuffle(a, b, [0, 4, 1, 5])
 ```
 
-These lists have four indices for the 128-bit profiles. AVX2 needs eight,
-and AVX-512 sixteen:
+These lists have 4 indices for the 128-bit profiles; AVX2 requires 8, and AVX-512 16:
 
 <!-- rake-check: verify x86-avx2 -->
 ```rake
@@ -379,8 +317,7 @@ scratch rotated_bits(values: i32s) -> i32s:
   shuffle(values, [1, 2, 3, 4, 5, 6, 7, 0])
 ```
 
-Shuffles can cross the AVX2 register's 128-bit halves, and preserve each
-lane's bits without raising an exception. They're WIP* in native stack runs.
+Shuffles can operate across the 128-bit boundaries of the AVX2 register, and preserve the bits in each lane without exception. They're WIP in native stack runs.
 
 ## Bitmasks
 
@@ -446,13 +383,7 @@ code agree bit for bit.
 
 ## Relaxed SIMD
 
-`--target wasm-simd128-relaxed` adds four operations.
-`relaxed_madd(a, b, c)` and `relaxed_nmadd(a, b, c)` compute `a * b + c` and
-`-(a * b) + c`, rounded once or twice as the machine chooses.
-`relaxed_min(a, b)` and `relaxed_max(a, b)` return the machine's choice when
-a lane is NaN or both are zeros of opposite sign. `wasm-simd128` rejects them,
-and its verifier rejects any relaxed instruction. None is available inside a
-`through` block.
+`--target wasm-simd128-relaxed` adds four operations. `relaxed_madd(a, b, c)` and `relaxed_nmadd(a, b, c)` are `a * b + c` and `-(a * b) + c` with one or two roundings depending on the machine. `relaxed_min(a, b)` and `relaxed_max(a, b)` are machine-dependent if either lane is NaN or `a` and `b` are both zeros of opposite sign. They are rejected by the `wasm-simd128` target, and its verifier rejects any relaxed instruction. None of these are available inside a through block.
 
 <!-- rake-check: verify wasm-simd128-relaxed -->
 ```rake

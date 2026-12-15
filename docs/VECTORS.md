@@ -1,11 +1,6 @@
 # Vectors cheat sheet
 
-A vector operation does the same work on several values at once. This page
-explains the vocabulary for that work, first for CPU registers and then for
-GPU threads, with four-lane examples so you can follow every value. For
-Rake's own terms, see the [language glossary](GLOSSARY.md), and for what Rake
-implements, see [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md).
-Rake's [GPU profiles](GPU.md) are currently a design.
+Vector operations are operations which work on multiple values at once. This page describes the terminology for such operations, first as applied to CPU registers and then to GPU threads. (See the [language glossary](GLOSSARY.md) for Rake's terminology, and see [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md) for what Rake implements. Rake's [GPU profiles](GPU.md) are currently a design.) Examples are given using 4-lane vectors, so that you can follow the values. A vector operation is a function which performs the same operation on multiple values. For example, on the CPU, an operation of adding two 4-byte values together might be performed by adding each byte together to produce a 4-byte result
 
 [CPU](#cpu) · [GPU](#gpu)
 
@@ -13,9 +8,7 @@ Rake's [GPU profiles](GPU.md) are currently a design.
 
 ### Values, lanes and registers
 
-Think of a vector register as a row of cells. Each cell holds one element,
-and an instruction can operate on the whole row. A 256-bit register holds
-eight 32-bit floats, sixteen 16-bit integers or thirty-two 8-bit integers.
+A vector register is a row of cells. Each cell can have an element in it. An instruction can act on the whole row. In a 256-bit register you can have eight 32-bit floats, sixteen 16-bit ints, thirty-two 8-bit ints, etc.
 
 <figure class="diagram diagram-vector-ops">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="CPU lane operations, scroll horizontally on a narrow screen">
@@ -62,17 +55,11 @@ eight 32-bit floats, sixteen 16-bit integers or thirty-two 8-bit integers.
 | RVV / VLEN / SEW / LMUL | RISC-V vectors, the hardware register length, the selected element width, and the multiplier that groups registers into one logical vector. |
 | WebAssembly SIMD / v128 | A virtual 128-bit vector. The runtime selects the physical instructions and allocates registers. |
 
-Architecture references: [Intel intrinsics](https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html),
-[Arm Advanced SIMD](https://arm-software.github.io/acle/neon_intrinsics/advsimd.html),
-[Arm scalable vectors](https://arm-software.github.io/acle/main/acle.html#sve-language-extensions),
-[RISC-V vectors](https://docs.riscv.org/reference/isa/unpriv/v-st-ext.html)
-and [WebAssembly vector instructions](https://webassembly.github.io/spec/core/syntax/instructions.html#vector-instructions).
+Arch refs: [Intel intrinsics](https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html), [Arm Advanced SIMD](https://arm-software.github.io/acle/neon_intrinsics/advsimd.html), [Arm scalable vectors](https://arm-software.github.io/acle/main/acle.html#sve-language-extensions), [RISC-V vectors](https://docs.riscv.org/reference/isa/unpriv/v-st-ext.html), [WebAssembly vector instructions](https://webassembly.github.io/spec/core/syntax/instructions.html#vector-instructions).
 
 ### Moving values between lanes
 
-A shuffle reads values already in registers, whereas a gather reads from
-memory, so although both use indices, they differ in latency and memory
-effects.
+Shuffling is a subset of gathering (because it doesn't look in memory), and the indices are used in the same way, but there is a latency and memory usage difference.
 
 | Term | Meaning and example |
 | --- | --- |
@@ -90,8 +77,7 @@ effects.
 | Expand | Place dense values in selected positions: `[a,c]` under `[1,0,1,0]` gives `[a,fill,c,fill]`. |
 | Lane-local / cross-lane | Lane-local work depends only on corresponding inputs, while cross-lane work exchanges or combines elements. Some instructions only exchange within 128-bit sub-vectors. |
 
-The [GCC vector reference](https://gcc.gnu.org/onlinedocs/gcc/Vector-Extensions.html)
-illustrates shuffle selection and conversion.
+Conversion and shuffling selection examples in the [GCC vector reference](https://gcc.gnu.org/onlinedocs/gcc/Vector-Extensions.html).
 
 ### Masks and selection
 
@@ -183,11 +169,7 @@ illustrates shuffle selection and conversion.
 
 ### Data streams and traversal
 
-A data stream is a sequence of elements or records, in memory or arriving from
-a file or network, such as a column of a million floats. A stream traversal
-walks along it one rack at a time: it loads the next rack, calculates the
-result, stores it and advances. The sequence can be any length, so the final
-rack may have fewer active lanes.
+A data stream is a sequence of elements or records (a column of a million floats, for example) in memory or on its way from a file or the network. A stream traversal is a walk along the stream one rack at a time - load next rack, calculate result, store result, advance. There is no limit to the length of the stream, so the last rack may contain fewer active lanes.
 
 <figure class="diagram diagram-vector-ops">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="Stream traversal, scroll horizontally on a narrow screen">
@@ -220,13 +202,7 @@ rack may have fewer active lanes.
 <figcaption>The underscore marks an inactive lane. Loop control advances from rack to rack, and the arithmetic works across each rack's lanes, including the tail's active lanes.</figcaption>
 </figure>
 
-A stream update is a traversal that writes its results, either to a separate
-output (out of place) or back into the input (in place). An in-place update
-needs rules for overlap, so stores don't replace inputs before they've been
-read. In Rake, a [stack run](spec/02_packs_and_run.md#stack-runs) describes
-the update on whole columns, and the compiler performs the traversal. Uniform
-loop control and address calculation advance through memory, while the lane
-arithmetic stays vectorised.
+A stream update is a traversal where the result is written - either to a separate output (out of place), or back into the input (in place). In-place updates require rules for overlap so stores don't clobber inputs before they are used. In Rake this is called a [stack run](spec/02_packs_and_run.md#stack-runs) and is described on whole columns, but the compiler does the traversal. Uniform loop control and address calculation progress through memory, the arithmetic is vectorised.
 
 ### Compilation and cost
 
@@ -242,18 +218,13 @@ arithmetic stays vectorised.
 | Bandwidth / arithmetic intensity / roofline | Bytes moved per unit time, arithmetic per byte moved, and the model comparing the two limits. A wider vector can leave a memory-bound loop unchanged. |
 | ABI / calling convention | Rules for data layout, argument and result locations, and register preservation across calls. |
 
-[ISPC's performance guide](https://ispc.github.io/perfguide.html) explains
-SIMD execution and layout costs, and Rake's [backend](BACKEND.md) describes
-its checked lowering.
+SIMD execution and layout costs are covered in [ISPC's performance guide](https://ispc.github.io/perfguide.html). Rake's [backend](BACKEND.md) has the checked lowering.
 
 ## GPU
 
 ### Threads, warps and workgroups
 
-On a GPU, each thread holds its own values, and a group of threads executes
-lane-parallel work, so the CPU arithmetic terms above apply to GPU lane values
-too. A GPU shuffle exchanges values between threads, like a CPU register
-shuffle with extra participation rules.
+In a GPU, each thread has its own set of values and there is a set of threads performing lane-parallel work, so the above arithmetic notions of the CPU also apply to the GPU in terms of the values in each lane. A GPU shuffle is the operation of exchanging values among the threads, similar to a CPU register shuffle but with additional restrictions on participation.
 
 <figure class="diagram diagram-vector-ops">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU thread hierarchy, scroll horizontally on a narrow screen">
@@ -292,9 +263,7 @@ shuffle with extra participation rules.
 | SIMT | Single instruction, multiple threads: GPU execution across thread lanes, masking lanes on differing paths. |
 | Cooperative group / tile | An explicitly defined group that cooperates and synchronises, whose size can differ from a warp's. |
 
-See [NVIDIA's SIMT model](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model),
-[AMD architecture references](https://gpuopen.com/amd-gpu-architecture-programming-documentation/)
-and [Vulkan subgroups](https://docs.vulkan.org/guide/latest/subgroups.html).
+See [NVIDIA's SIMT model](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model), [AMD architecture references](https://gpuopen.com/amd-gpu-architecture-programming-documentation/), and the [Vulkan subgroups](https://docs.vulkan.org/guide/latest/subgroups.html).
 
 ### Participation, control and collectives
 
@@ -316,9 +285,7 @@ and [Vulkan subgroups](https://docs.vulkan.org/guide/latest/subgroups.html).
 | Atomic / CAS | An indivisible read-modify-write, such as compare-and-swap, with a memory order and scope. Contention can serialise it. |
 | Scope | The threads covered by an operation: subgroup, workgroup, device or system. |
 
-The [PTX instruction reference](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-shfl-sync)
-specifies shuffle membership, and NVIDIA's [synchronisation guide](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#advanced-synchronization-primitives)
-defines barriers, scopes and ordered communication.
+The [PTX instruction reference](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-shfl-sync) describes shuffle membership, and NVIDIA's [synchronisation guide](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#advanced-synchronization-primitives) details the barriers, scopes, and ordered communication.
 
 ### Memory movement and matrix operations
 
@@ -333,9 +300,7 @@ defines barriers, scopes and ordered communication.
 | CUDA stream / command queue | An ordered queue of submitted work, such as transfers and kernel launches, distinct from a data stream. |
 | Tensor core / MMA / fragment | Matrix hardware and its warp-level multiply-accumulate interface, with each participant holding a fragment of the matrix in an often architecture-specific layout. |
 
-[CUDA memory guidance](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#memory-optimizations)
-explains coalescing and bank conflicts, and [CUDA matrix operations](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/cpp-language-extensions.html#warp-matrix-functions)
-have their own participation and layout requirements.
+[CUDA memory guidance](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#memory-optimizations) covers the details of coalescing and bank conflicts, and the [CUDA matrix operations](https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/cpp-language-extensions.html#warp-matrix-functions) have additional participation and layout constraints.
 
 ### Resources, performance and compiled artifacts
 
@@ -375,7 +340,4 @@ have their own participation and layout requirements.
 | Disassembly / resource report | Decoded instructions, and counts such as registers or local memory. |
 | Artifact verification | Checking properties of exact executable bytes for one architecture and toolchain, which don't carry over to a rebuild. |
 
-[CUDA's resource discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers)
-and [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/)
-cover registers, occupancy and artifact inspection. Rake's proposed GPU
-profiles check lane mapping and designated register and memory properties.
+[CUDA's resource discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers) and [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/) cover registers, occupancy, and artifact inspection. The proposed GPU profiles in Rake allow for the verification of the mapping of lanes and the required properties of the allocated registers and memory.

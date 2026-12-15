@@ -56,30 +56,13 @@ parser differential and the website.
 
 ## Target checks
 
-`test/native_runtime_test.sh` runs compiled kernels on SSE2, AVX2, AVX-512,
-NEON, `wasm-simd128` and `wasm-simd128-relaxed`. `test/reference_harness.ml`
-turns one case table, `test/native/reference_cases.tsv`, into a C harness for
-each profile. The harness takes types and lane counts from the profile's
-native IR and expected bits from the reference interpreter, so a new case or
-profile needs no hand-written expected values. Each case also states whether
-it has to avoid floating-point exceptions and whether a NaN result has to
-match bit for bit.
+`test/native_runtime_test.sh` is the test suite which actually exercises the compiled kernels: it runs them with SSE2, AVX2, AVX-512, NEON, `wasm-simd128` and `wasm-simd128-relaxed`. `test/reference_harness.ml` is the script that generates a C harness for each test profile from the single table of test cases in `test/native/reference_cases.tsv`. It is able to generate expected bit patterns directly from the native IR of each profile and the reference interpreter's expected bits without any need to hand-write the latter. It also includes a boolean flag for each test case to indicate whether the test should avoid floating point exceptions and another to indicate that bit-for-bit equality is required for NaN results.
 
-The physical profiles also run `test/native_oracle_runtime.c` against the
-oracles in `test/*_oracle.h`, which are specified independently of the
-compiler. They cover ordered reductions and scans against a scalar left fold,
-masked partial operations, signalling NaNs, and all six comparison operators
-against scalar ordered predicates. Shared C oracles also check comparison
-masks, uniform conditions, Boolean choices and absolute values bit for bit,
-including signed zeros, infinities and NaN payloads.
+The physical profiles also run `test/native_oracle_runtime.c` which exercises the set of oracles in `test/*_oracle.h` which are independent of the compiler and which cover the following areas: ordered reductions and scans against the scalar left fold, masked partial operations, signalling NaNs, and the six comparison operators against the scalar ordered predicates. For the shared C oracles we also include bit-for-bit checks on comparison masks, uniform conditions, Boolean choices and absolute values, including sign bits, infinities and NaN payloads.
 
-SSE2 and AVX2 run on the test host, NEON under QEMU and WebAssembly under
-wasmtime. AVX-512 runs on hardware with AVX-512F, or through Intel SDE,
-pinned by the development shell as `RAKE_SDE`, and the suite fails if neither
-is available, so object verification never stands in for a runtime result.
+The test host machine executes SSE2 and AVX2, QEMU runs NEON, and wasmtime runs WebAssembly. AVX-512 is executed on a machine with AVX-512F or Intel SDE pinned by the development shell as `RAKE_SDE`, failing the test suite if neither is available, so verification is never a substitute for running code.
 
-The other native suites follow the same pattern, comparing compiled code with
-independent C on all four physical profiles:
+The other native suites use the same approach, with compiled code compared against independent C on the four physical profiles:
 
 | Script | Checks |
 | --- | --- |
@@ -89,16 +72,9 @@ independent C on all four physical profiles:
 | `native_lane_transfer_test.sh` | extraction, insertion and shuffles for every lane, with exact float and integer bits |
 | `native_integer_rack_test.sh` | 32-bit integer arithmetic, extrema, shifts, comparisons and shuffles, using unsigned C arithmetic for exact overflow bits |
 
-These suites also assemble objects independently of the compiler, so they
-can check that the verifier rejects instructions outside Rake's selection,
-such as scalar arithmetic in a kernel, narrowed vectors, wrong registers or
-missing normalisation. Composed expressions check that still-live inputs survive
-register allocation.
+The assembler in these suites is also independent of the compiler, so that it can check the verification rejection of instructions not selected by Rake, for example scalar arithmetic inside a kernel, narrowed vectors, bad register usage and the lack of normalisation. Composed expressions can also be used to test the survival of still-live operands through register allocation.
 
-`wasm_simd128_verify_test.ml` compiles C objects with packed comparisons and
-extending multiplies, and checks that the verifier rejects them without
-operand bounds and accepts them when source-derived bounds justify the
-instructions.
+`wasm_simd128_verify_test.ml` compiles C objects with packed comparisons and extending multiplies, and verifies their rejection by the verifier in the absence of operand bounds, and their acceptance in the presence of source-derived bounds which justify the instructions.
 
 The `abi` fixtures check callbacks, unions and process arguments against
 independently authored C, on every physical profile and WebAssembly. The

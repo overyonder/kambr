@@ -1,7 +1,6 @@
 # The backend
 
-This page describes how `rakec` turns source into machine code, and which
-stage checks each requirement from [the goals](GOALS.md).
+This page documents the process of `rakec` transforming source to machine code and which check of the requirements from [the goals](GOALS.md) happens at which stage.
 
 ## Scratches and rakes
 
@@ -21,31 +20,11 @@ source
   -> object verifier                                     the disassembled object
 ```
 
-The type checker accepts a program only when each of its constructs has a
-type rule and is available on the selected profile. If a profile can't
-compile a feature, such as an explicit `fma` on SSE2, the checker rejects it
-where the source uses it, with the profile's reason. `rakec --print-capabilities` lists each
-feature's status, including partial support: the physical profiles compile
-`i32` and `u32` racks but not 8-, 16- or 64-bit ones, and stack runs but not
-general runs over views. `test/capability_profile_test.sh` fails if that
-report disagrees with the fixtures that compile on each profile.
+The type checker only allows programs with all of its constructs that have a type rule and are present on the selected profile. If a profile does not compile a feature, such as `fma` on SSE2, then it will be rejected by the type checker when the source uses it, with the reason of the profile. The command `rakec --print-capabilities` tells which feature is present (or partially present; `i32` and `u32` racks but not 8, 16 or 64 bit ones, and stack but not general runs over views are partially supported on physical profiles). The script `test/capability_profile_test.sh` ensures that the printed capabilities correspond to the fixtures that compile on each profile.
 
-The checker instantiates global tines with their typed arguments, then proves
-with a Boolean decision diagram that each use of a partial `through` result
-stays inside its defined mask and that the sweep covers every lane.
-Comparisons stay independent Boolean atoms, so `gaps` complements a mask
-without assuming numeric identities, which fail for NaNs. Cross-lane
-operations need fully defined operands.
+The type checker instantiates global tines with typed arguments. It uses a Boolean decision diagram to prove that partial through result values are always used within their mask, and that the sweep covers all lanes. Comparison is considered as independent Boolean atoms, so there is no need to assume numeric identities (which would not hold for NaNs) to complement a mask with gaps. Cross-lane operations require fully defined operands.
 
-Native lowering turns a scratch or rake into typed SSA and inlines its calls
-to other scratches and rakes. The IR verifier then checks that every value is
-defined once before its uses, that operand types match, that each fused
-region is contiguous and pure, and that every block has exactly one
-terminator. On profiles with floating-point exceptions, it also checks that
-each exception-capable operation under a mask has replaced its inactive
-operands. `--emit-native-ir` prints the IR after optimisation. For the
-`advance` scratch of [fused bindings](spec/04_fused_bindings.md), on
-`x86-avx2`:
+Native lowering compiles a scratch or rake to typed SSA, inlining its calls to other scratches and rakes. The IR verifier ensures that all values are defined once before use, that types of operands match, that all fused regions are contiguous and pure, and that there is always exactly one terminator per basic block. When floating-point exceptions are present on the profile, it verifies that all exceptionable operations under a mask have substituted inactive operands. The command `--emit-native-ir` outputs the IR after optimisation. For the advance scratch of [fused bindings](spec/04_fused_bindings.md), on `x86-avx2`:
 
 ```text
 func @advance(%0 : rack<f32> positions, %1 : rack<f32> velocities) -> rack<f32> {
@@ -55,16 +34,9 @@ func @advance(%0 : rack<f32> positions, %1 : rack<f32> velocities) -> rack<f32> 
 }
 ```
 
-Constants show their bits, and `{fused=0}` or `{through=%3}` marks the fused
-region or mask containing an instruction. On `wasm-simd128` the same function
-keeps its `mul` and `add`, because that profile forms no fused multiply-adds.
+Constants are represented by their bits. `{fused=0}` or `{through=%3}` indicates the fused region or mask under which an instruction is applied. On `wasm-simd128` the same function keeps its mul and add, as this profile does not support fused multiply-adds.
 
-Instruction selection either finds a native form for every operation or
-rejects the function and reports the operation. Nothing falls back to scalar
-code or a helper call. The x86 and AArch64 allocators place every live rack
-and each sequence's temporaries in their own registers, and reject a
-function that would need more registers than the profile has, or arguments on
-the stack.
+Instruction selection either succeeds in finding a native code for every operation or else fails for the function (and then it reports that to the operation). There is no such thing as falling back to scalar code or to a helper function. On x86 and AArch64 the allocators manage to put all live racks and all temporaries of a sequence into their own registers, and will fail to allocate if they require more registers than the profile has or else if they need stack arguments.
 
 ## Instruction selection
 
@@ -155,17 +127,9 @@ source
   -> object verifier               scratches, rakes and runs in the object
 ```
 
-The tier checker enforces the rules of [the slow tier](spec/08_slow_tier.md):
-slow code holds no racks, a scalar becomes a rack only at a marked argument,
-and only an explicit slow block in a run can call scalar code or read module
-state. The C emitter lifts each such block to a never-inlined scalar helper,
-which captures scalar values and pointer/count pairs but never racks. It forms
-a run's addresses, writes its loops, tails and checks, and inlines its rack
-expressions, which compile as they would in a scratch. `rakec --interpret`
-runs `main` in Rake's executable semantics, and `test/program_test.sh`
-compares it with the compiled program.
+The tier checker enforces the rules for [the slow tier](spec/08_slow_tier.md): slow code doesn't hold racks, scalars are racked only by marked argument, and calling scalar code or reading module state from a run is possible only by an explicit slow block in the run. C emitter promotes each such block to never-inlined scalar helper that holds scalar values and pointer/count pairs but not racks, generates run's addresses, writes run's loops, tails and checks, and inlines run's rack expressions that are compiled like in a scratch. `rakec --interpret` runs main in executable semantics of Rake, and `test/program_test.sh` compares it against the compiled program.
 
-Native targets compile the same tier IR into one C unit:
+The same tier IR is compiled into one C unit on native targets:
 
 ```text
 register kernels -> Rake selection and allocation -> opaque GNU assembly ─┐
@@ -180,14 +144,7 @@ explicit slow code -> scalar C and C ABI declarations ────────�
                                                               register-kernel verifier
 ```
 
-The platform compiler lowers explicit slow code and supplies the System V
-AMD64 or AAPCS64 C ABI. It can't rewrite the opaque kernel assembly, and the
-final-object verifier checks that assembly against Rake's selection. This
-path compiles stack runs on SSE2, AVX2, AVX-512 and NEON, but general runs
-over views remain work in progress there. Slow callers can pass uniform
-`f32`, `i32`, `u32` and `bool` arguments to register kernels and receive
-results of the same types. A process entry with parameters gets a
-compiler-owned adapter for `int main(int argc, char **argv)`.
+Platform compiler lowers the explicit slow code and provides System V AMD64 or AAPCS64 C ABI. It doesn't know how to rewrite the opaque kernel assembly, and the final-object verifier checks it against the selection made by Rake. This way compiles stack runs on SSE2, AVX2, AVX-512 and NEON, but there the general runs over views are still work in progress. Slow callers may pass uniform `f32`, `i32`, `u32` and bool arguments to register kernels and receive results of the same types. A process entry with parameters gets a compiler-owned adapter to `int main(int argc, char **argv)`.
 
 ## Profiles
 
@@ -233,24 +190,11 @@ work with scalar lane loops.
 
 ## Native stack runs
 
-Rake selects a stack run's loop, addresses, full-rack transfers, tail and
-compaction itself. Lowering returns all of a rack's replacements, or the
-compaction's selection and every column, from one SSA function, so shared
-values are computed once and each output stays in a register until the loop
-stores it. The tail is lowered under its participation mask, so inactive
-operands can't raise arithmetic exceptions. The complete run is opaque
-assembly inside the native C unit, and C supplies only slow orchestration and
-its ABI.
+Rake picks the stack run's loop, addresses, full-rack moves, tail, and compaction. Descending passes back all of a rack's replacements, or the compaction's choice and all columns, from a single SSA computation, for re-use and to keep every output in a register until the loop writes it. The tail is descended under its participation mask to avoid arithmetic exceptions by disabled operands. The whole run is a black-box assembly within the native C module; C provides only slow coordination and its ABI.
 
-Each stack descriptor arrives in an integer register, and every column read
-or written gets one pointer, loaded once. Full racks use unaligned vector
-transfers, and compact columns are widened with packed extension. SSE2 and
-NEON tails use count-guarded lane transfers, while AVX2 uses `vmaskmovps` and
-AVX-512F masks every transfer with `k2`.
+Each stack descriptor is an integer register input; each column input or output gets a single loaded pointer. Full rack moves are unaligned vector moves; compact columns are widened by packed extension. SSE2 and NEON tail use count-guarded lane moves; AVX2 uses vmaskmovps; AVX-512F masks each move with `k2`.
 
-Compaction keeps a write cursor, which never passes the records already read,
-so a full rack can store whole racks at the cursor without overwriting an
-unread record. A tail stores only its selected lanes.
+Compaction maintains a write cursor that never moves past already-read records, so a full rack can be written whole at the cursor without stomping an unread record. A tail only writes chosen lanes.
 
 | Profile | Selection | Moving the selected lanes | Compact columns |
 | --- | --- | --- | --- |
@@ -259,38 +203,19 @@ unread record. A tail stores only its selected lanes.
 | SSE2 | `movmskps` bits | a jump to one of 16 fixed `pshufd` permutations | sign-extending shifts and saturating packs |
 | NEON | lane weights summed by `addv` | `tbl` by a 16-entry byte table | `xtn` |
 
-A run keeps up to twenty columns in vector registers: six on SSE2, seven on
-AVX2 and NEON. Up to eight uniform arguments are copied into vector registers
-that stay allocated across iterations. Compilation fails when the argument
-registers, the vector registers or the allocator run out.
+A run maintains up to twenty columns in vector registers (six for SSE2, seven for AVX2 and NEON); up to eight uniform arguments are copied into vector registers that are allocated across iterations. Compilation fails if there are not enough argument registers, vector registers, or space in the allocator.
 
-The verifier compares the final run's complete bytes, including its branches,
-address operands and embedded literals, with a separately assembled
-selection. Unresolved relocations fail verification, so unverified helpers or
-external constants can't change the run.
-[The C boundary](spec/02_packs_and_run.md#the-c-boundary) defines the callers'
-obligations.
+The verifier checks that the assembled final run's entire bytes, including its branches, address operands, and literal inclusions, match a separately assembled choice. Unresolved relocations cause verification failure; unverified helpers or external constants cannot alter the run. [The C boundary](spec/02_packs_and_run.md#the-c-boundary) specifies the callers' responsibilities.
 
 ## Object verification
 
-`--verify-native` disassembles the object and checks register kernels against
-their profile's instruction list. Native stack runs get the complete-function
-check above:
+`--verify-native` disassembles the object, and checks the register kernels against their profile's list of instructions. For a native stack run it adds the complete-function check above:
 
-- On SSE2, AVX2, AVX-512 and NEON: no calls, no stack, every rack in one
-  whole register, no scalar arithmetic on rack lanes, cross-lane instructions
-  only in selected reductions, scans, extractions, insertions and shuffles,
-  and exactly the compiler's selected fused multiply-adds.
-  Integer results have one checked terminal transfer into `eax` or `w0`.
-- For a `wasm-simd128` scratch or rake: only locals, constants and register
-  instructions, with no calls, memory or branches.
-- For a `wasm-simd128` run: direct calls only to the helpers for its explicit
-  slow blocks, verified by their object relocations, no C stack, only the vector
-  instructions selected from its source or their documented equivalents, and
-  no more lane operations or loops than its source states.
+- On SSE2, AVX2, AVX-512 and NEON, no calls, no stack, all rack in a single register, no scalar arithmetic on the lanes, only the cross-lane instructions in the select reductions, scans, extractions, insertions, and shuffles, and only the ones selected by the compiler for fused multiply-adds. One checked terminal transfer into eax or `w0` for integer results.
+- On a `wasm-simd128` scratch or rake, only local, constant and register instructions, no calls, memory or branches.
+- On a `wasm-simd128` run, only direct calls to the helper objects for the explicitly slow blocks, as verified by their object relocations, no C stack, only the selected vector instructions from its source or their documented equivalents, and no more lane operations or loops than declared in the source.
 
-[Primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#verification) and [the
-slow tier](spec/08_slow_tier.md#verification) give the details.
+See [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#verification) and [the slow tier](spec/08_slow_tier.md#verification) for details.
 
 ## Ownership
 
@@ -303,10 +228,7 @@ unwinding.
 
 ## Planned GPU pipeline
 
-GPU profiles will add lane-to-invocation mapping, uniformity and collective
-participation to the existing checked lowering. They'll keep useful parallel
-execution, with explicit memory and synchronisation effects, and will never
-emulate a rack serially with a hidden per-thread lane loop.
+GPU profiles will have lane -> invocation mappings, uniformity and collective participation information as well as existing checked lowering. They will maintain good parallelism with explicit memory and sync effects and not hide a per-thread lane loop like a rack emulator.
 
 ```text
 Physical CPU: Rake selection + allocation -> assembly -> object verification
@@ -315,13 +237,4 @@ NVIDIA (planned): Rake SIMT mapping -> PTX -> pinned ptxas -> cubin verification
 Vulkan (later): Rake subgroup mapping -> SPIR-V -> driver -> device verification
 ```
 
-The proposed `nvidia-ptx-sm120a` profile targets PTX 8.7 and a 32-thread warp,
-lowers matrix products to tensor-core `mma` instructions and compiles each
-fused region to one kernel.
-NVIDIA will own final allocation and instruction scheduling, and Rake will
-check the final cubin's instructions, control and data flow and resources,
-rejecting unknown or insufficient evidence. A certificate applies to that
-artifact's exact bytes. The runtime will load only the verified cubin and will
-refuse an unverified PTX JIT fallback. [The GPU design](GPU.md) separates the
-proof obligations from measurements and lists the
-[verification tests](GPU.md#verification-tests).
+The proposed `nvidia-ptx-sm120a` profile supports PTX 8.7 with a 32-lane warp and lowers matrix products to tensor-core `mma` instructions and compiles a fused region to one kernel. NVIDIA will choose final allocation and instruction scheduling. Rake will check the resulting cubin instructions, control and data flow, and resource usage, failing if it can't recognize them or has insufficient evidence. It will be possible to certify these exact bytes of the resulting artifact. The runtime will only load the verified cubin, and it won't accept an unverified PTX JIT fallback. [The GPU design](GPU.md) separates proof obligations from measurements and lists [verification tests](GPU.md#verification-tests).

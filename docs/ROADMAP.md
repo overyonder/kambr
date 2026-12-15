@@ -1,56 +1,26 @@
 # Roadmap
 
-This roadmap sets out what we intend to build next. [The changelog](../CHANGELOG.md) records work once it has landed, and
-[the goals](GOALS.md) set the requirements for every change.
+This is the roadmap of what we are planning to work on next. [The changelog](../CHANGELOG.md) is where the work is recorded once it has landed and [the goals](GOALS.md) are where the requirements for each change are.
 
 ## Capabilities and coverage
 
 ### Native runs
 
-We'll finish general native runs, runtime-counted inner loops and the
-remaining scalar kernel boundaries, along with the run model itself. General
-runs over views still use explicit
-counted loops for running prefixes across records and for stencils over
-neighbouring records, and both will move into stack runs as column-level
-scans and shifted column reads. Pairwise work between two stacks, once
-expressed by the now-removed nested traversal, will come back as an explicit
-outer form.
-On the native profiles, stack runs will gain replacements of byte and 16-bit
-fields, views, gathers and 64-bit domains, and on WebAssembly they'll gain
-compaction of 8-bit domains. Loop-invariant work, such as a uniform's
-broadcast, will move out of each iteration.
+General native runs, runtime counted inner loops, and the remaining scalar kernel boundaries, together with the run model itself. General view runs continue to rely on explicit counted loops over record prefixes and over neighbours, both of which will be converted to stack runs, as column scans and shifted column reads. The pairwise interaction between two stacks, formerly expressed with the now-deleted nested traversal, will re-emerge as an explicit outer form. On native profiles, stack runs will introduce replacements for byte/16-bit fields, views, gathers and 64-bit domains, and on WebAssembly, they will introduce compaction for 8-bit domains. Loop-invariant work (such as broadcasting a uniform) will be lifted out of each iteration.
 
 ### C interoperation
 
-Rake-owned union layouts and interpreted union storage are still in
-progress. We'll check layouts, alignment, field offsets and calls in both directions
-against independently compiled C headers on x86-64 and AArch64, and extend
-those checks as new foreign types and platforms arrive. Scalar code inside
-`slow` may be lowered by the platform C compiler, but rack work outside the
-block never will be.
+Rake-owned union layout and interpreted union storage is ongoing work. We'll check layout, alignment, field offsets and calls in both directions against independently-compiled C headers on x86-64 and AArch64, and we'll expand the checks to new foreign types and platforms as they come. Scalar work inside slow may be lowered by the platform C compiler, but rack work outside the block will not be.
 
 ### WebAssembly
 
-On WebAssembly, Rake will keep selecting vector instructions and leave
-physical register allocation to the WebAssembly runtime. Rack work outside a
-`slow` block compiles to vector instructions or fails to compile, and a
-general run's explicit loop also needs uniform address, bounds and loop work.
+On WebAssembly, Rake will continue to select vector instructions and will leave physical register allocation to the WebAssembly runtime. Rack work outside a slow block either compiles to vector instructions or it does not, and a general run's explicit loop requires uniform address, bounds and loop work.
 
-We'll extend WebAssembly's source-derived substitution proofs across
-immutable bindings. Clang currently rewrites a composed unsigned shift
-pair into a mask and AND, and repeated integer additions into a multiplication.
-Those programs run correctly, but the run verifier rejects their objects.
-Accepting them needs proofs of operand identity and wrapping arithmetic, so
-that the verifier's instruction allow-list doesn't widen for unrelated
-expressions.
+We'll extend WebAssembly's source-derived substitution proofs to cover immutable bindings. Clang currently transforms a compound unsigned shift pair to a mask and AND, and repeated integer additions to a multiplication. These programs are correct, but their objects are rejected by the run verifier. This requires proofs of identity and wrapping arithmetic to prevent the verifier's instruction allow-list from being expanded to unrelated expressions.
 
 ### Target profiles
 
-We'll add the explicit scalar fallback and complete CPU operation and program
-coverage before starting on GPU targets. Each physical profile needs
-instruction selection, register allocation, a calling convention, object
-verification and differential runtime checks. Relaxed WebAssembly SIMD stays
-opt-in until we've validated it on the competition runtime.
+We'll add the explicit scalar fallback and complete CPU operation and program coverage before starting on GPU targets. Each physical profile requires instruction selection, register allocation, calling convention, object verification and differential runtime checks. Relaxed WebAssembly SIMD remains opt-in until we've validated it against the competition runtime.
 
 ### GPU profiles
 
@@ -96,139 +66,81 @@ types, unsigned comparisons and extrema at other widths, integer scans and
 reductions at other widths, widening conversions, further scalar operations
 over rack results, scatter, compression and expansion.
 
-An operation may lower to several vector instructions when a profile
-publishes that sequence. It may not lower to scalar lanes, helper calls,
-split racks or memory temporaries outside `slow` code.
+If a profile advertises a sequence of vector instructions, an operation can lower to those. It cannot lower to scalar lanes, helper calls, split racks or memory temporaries outside `slow` code.
 
 ### Fused optimisation
 
-The optimiser currently performs substitution and fused multiply-add
-formation. Planned rewrites include reassociation, factoring, distribution,
-common-subexpression sharing and strength reduction within a fused region.
-Each profile will choose among legal rewrites using its operation costs, and
-tests will compare the emitted result with the verified optimised graph.
+For the moment, the optimiser supports substitution and fused multiply-add formation. Planned rewrites include reassociation, factoring, distribution, common-subexpression sharing and strength reduction within a fused region. The operation costs for each profile will be used to select from amongst legal rewrites, and the result of optimisation (assuming it is verified) will be compared with the emitted result.
 
 ### Fallback coverage
 
-The compiler checks optional fallbacks by proving Boolean coverage and lane
-definedness. We'll extend that analysis only with sound floating-point and
-lane-movement semantics, and the compiler will keep refusing a program when
-it can't prove coverage.
+The compiler checks optional fallbacks by proving Boolean coverage and definedness of lanes. We will add to this only what is sound in terms of floating point semantics and lane movement; the compiler will continue to reject a program where it cannot prove coverage.
 
 ### Unavailable language capabilities
 
-The capability catalogue currently reports 91 checked and 34 unavailable
-capabilities, and we'll work down the unavailable ones. The outstanding
-language areas include tuple types, closures, lambdas, pipelines, type
-aliases, spread parameters, record updates, inline tines, outer products and
-several masked operations. Each becomes supported under the release checks at
-the end of this page.
+The capability catalogue currently lists 91 supported and 34 unsupported capabilities. We will work through the list of unsupported ones. Areas of the language that still need attention are tuple types, closures, lambdas, pipelines, type aliases, spread parameters, record updates, inline tines, outer products and a selection of masked operations. These will be made available under the release checks at the end of this page.
 
 ## Grammar and syntax
 
 ### Internal AST forms
 
-Every internal AST form will either get source syntax and defined semantics
-or be removed. Parser and capability reports will then cover only
-accepted constructs and those deliberately rejected as planned work.
+Each internal representation of the AST will have semantics and source syntax or be eliminated. This will mean that the capabilities reports and the parser only deal with what is supported or explicitly unsupported as a matter of planned work.
 
 ### Modules and separate compilation
 
-We'll design one coherent system for modules, imports, namespaces, packages
-and separate compilation. It will preserve Rake's explicit target rules and
-produce stable boundaries for native and WebAssembly callers to inspect.
-Import syntax will come with that complete design.
+We will have a unified concept of modules, packages, namespaces, imports and separate compilation that retains the explicit target rules from Rake and provides a stable interface for native and WebAssembly callers to work with. This will include a syntax for importing modules.
 
 ### Teaching the vector notation
 
-The tutorial, diagnostics and reference examples will introduce
-`<uniform>`, `#tine`, fused `| name <| value` bindings, `through` and `sweep`
-when a learner first needs them. Compiler messages will use the
-documentation's terminology and point to the relevant lesson.
+The tutorial, documentation and examples will teach the learner `<uniform>`, `#tine`, fused `| name <| value` bindings, and use of the sweep and through constructs, as they are first needed. Error messages will use the same terminology as the documentation and link to the appropriate tutorial section.
 
 ### Negative uniforms
 
-With ligatures enabled, a programming font can render a negative uniform as
-an assignment arrow. We'll choose and validate a spelling that can't be
-mistaken for one, and change the compiler, grammar, formatter, highlighter
-and documentation together. Until then the website disables ligatures inside
-uniforms such as `<-1.0>`.
+A programming font with ligatures enabled can display a negative uniform as an assignment arrow. We will select and validate a spelling that can't be confused for an assignment arrow, then make a coordinated update to the compiler, grammar, formatter, highlighter, and documentation. In the meantime the website does not enable ligatures within uniforms like `<-1.0>`.
 
 ### Layout and delimiters
 
-Rake combines indentation-sensitive bodies with braces for packs and
-records. We'll test that combination against larger programs, formatter
-design and editor recovery, and keep the hybrid only if it remains the
-clearest single rule set. Any syntax change will replace the old form across
-the compiler, grammar, examples and documentation in one release.
+Rake currently mixes curly braces for records and packs with block syntax. We will evaluate this approach in the context of larger programs, formatter design and editor support. Only if we determine it's still the most readable single set of rules will we keep it. Any change in syntax will be made consistently in one release across the grammar, documentation, examples and compiler.
 
 ## Tooling
 
 ### Language server
 
-We'll provide a language server with live diagnostics, completion, hover,
-rename and semantic navigation. It will use the compiler's own parser, types
-and source locations instead of keeping a second model of Rake.
+We will provide a language server with live diagnostics, completion, hover, rename and semantic navigation, based on the compiler's own parser, types and source locations, rather than an additional model of Rake.
 
 ### Formatter
 
-The formatter will produce one stable layout for declarations,
-indentation-sensitive bodies, records, packs, fused bindings, tines and
-sweeps. Formatting will be idempotent and checked against every example in
-the documentation.
+We will provide a formatter that will enforce a single, stable format for declarations, indentation-sensitive bodies, records, packs, fused bindings, tines and sweeps. The formatting will be idempotent and will be tested against all examples in the documentation.
 
 ### Editor integrations
 
-Editor extensions will combine Tree-sitter highlighting, the formatter and
-the language server. We'll choose the first supported editors by actual use,
-and each package will state which compiler and grammar versions it's
-compatible with.
+We will provide editor extensions that combine Tree-sitter highlighting, the formatter and the language server. We will select the first editors that have support based on actual use, and each package will specify which versions of the compiler and grammar are compatible with it.
 
 ### Debugging and profiling
 
-We'll map compiled instructions and runtime costs back to Rake source. The
-debugger will show uniforms, racks, masks and slow-code state without
-pretending that WebAssembly virtual registers are physical registers. The
-profiler will separate vector work, slow work, loads, stores and rejected
-scalarisation opportunities.
+We will provide a mapping from compiled instructions to Rake source, and from runtime costs to Rake source. The debugger will provide a view into uniforms, racks, masks and slow-code state, but not pretend that WebAssembly virtual registers are physical registers. The profiler will provide a view into vector work, slow work, loads, stores and rejected scalarisation opportunities.
 
 ### Toolchain bundles
 
-We'll publish reproducible `rakec` bundles for the supported host platforms,
-with checksums, version information and the matching grammar and
-documentation, so compiling Rake won't need an OCaml or Nix development
-environment.
+We will publish reproducible `rakec` bundles for all supported host platforms, with checksums, version information and the matching grammar and documentation, so that there's no need for an OCaml or Nix development environment to compile Rake.
 
 ### Playground projects
 
-The tutorial and single-file compiler will grow persistent projects,
-shareable links, multiple files and explicit compiler-version selection. The
-interactive lessons will stay reproducible examples instead of becoming a
-separate dialect of the language.
+The tutorial and single-file compiler will be extended to grow persistent projects, shareable links, multiple files, and explicit compiler version selection. The interactive lessons will remain reproducible examples, rather than a separate dialect of the language.
 
 ### Tree-sitter packages
 
-The grammar is published on npm, PyPI and crates.io, and CI builds SwiftPM
-with Foundation available alongside the npm, Python, Rust and Go package
-checks. We'll keep testing installation from each registry and publish
-syntax changes together with the compiler. Generated bindings, comments,
-queries and version metadata will keep coming from the same current grammar
-revision.
+The grammar is published on npm, PyPI and crates.io and CI builds with SwiftPM with Foundation available, in addition to the npm, Python, Rust and Go package checks. We will maintain the ability to install from each of these registries and release syntax changes in lockstep with the compiler. Generated bindings, comments, queries and version metadata will continue to come from the same current grammar revision.
 
 ## Release checks
 
-A capability moves from unavailable to supported when one compiler revision
-has all of these:
+The transition from "capability is unsupported" to "capability is supported" occurs when:
 
-- the specification gives its types and meaning,
-- unavailable and malformed uses get diagnostics with a source location,
-- the interpreter covers ordinary, boundary and exceptional inputs, and
-  explicitly rejects storage with a platform layout beyond its model, such
-  as C unions, which go to an independently compiled C ABI oracle instead,
-- the compiled code matches the interpreter,
-- the object verifier checks the profile's rules for it, and
-- `rakec --print-capabilities`, the tests, the changelog and the
-  documentation agree.
+- the specification defines the types and semantics of the capability
+- the compiler provides diagnostics with source location for invalid and malformed uses
+- the interpreter handles typical, boundary and exceptional cases of the capability and rejects storage that is not described by the model (e.g., C unions) and is sent to a separately compiled C ABI oracle instead
+- the interpreter and compiled code are equivalent
+- the object verifier validates the rules of the profile that apply to the capability
+- all of these facts are consistent with `rakec --print-capabilities`, the tests, the changelog, and the documentation
 
-A published benchmark records its source, compiler version, profile,
-command, input size, machine and baseline.
+The benchmark describes its source, compiler version, profile, command line, input size, machine, and baseline.

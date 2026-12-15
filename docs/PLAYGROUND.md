@@ -1,11 +1,6 @@
 # The Rake playground
 
-The playground teaches Rake to someone who has never written SIMD code, with
-small programs to edit and run in the browser. Each lesson introduces one
-idea and makes it visible in the result, the lane trace, the generated code or
-a compiler message. This page is the lessons' source: the documentation
-checker compiles every program here and verifies its stated result, so a
-language change that breaks a lesson fails the compiler's tests.
+A playground that teaches Rake to someone who has never seen SIMD code, consisting of tiny programs to edit and execute in the browser. The lessons are designed such that every lesson teaches exactly one thing that is visible in the result, the lane trace, the generated code or a compiler message. This page is the source of all lessons, and is run through a documentation checker which compiles all of the programs and checks whether they produce the intended result. This way, when the language changes in a way that breaks a lesson, the compiler's tests will fail.
 
 ## Tabs and targets
 
@@ -56,9 +51,7 @@ changes to `main returned 81`.
 
 ## 2. Changing values
 
-A `let` is bound once. A name that changes is a location, made with `:=` and
-changed with `<-`. `for i from 0 up to 10:` counts from 0 to 9, and `%` is
-the remainder.
+One let binding is permanent. A changing name is a place, created by `:=` and altered by `<-`. `for i from 0 up to 10:` loops over numbers 0..9, and % is modulo.
 
 <!-- rake-check: run 20 -->
 <!-- playground-starter -->
@@ -71,18 +64,11 @@ slow main() -> i32:
   return total
 ```
 
-Result: `main returned 20`, the sum of 0, 2, 4, 6 and 8. Change
-`total := 0` to `let total = 0` and run. Messages says
-`this location can't be assigned` at the `<-`, because an immutable binding
-can't change.
+Result: `main returned 20`, the sum of 0, 2, 4, 6 and 8. If you change `total := 0` to `let total = 0` and execute, you will see Messages saying `this location can't be assigned` at `<-` because an immutable binding can't be changed.
 
 ## 3. A rack
 
-`f32s` is a rack: four `f32` values in one WebAssembly `v128`. A `run` is
-vector code that reads and writes memory. Its parameter `x: []f32` is a view
-of floats, and `out: mut []f32` is a writable one. `x[<0>]` loads the rack of
-four floats starting at element 0, `out[<0>] <- ...` stores one, and `<2.0>`
-is the number 2 in every lane.
+`f32s` is a rack: it is a vector of four `f32` values packed into a WebAssembly `v128`. A run is vector code: it accesses memory and writes to memory. Its inputs `x: []f32` is a view of floats; `out: mut []f32` is a view of floats you can write to. `x[<0>]` reads the rack of 4 floats from position 0 of the vector; `out[<0>] <- ...` writes one; `<2.0>` is the number 2 in each lane of the rack.
 
 <!-- rake-check: run 20 -->
 <!-- playground-starter -->
@@ -97,17 +83,11 @@ slow main() -> i32:
   return i32(doubled[0] + doubled[1] + doubled[2] + doubled[3])
 ```
 
-Result: `main returned 20`. Change `<2.0>` to `<3.0>` and run, and Result
-becomes `main returned 30`. In Lanes, the load fills a row of four cells,
-`1 2 3 4`, and the multiply turns the whole row into `3 6 9 12` in one step,
-and Code shows it as one `wasm_f32x4_mul`.
+Result: `main returned 20`. Now change it to `<3.0>` and run again; Result changes to `main returned 30`. In Lanes you see the load operation sets a whole row of 4 cells to `1 2 3 4` and then the multiply operation converts the entire row to `3 6 9 12` in one fell swoop; in Code you see it as one `wasm_f32x4_mul`.
 
 ## 4. Marking uniforms
 
-A `scratch` is a function of racks. `<factor: f32>` declares a uniform, one
-scalar shared by every lane, and `<factor>` uses it. The brackets appear in
-both places so that every point where a scalar becomes a rack shows on the
-page.
+Scratch is a function of racks. `<factor: f32>` declares a uniform, shared by all the lanes; `<factor>` uses it. The brackets occur in both places to show where the transition from scalar to rack happens.
 
 <!-- rake-check: run 40 -->
 <!-- playground-starter -->
@@ -126,9 +106,7 @@ slow main() -> i32:
   return i32(scaled[3])
 ```
 
-Result: `main returned 40`. Slow code writes `factor` bare, because there
-it's just a number, and marks it `<factor>` at the call, where it crosses into
-vector code. Delete the brackets around `factor` inside the scratch and run:
+Result: `main returned 40`. Slow code writes factor naked where it is just a number, `<factor>` at the call site where it enters vector code. Lose the brackets in factor in the scratch and run:
 
 <!-- rake-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
 ```rake
@@ -136,8 +114,7 @@ scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * factor
 ```
 
-The message points at `factor` and says what to write. Broadcasting a scalar
-costs an instruction, and Rake never does it out of sight.
+The message tells you what to write, and tells you that you're doing it on factor. Broadcasting a scalar costs an instruction, which Rake never does in the dark.
 
 ## 5. Loops and reductions
 
@@ -229,7 +206,7 @@ four lanes, because there's only one instruction stream.
 
 ## 8. Tines and sweeps
 
-The square root of a negative number is NaN:
+Taking the square root of a negative value is NaN.
 
 <!-- rake-check: trap "does not fit i32" -->
 ```rake
@@ -246,13 +223,7 @@ slow main() -> i32:
   return i32(rooted[0] + rooted[1] + rooted[2] + rooted[3])
 ```
 
-Result: a trap at the last line, `-nan does not fit i32`, with `4 NaN 3 1` in
-Lanes. A rake guards the lanes instead. `tine #valid(values: f32s) means
-values >= <0.0>` is a reusable predicate defined outside the rake, and
-`#valid(values)` computes the mask of lanes that may take a root.
-`through #valid(values) into rooted:` binds roots in those lanes and leaves
-the others undefined, so the sweep reads `rooted` only where the tine holds,
-and the `gaps` arm supplies zero for every other lane.
+Result: trap on the last line because `-nan` is out of range of `i32`, so the NaN has made Lanes: `4 NaN 3 1`. There's a rake protecting the lanes. The predicate `tine #valid(values: f32s) means values >= <0.0>` is defined separately from the rake, and `#valid(values)` generates a mask of lanes that have valid values to take the root of. `through #valid(values) into rooted:` assigns values to the lanes for which the predicate holds, and undefined values elsewhere, so that when the sweep is run it will only be run over the lanes for which the tine is valid, and the gaps arm will fill in a zero for any others.
 
 <!-- rake-check: run 8 -->
 <!-- playground-starter -->
@@ -277,28 +248,15 @@ slow main() -> i32:
   return i32(rooted[0] + rooted[1] + rooted[2] + rooted[3])
 ```
 
-Result: `main returned 8`, and the NaN has left Lanes: `4 0 3 1`.
+Result: `main returned 8`, and the NaN has now left Lanes: `4 0 3 1`.
 
-Change the `gaps` arm's value to `<-1.0>` and run. The result becomes
-`main returned 7`, with output lanes `4 -1 3 1`. There's no intermediate zero
-to change, because `rooted` has a value only where `#valid(values)` holds.
+Set the value of the gaps arm to `<-1.0>` and run. Result is now `main returned 7`, output lanes `4 -1 3 1`. Note there is no intermediate zero to modify because rooted has a value only when the predicate `#valid(values)` holds.
 
-Delete the `gaps` arm and run, and the compiler reports
-`Sweep does not provably cover every lane`. Restore it, then change its value
-to `rooted`. That's refused too, because it would read the root in the
-negative lane, where none was computed. To define that lane, add
-`else <999.0>` before `into rooted` in the through header, and run with
-`rooted` still in both sweep arms: the result is now 1007. Reset the lesson to
-restore its original behaviour.
+Remove the gaps arm and run. Compiler error: `Sweep does not provably cover every lane`. Re-instate the arm and change its value to rooted. That also fails: the compiler won't allow reading the negative value lane for which no root was calculated. To fix it, insert `else <999.0>` before `into rooted` in the through header, then run with rooted still in both sweep arms: now we get 1007. Reset the lesson to return to the original state.
 
 ## 9. Columns
 
-A `pack` describes one particle, and a `stack` stores many particles as a
-column for each field, with a count of records. In a run,
-`particles.position` is the entire position column, and the compiler visits
-it a rack at a time, including a final partial rack. The byte column `age`
-stays one byte per record. `widen` extends it to unsigned 32-bit lanes,
-and `to_f32` converts those to floats for the calculation.
+One particle is represented in a pack, and many are in a stack, where all particles of one field are in one column, and the number of records in the column is also counted. In a run the whole position column is represented as `particles.position`, which the compiler iterates rack-wise, plus a final partial rack. The age column of bytes is one byte per record, which is then widened to unsigned 32-bit lanes, which is then converted to floats to do the computation with `to_f32`.
 
 <!-- rake-check: run 1570 -->
 <!-- playground-starter -->
@@ -325,21 +283,11 @@ slow main() -> i32:
   return i32(total * 10.0)
 ```
 
-Result: `main returned 1570`. Calling `advance` moves the stack in and returns
-it with `position` replaced, so the program assigns the result back to
-`particles`. Change `let n = 6` to `let n = 5` and run. The second rack in
-Lanes now has one live lane and three empty ones, because the tail loads and
-stores only the record that exists.
+Result: `main returned 1570`. Calling advance moves the stack in and returns it with the position replaced, so the program has to put it back into particles. Change `let n = 6` to `let n = 5` and run. Now the second rack in Lanes has only one live lane and three empty ones, because only the existing record is loaded and stored at the tail.
 
-Now keep only the young particles. Add `tine #young means age < <2.0>` after
-the `let` in `advance`, and change its last line to `compact particles with {
-position: ... } where #young`, keeping the same position expression. With
-`n = 6` the result is `main returned 860`: four particles remain, moved to the
-front of each column, and `count(particles)` is 4.
+Now only keep the young particles. Add `tine #young means age < <2.0>` after the `let` in `advance` and change its last line to `compact particles with { position: ... } where #young`, keeping the same expression for position. Now with `n = 6` we get `main returned 860`. Only four particles have survived, which are now in front of all columns, and `count(particles)` is 4.
 
-The lesson starts on WebAssembly, with four records per rack, as on SSE2 and
-NEON. Select AVX2, with eight, or AVX-512, with sixteen, and both counts above
-fit in one partial rack.
+The lesson was started on WebAssembly, where 4 records fit into one rack as on SSE2 and NEON. Choose AVX2 with 8, or AVX-512 with 16, and both counts fit into one partial rack.
 
 ## 10. A whole program
 
@@ -409,11 +357,7 @@ slow main() -> i32:
 
 ## 11. Proved or refused
 
-The target menu chooses a profile, and each profile has its own rules for
-compiled programs. Physical profiles keep every rack in one register
-without calls or spills, while WebAssembly keeps every rack as one `v128` and
-uses only the profile's listed virtual instructions. Rake has no vector sine
-yet:
+The target menu selects a profile, and each profile has different rules for compiled programs. Physical profiles keep each rack in one register without calls or spills, and WebAssembly keeps each rack as a single `v128` and only executes the virtual instructions listed by the profile. Note that Rake doesn't yet have a vector sine:
 
 <!-- rake-check: reject "call to 'sin' is not supported by native scratch lowering" -->
 <!-- playground-starter -->
@@ -422,11 +366,7 @@ scratch wave(values: f32s) -> f32s:
   sin(values)
 ```
 
-Run the program and read the unsupported-operation message, then replace
-`sin(values)` with `abs(values)` and run again. The supported operation
-compiles, and Code shows its vector instruction. A C compiler given a sine of
-every lane may call the scalar `sinf` once per lane and carry on, slower,
-whereas Rake stops and says which operation it can't compile.
+Run this and see the message about unsupported operations, then edit and replace `sin(values)` with `abs(values)` and run. Now it compiles and Code shows the vector instruction. A C compiler with a sine of every lane might just call scalar sinf once for each lane and continue, more slowly, but Rake stops and tells you what it can't compile.
 
 ## 12. Bits
 
@@ -520,16 +460,6 @@ reads one.
 
 ## Ligatures
 
-A programming font with ligatures, such as this site's JetBrains Mono,
-Fira Code or Cascadia Code, draws operators such as `->`, `<-`, `=>`,
-`<|` and `~~` as single symbols, while the file still holds the plain
-characters.
+If you're using a programming font with ligatures, like the one on this site (JetBrains Mono), Fira Code or Cascadia Code, these operators `->`, `<-`, `=>`, `<|` and `~~` will be drawn as such, but the raw characters are still stored in the file.
 
-A negative uniform literal starts with the same two characters as assignment,
-so all three fonts draw `<-1.0>` as an
-arrow followed by `1.0>`. The playground highlights `<-1.0>` as a uniform and
-turns ligatures off inside uniforms, so the literal keeps its characters while
-`total <- total` still gets its arrow. In an editor without that rule,
-`< -1.0>` with a space means the same and draws plainly. The Ligatures switch
-beside the target menu shows the plain characters, for copying code into an
-editor that draws them differently.
+The negative uniform literal begins with the same two characters as assignment, so all of these fonts will draw `<-1.0>` as an arrow followed by `1.0>`. The playground knows that `<-1.0>` is a uniform and turns off the ligatures inside of them, so the literal is left raw, but `total <- total` will get the arrow. If you're in an editor that doesn't have that rule, `< -1.0>` (with a space) is equivalent and will be drawn normally. If you flip the Ligatures switch next to the target menu you can see the raw characters, for pasting code into an editor that handles it differently.

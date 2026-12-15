@@ -1,11 +1,6 @@
 # GPU profiles
 
-Rake doesn't have a GPU compiler, runtime or device-artifact verifier yet,
-because CPU coverage and native C interoperation come first. In this design,
-the hardware schedules warps while Rake controls the algorithm's lane
-mapping, keeps temporaries in registers where the profile requires it, and
-makes memory and synchronisation costs explicit. The first backend will
-target NVIDIA PTX and verify an ahead-of-time cubin.
+There is currently no GPU compiler, runtime or device artifact verifier for Rake - we are focusing on the CPU side and C interoperation. This design looks at warps scheduling on hardware and algorithm lane mapping, register temporary storage (if the profiling justifies it) and explicit decisions on memory and synchronisation costs determined by Rake. The first back-end is for NVIDIA PTX with ahead of time cubin verification.
 
 <figure class="diagram diagram-gpu-rack">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU rack diagram, scroll horizontally on a narrow screen">
@@ -38,12 +33,7 @@ target NVIDIA PTX and verify an ahead-of-time cubin.
 
 ## Racks and lanes
 
-A CPU rack occupies one vector register, whereas a GPU rack will span a
-specified warp, wave or subgroup, with each invocation holding one lane's
-value, as in NVIDIA's
-[SIMT model](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model).
-A hidden loop that processes every rack element inside one invocation breaks
-the profile's rules.
+A CPU rack takes one vector register, but a GPU rack will span a specified warp, wave, or subgroup, where each invocation stores the value for one lane (as in NVIDIA's [SIMT model](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model)). If you have an implied loop of each element of the rack being handled in each invocation, that breaks the rules for this profile.
 
 | Property | Physical CPU profile | Proposed NVIDIA profile |
 | --- | --- | --- |
@@ -55,52 +45,21 @@ the profile's rules.
 | Physical registers | allocated by Rake | allocated by NVIDIA, then checked in the cubin |
 | Scheduling | Rake's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
 
-Partial masks are legitimate program choices, and Rake can't make arbitrary
-inputs keep every lane active. It can tell uniform control from lane-varying
-control, though, and refuse serialization introduced by the compiler.
+While partial masks are legitimate programs, it is not possible for Rake to force a random input to have all lanes active, but it can recognize uniform versus lane-dependent control and prevent compiler-introduced serialization.
 
 ## Matrix products, formats and fused regions
 
-A GPU has two kinds of arithmetic unit. Its CUDA cores do ordinary arithmetic
-on one value per lane, while its tensor cores multiply whole tiles of two
-matrices at once, many times faster, and do nothing else. Most of an
-inference workload's arithmetic is matrix multiplication, so where those
-products run decides how fast the program is. The GPU profiles carry Rake's
-vectorisation rule over to these units with three checks on the compiled
-kernel.
+The GPU has two kinds of arithmetic units: CUDA cores, which do normal arithmetic on one value per lane, and tensor cores, which multiply whole tiles of two matrices at once, much faster, but can do nothing else. The arithmetic of an inference workload is mostly matrix multiplication, so where you put your matrix products is what determines your speed. Rake's vectorisation rule for CPUs is carried over to these units by three tests on the compiled kernel in the GPU profiles.
 
-A matrix product runs on the tensor cores. If the profile can't lower one to
-tensor-core instructions, compilation fails, and a `slow { ... }` block is the
-explicit place for a matrix product on the CUDA cores, such as a convolution
-too small to fill a tile.
+The tensor cores run a matrix product. If the profile can't lower a matrix product to tensor-core instructions, compilation will fail, and `slow { ... }` blocks are the explicit place to run a matrix product on the CUDA cores, e.g. too-small-to-tile convolutions.
 
-A declared number format runs as itself. Each tensor-core instruction takes
-particular formats, from 4-bit NVFP4 to TF32, and an engine without a kernel
-for a format can quietly widen it, running an FP8 product as BF16, or fall
-back from a fused attention kernel to a slower one. Rake rejects a format the
-profile has no instruction for. It warns when a narrower format at the same
-speed would hold every value exactly, such as BF16 weights declared as TF32.
+The declared number format is run as such. Tensor-core instructions each operate on different formats, from 4-bit NVFP4 to TF32, and an engine may silently promote a format it doesn't have a kernel for (e.g. run an FP8 product as BF16), or degrade from a fused attention kernel to a slower one. Rake disallows any format without an instruction in the profile. It issues a warning for any format where a narrower format at the same speed could still exactly represent all values (e.g. BF16 weights declared as TF32).
 
-A fused region is one kernel, and the values between its operations stay in
-registers and shared memory. Norms, activations and softmax are limited by
-memory traffic more than arithmetic, so writing each intermediate result out
-to device memory and reading it back, as an eager framework does with one
-kernel per operation, costs more than the operations themselves. The
-verifier checks the cubin for spills and for device-memory traffic inside the
-region, and rejects the kernel if it finds either.
+A fused region is a single kernel. All values between operations are kept in registers and shared memory. Norms, activations, and softmax are bound more by memory bandwidth than arithmetic, so doing the unnecessary work of writing out each value to device memory, and reading it back (the eager framework way of one kernel per operation), is more expensive than the arithmetic operations themselves. The verifier checks the cubin for spills and in-region device memory accesses, and will disallow the kernel if either exists.
 
 ## First profile: NVIDIA PTX
 
-The proposed profile, `nvidia-ptx-sm120a`, fixes [PTX ISA
-8.7](https://docs.nvidia.com/cuda/archive/12.8.1/parallel-thread-execution/index.html),
-`sm_120a`, 64-bit addressing and a 32-lane rack, and initially supports only
-that SM architecture. It targets `sm_120a` because PTX 8.7 provides the
-block-scaled and 4- and 6-bit forms of `mma` only for that architecture-specific
-target. It uses [CUDA
-12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-toolkit-release-notes/index.html#cuda-toolkit-major-component-versions),
-with the exact tool binaries pinned by hash. Other architectures and
-operations need a checked profile extension, and the compiler will report an
-unsupported construct's source location, profile and failed obligation.
+`nvidia-ptx-sm120a` is the name of the proposed profile to fix [PTX ISA 8.7](https://docs.nvidia.com/cuda/archive/12.8.1/parallel-thread-execution/index.html), `sm_120a`, 64-bit addressing and a 32-lane rack for now. PTX 8.7 only supports block-scaled and 4- and 6-bit versions of `mma` for the architecture-specific target `sm_120a`, so that's what we use it for. We use [CUDA 12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-toolkit-release-notes/index.html#cuda-toolkit-major-component-versions) (binaries pinned by hash). Other architectures and operations need a checked profile extension. The compiler will be able to report the source location of unsupported constructs, which profile, and which failed obligation.
 
 | Area | Initial support |
 | --- | --- |
@@ -114,13 +73,7 @@ unsupported construct's source location, profile and failed obligation.
 | Matrix products | warp-level `mma` in each form `sm_120a` provides: block-scaled NVFP4 and MXFP4 (`kind::mxf4nvf4`), FP4, FP6 and FP8 in any pairing (`kind::mxf8f6f4`), INT8, FP16, BF16 and TF32, with FP32 accumulation |
 | Initial exclusions | shared-memory collectives, atomics, dynamic allocation, recursion, device callbacks, scatter and unsupported numerical functions |
 
-Every launched warp will contain 32 invocations. Padding invocations stay
-present until the required collectives finish, supplying neutral operands
-for inactive data lanes, and never touch out-of-bounds records. Every
-participant reaches the same collective with the same membership mask.
-Execution never relies on implicit lockstep between threads, so the checker
-will reject reads from unavailable shuffle sources, and any collective when
-it can't establish which lanes take part.
+All launched warps contain 32 invocations. Pad invocations exist until the necessary collective has been performed (providing neutral operands to the inactive data lanes). Pad invocations never access out-of-bounds records. All participants have identical collectives with identical membership masks. We do not implicitly lockstep threads to get execution. The checker will reject reads from non-existent shuffle sources, and any collective if it cannot determine which lanes participate.
 
 ## Compilation and final-code verification
 
@@ -134,35 +87,13 @@ Rake source and GPU lane contract
   -> exact verified cubin loaded by the runtime
 ```
 
-NVIDIA owns final instruction selection, physical register allocation and
-instruction scheduling on this virtual profile, so Rake verifies the
-resulting artifact instead. Using NVIDIA's
-[binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/),
-the verifier will inspect every reachable instruction and control-flow path,
-relate register and data flow to the profile's lane, mask, memory and
-collective rules, and check the `LOCAL` and `STACK` resource counts. It
-rejects unknown instructions, opaque helper paths and unexplained loops,
-and rejects the artifact whenever the evidence is insufficient. Designated pure regions forbid
-spills, reloads, calls and hidden serial lane loops, while explicit address
-and traversal work has separate obligations.
+Since the final instruction selection, physical register allocation and scheduling are left up to NVIDIA for this virtual profile, Rake verifies the final product. It examines all reachable instructions and control-flow paths, using NVIDIA's [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/), and cross-references the data and register flows with the lane, mask, memory and collective rules in the profile. It checks `STACK` and `LOCAL` counts, and rejects unknown instructions, opaque helper paths and unexplained loops. If it can't tell what's going on, it rejects the artifact. Pure regions (when specified) forbid spills, reloads, calls and hidden serial lane loops, and there are separate rules for explicit traversal and address work.
 
 ## Artifact identity and runtime boundary
 
-Verification will bind the exact cubin and kernel hashes to the source,
-profile, compiler revision, PTX hash, toolchain binaries and flags, target
-SM, verifier version and launch/parameter ABI, and runtime evidence also
-records the device and driver. A driver or runtime change requires refreshed
-compatibility checks and execution evidence. The runtime will load only those
-verified bytes, and refuse PTX JIT fallback or a rebuild with different
-flags.
+Verifier will tie together cubin/kernel hashes/source/profile/compiler version/PTX hash/toolchain binaries/flags/target SM/verifier version/launch ABI/parameter ABI. Runtime evidence will also contain the driver and device. Anything that changes the runtime or driver will require new compatibility checks, and new runtime evidence. The runtime won't be able to fall back to PTX JIT or recompiling with different flags, it'll just load the verified bytes.
 
-The host interface is a separate C ABI for loading a verified artifact and
-launching a kernel with an explicit CUDA context, stream and versioned
-parameter layout. Column arguments will be device addresses with counts and
-alignment requirements, and the caller owns allocation, lifetimes, stream
-ordering and synchronisation, and launch errors stay visible to it. CUDA
-supplies the execution interface, while Rake source compiles directly
-to PTX.
+There will be a separate C ABI on the host for loading a verified artifact, and for launching a kernel with an explicit CUDA context, stream, and versioned parameter struct. Column arguments will be device addresses with count and alignment constraints. The caller will have ownership of allocations, lifetime, stream ordering and sync, and will see errors from launching. CUDA will provide the execution interface. Rake source will compile straight to PTX.
 
 ## Guarantees and measurements
 
@@ -176,44 +107,16 @@ to PTX.
 | parameter layout and lane-to-address pattern | memory transactions, caches and transfer overhead |
 | numerical semantics and explicit synchronisation scopes | elapsed time and application throughput |
 
-More registers per thread can leave room for fewer resident warps, as
-NVIDIA's [register and occupancy
-discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers)
-explains. A strict no-spill profile will still reject a forbidden spill when
-another policy might run faster, and a relaxed resource policy will get a
-profile of its own.
+More registers per thread can mean fewer resident warps, as NVIDIA's [register and occupancy discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers) explains. A very strict no-spill profile will still reject a forbidden spill if a different policy would be faster; and a very relaxed resource policy will get its own profile.
 
 ## Verification tests
 
-Independent numerical and CPU reference results will check lane mapping,
-mask priority, tails, collectives and floating-point edge cases, including
-empty data, partial warps, missing participants and unavailable shuffle
-sources. Negative fixtures will give the verifier each forbidden pattern,
-including incorrect address patterns and unexpected divergent control, and
-it refuses them even when a resource summary looks acceptable. Artifact
-checks will alter bytes, architecture, flags and launch metadata, so
-verification can't silently carry over to a different kernel.
+The lane mapping, mask priority, tails, collectives and FP edge cases (including empty data, partial warps, missing participants, unavailable shuffle sources) will be verified by independent numerical/CPU-based reference tests. Negative fixtures will be used to pass all illegal patterns to the verifier (such as bad address patterns and bogus divergent control) and reject them, even if the resource summary appears to be good. Bytes, architecture, flags and launch metadata will be varied in order to prevent verification from accidentally carrying over to a different kernel.
 
 ## Later portable and physical profiles
 
-A later [SPIR-V](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)/Vulkan
-profile, such as `vulkan-subgroup32` or `vulkan-subgroup64`, will span a rack
-across a required
-[subgroup](https://docs.vulkan.org/guide/latest/subgroups.html) width rather
-than a large `OpTypeVector` inside one invocation. Each will specify its
-SPIR-V and Vulkan versions, memory model, numerical modes, operations and
-collective participation, and pipeline creation will reject incompatible
-devices. Physical resource verification needs the driver-generated
-executable, and Vulkan's optional
-[pipeline executable properties extension](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_pipeline_executable_properties.html)
-may expose it. Rake refuses certification without enough final-code evidence,
-and binds that evidence to the module, pipeline state, device, driver and
-verifier.
+A later [SPIR-V](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)/Vulkan profile, such as `vulkan-subgroup32` or `vulkan-subgroup64`, would not have a large `OpTypeVector` within a single invocation, but would have a rack spanning the required [subgroup](https://docs.vulkan.org/guide/latest/subgroups.html) width. They would have their own versions of SPIR-V, Vulkan, memory model, number modes, operations and collective participation. Creating a pipeline would reject incompatible devices. The executable built by the driver is needed to check physical resource availability. Vulkan has an optional [pipeline executable properties extension](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_pipeline_executable_properties.html) that can expose this. Rake will not certify if there is insufficient final-code evidence, and associates this with the module, pipeline state, device, driver and verifier.
 
-A physical profile for a sufficiently documented ISA, such as one in
-[AMD's architecture documentation](https://gpuopen.com/amd-gpu-architecture-programming-documentation/),
-would let Rake own selection, allocation and scheduling as well as
-verification.
+A physical profile for an ISA that is documented well enough (such as an entry in [AMD's architecture documentation](https://gpuopen.com/amd-gpu-architecture-programming-documentation/)) would allow Rake to own selection, allocation, scheduling, as well as verification.
 
-[Rake and other languages](COMPARISONS.md#gpu-execution-rake-ispc-and-bend)
-compares this design with ISPC's gangs and Bend 2's fork–join tasks.
+[Rake and other languages](COMPARISONS.md#gpu-execution-rake-ispc-and-bend) compares this to ISPC's gangs and Bend 2's fork–join tasks.

@@ -1,12 +1,8 @@
 # SoA proof assembly reporter
 
-`run.sh` compiles every manifest case for SSE2, AVX2, and AVX-512, disassembles
-the resulting object, and writes `report.json`, `report.tsv`, and `report.txt`.
-Raw disassembly and compiler output are retained beside the reports. The host,
-compiler, binutils, profile flags, and manifest hash are recorded in JSON.
+`run.sh` compiles all the manifest cases (for SSE2, AVX2, and AVX-512) and then disassembles the resulting object files. It generates `report.json`, `report.tsv`, and `report.txt`. It also leaves the raw disassembled and compiled files next to the reports. The JSON file includes the host, compiler, binutils, profile flags, and the hash of the manifest.
 
-The default manifest is `../cases.tsv`; paths in it are relative to the
-manifest. It is tab-separated. A minimal example is:
+The manifest file defaults to `../cases.tsv` but paths within the manifest file are relative to the manifest. It is tab separated. A simple example would look like:
 
 ```tsv
 name	logical_case	language	source	symbol	kind	profiles	expect	compile_args	build_command	object
@@ -15,12 +11,7 @@ rust-auto	particles	rust	rust/auto.rs	update_particles	auto	sse2,avx2,avx512	pas
 rake	particles	rake	rake/particles.rake	update_particles	native	sse2,avx2,avx512	pass		rakec --profile {profile} --emit-object {object} {source}	
 ```
 
-Only `name`, `language`, and either `source`, `object`, or `build_command` are
-fundamental. Aliases such as `lang`, `src`, `function`, `command`, and `obj`
-are accepted. `{profile}`, `{source}`, `{object}`, `{root}`, and `{out}` are
-expanded in build commands and object paths. Commands are tokenized like a
-shell command but are executed directly; pipes and redirections are not
-supported. Use a wrapper script for a multi-stage build.
+The only required columns are name, language, and either source, object, or `build_command`. You can also use the aliases lang, src, function, command, and obj. You can use `{profile}`, `{source}`, `{object}`, `{root}`, and `{out}` in the build commands and object paths. The build commands are tokenized like a shell command but are run directly, so no pipes or redirections are allowed. If you need to run a multi-stage build, you will need to write a wrapper script.
 
 ```console
 ./tools/run.sh
@@ -28,8 +19,4 @@ supported. Use a wrapper script for a multi-stage build.
 CC=clang-20 RUSTC=rustc OBJDUMP=objdump ./tools/run.sh
 ```
 
-The report intentionally avoids fragile “better assembly” scores. Register
-widths, opcodes, calls, branch direction, stack operands, and ELF symbol sizes
-are direct observations. Spill and scalar-cleanup fields are explicitly named
-as conservative evidence because proving either requires data-flow/control-flow
-analysis. Source duplication is also labeled lexical rather than semantic.
+The report deliberately avoids fragile "better assembly" scores. Things like register widths, opcodes, calls, branch direction, stack operands, and sizes of ELF symbols are straightforward observations. The spill and scalar-cleanup fields are explicitly noted as conservative evidence because they require data-flow/control-flow analysis to prove. Source duplication is also noted as lexical rather than semantic.

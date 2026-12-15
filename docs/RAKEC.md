@@ -71,21 +71,11 @@ what `--verify-native` checks.
 | `-o path`, `--output path` | the output file |
 | `-- args...` | process arguments for `--interpret`, including strings that begin with `-` |
 
-`slow main(argc: i32, argv: ptr ptr u8) -> i32` receives the
-[process arguments](spec/08_slow_tier.md#process-arguments). In the
-interpreter, `argv[0]` is the input path, and native and WASI executables
-receive their runtime's program string instead. A `main` without parameters
-ignores the process arguments.
+`slow main(argc: i32, argv: ptr ptr u8) -> i32` is the entry point for [process arguments](spec/08_slow_tier.md#process-arguments). When the interpreter is started, `argv[0]` contains the path of the input file. For native or wasi executables, the string of the runtime's program is used instead. An empty main does not care about the process arguments.
 
-`--interpret` evaluates the source in the reference semantics without running
-generated machine code. Without `--target` it uses WebAssembly's four `f32`
-lanes, and a target sets the rack width, so an AVX2 float reduction uses
-eight lanes and an AVX-512 one sixteen.
+`--interpret` executes the source according to the reference semantics and does not execute the generated machine code. Without `--target` it will use the four `f32` lanes of WebAssembly. The target selects the rack width: for example, AVX2 float reduction uses eight lanes, and AVX-512 one uses sixteen lanes.
 
-[Primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#profiles)
-explains how `native` chooses a profile and what `--width` checks, and
-[packs and runs](spec/02_packs_and_run.md#addressing) explains the addressing
-modes.
+See [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#profiles) for how native selects a profile. See `--width` and [packs and runs](spec/02_packs_and_run.md#addressing) for the checks it does.
 
 ## Tools and environment
 
