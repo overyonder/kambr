@@ -15,7 +15,7 @@ only when the compiler implements it and the tests cover it.
   in the same loop. `--schedule source` shows the order before merging.
 - The 128-bit x86 profile can use SHA, SSSE3 and carryless multiplication
   for four-word operations. Enable these with `--x86-features`.
-- [Hashr](demo/hashr/README.md) compares both schedules on four checksums.
+- [Hæshr](demo/haeshr/README.md) compares both schedules on four checksums.
   [Levenshtein](demo/levenshtein/README.md) uses 16-bit racks on AVX2.
 
 - Runs apply calculations to whole stacks. `run name(...) -> stack P` ends with

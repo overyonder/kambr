@@ -14,13 +14,13 @@ if [[ ${1:-} == -* && ( $1 != --check || $# != 1 ) ]]; then
 fi
 runner=()
 args=()
-if [[ -n ${HASHR_DIR:-} ]]; then
-  hashr="$(realpath "${HASHR_DIR}")"
-  if [[ ! -d $hashr || ${hashr##*/} != hashr ]]; then
-    echo "HASHR_DIR should point to the hashr checkout" >&2
+if [[ -n ${HAESHR_DIR:-} ]]; then
+  haeshr="$(realpath "${HAESHR_DIR}")"
+  if [[ ! -d $haeshr || ${haeshr##*/} != haeshr ]]; then
+    echo "HAESHR_DIR should point to the haeshr checkout" >&2
     exit 1
   fi
-  args+=("-collection:vendor=${hashr%/*}")
+  args+=("-collection:vendor=${haeshr%/*}")
 fi
 for flag in sha_ni ssse3 pclmulqdq bmi1; do
   if ! grep -qw "$flag" /proc/cpuinfo; then
@@ -28,7 +28,7 @@ for flag in sha_ni ssse3 pclmulqdq bmi1; do
       runner=("$KAMBR_SDE" -tgl --)
       break
     fi
-    echo "Hashr requires $flag on this CPU" >&2
+    echo "Hæshr requires $flag on this CPU" >&2
     exit 1
   fi
 done
@@ -37,7 +37,7 @@ features=(--target x86-sse2 --x86-features "sha,ssse3,pclmul,bmi1")
 cd "${tmp:?}"
 for order in source balanced; do
   "$kambrc" "${features[@]}" \
-    --schedule "$order" --verify-native "$here/hashr.kambr" \
+    --schedule "$order" --verify-native "$here/haeshr.kambr" \
     -o "$order.o"
   # Compare actual instructions up to ret. For RIP-relative
   # loads, compare the resolved address in objdump's comment.
@@ -65,7 +65,7 @@ ar rcs kernels.a source.o balanced.o
 if [[ ${1:-} == --check ]]; then
   # Exercise the interpreter's independent word operations
   # on the same multi-block state as the native kernel.
-  cp "$here/hashr.kambr" check.kambr
+  cp "$here/haeshr.kambr" check.kambr
   cat >> check.kambr <<'KAMBR'
 
 slow main() -> i32:
@@ -102,12 +102,12 @@ C
   fi
 fi
 cp "$here/benchmark.odin" .
-if [[ -n ${HASHR_DIR:-} ]]; then
+if [[ -n ${HAESHR_DIR:-} ]]; then
   cat > stock.odin <<'ODIN'
 package main
 
 import "base:runtime"
-import h "vendor:hashr"
+import h "vendor:haeshr"
 
 @(init)
 register :: proc "contextless" () {

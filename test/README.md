@@ -68,7 +68,7 @@ The other native suites use the same approach, with compiled code compared again
 | Script | Checks |
 | --- | --- |
 | `native_program_test.sh` | slow code against the interpreter, including recursive frames, pointers, traps and recursive large locals on 128 KiB thread stacks, and the C ABI through imported and exported functions, padded structs and callbacks |
-| `native_view_test.sh` | both x86 schedules against a scalar C model with overlapping views, checked traps and loop-carried values, [AVX2 edit distance](../demo/levenshtein/README.md) against the interpreter and [four checksums](../demo/hashr/README.md) against the interpreter and Odin standard library |
+| `native_view_test.sh` | both x86 schedules against a scalar C model with overlapping views, checked traps and loop-carried values, [AVX2 edit distance](../demo/levenshtein/README.md) against the interpreter and [four checksums](../demo/haeshr/README.md) against the interpreter and Odin standard library |
 | `native_stream_test.sh` | stack runs, with every column ending at a guard page for counts from zero to 65, compact columns, masked updates and compaction |
 | `native_conversion_test.sh` | integer and float conversions against an integer-only binary32 oracle, covering ties, saturation, infinities and NaNs |
 | `native_lane_transfer_test.sh` | extraction, insertion and shuffles for every lane, with exact float and integer bits |

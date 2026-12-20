@@ -246,7 +246,7 @@ one per group of 20 rounds. SHA-1 packs A through D in lanes 3
 through 0. The two SHA-256 state racks use the same high-to-low
 order within each group.
 
-The [four-checksum example](https://github.com/overyonder/kambr/tree/main/demo/hashr)
+The [four-checksum example](https://github.com/overyonder/kambr/tree/main/demo/haeshr)
 uses these operations and a scalar MD5 calculation in one loop.
 
 ## Bitwise operations and bit shifts

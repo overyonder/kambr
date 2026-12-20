@@ -82,7 +82,7 @@ Bend 2's API requires the programmer to provide independent work that all takes 
 | Research languages | Impala and AnyDSL, Lift and Shine, Accelerate and Dex | staged compilation, rewrite systems and functional data parallelism |
 ## Four checksums in one pass
 
-[Hashr](https://github.com/overyonder/hashr) uses [Kambr’s interleaved loop](https://github.com/overyonder/kambr/tree/main/demo/hashr) on supported x86-64 CPUs to compute CRC-32, MD5, SHA-1 and SHA-256 in one pass. Reordering the same instructions cut CPU time by **22%** compared with source order and **16%** compared with Hashr’s earlier Odin implementation.
+[Hæshr](https://github.com/overyonder/haeshr) uses [Kambr’s interleaved loop](https://github.com/overyonder/kambr/tree/main/demo/haeshr) on supported x86-64 CPUs to compute CRC-32, MD5, SHA-1 and SHA-256 in one pass. Reordering the same instructions cut CPU time by **22%** compared with source order and **16%** compared with Hæshr’s earlier Odin implementation.
 
 Each MD5 step needs the result of the previous one. Putting MD5 inside a `slow` block lets the [x86 scheduler](BACKEND.md#scheduling-x86-view-runs) interleave independent SIMD instructions with that scalar work.
 
@@ -90,12 +90,12 @@ Each MD5 step needs the result of the previous one. Putting MD5 inside a `slow` 
 | --- | ---: |
 | Kambr, interleaved | 76.0 ms |
 | Hand-scheduled assembly | 78.9 ms |
-| Hashr, earlier Odin build | 90.5 ms |
+| Hæshr, earlier Odin build | 90.5 ms |
 | Kambr, source order | 97.1 ms |
 | RustCrypto with assembly MD5 | 161.3 ms |
 | RustCrypto | 166.2 ms |
 
-For the assembly comparison we reordered the loop from Hashr’s earlier Odin build by hand. The Rust versions called `crc32fast` and the three RustCrypto hash functions once per chunk.
+For the assembly comparison we reordered the loop from Hæshr’s earlier Odin build by hand. The Rust versions called `crc32fast` and the three RustCrypto hash functions once per chunk.
 
 These are medians of 21 runs per implementation on one logical CPU
 of a Ryzen 7 5800X3D under Linux. Each run read one buffer in 32 KiB

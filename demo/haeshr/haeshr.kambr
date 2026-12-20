@@ -1,4 +1,4 @@
-~~ Hashr's four catalogue checksums for one buffer.
+~~ Hæshr's four catalogue checksums for one buffer.
 ~~ Each rack holds four words from the same file. The first
 ~~ 64 constants belong to SHA-256 and the last four are the
 ~~ CRC-32 folding coefficients.
@@ -572,7 +572,7 @@ slow kambr_sum(p: ptr const u8, n: i32, out: ptr u8):
     let head = bitcast(ptr const (), p)
     let start = bitcast(ptr const u32, head)
     let words = unchecked_view(start, whole / 4)
-    ~~ Like Hashr, consume 32 KiB at a time. Resume each
+    ~~ Like Hæshr, consume 32 KiB at a time. Resume each
     ~~ chunk with the reduced CRC in the low word.
     for i from 0 up to whole / 4 by 8192:
       let size = min(8192, whole / 4 - i)

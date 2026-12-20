@@ -48,7 +48,7 @@ The [operation reference](docs/spec/01_primitives_operations_and_targets.md) lis
 
 ## Mixing scalar and vector code
 
-In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can interleave independent scalar and vector instructions. [Hashr](https://github.com/overyonder/hashr) uses this schedule on supported x86-64 CPUs to compute four checksums while [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files. [Compare the schedules](https://kambr-lang.org/docs/playground/#lesson-13) or [run the benchmark](demo/hashr/README.md).
+In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can interleave independent scalar and vector instructions. [Hæshr](https://github.com/overyonder/haeshr) uses this schedule on supported x86-64 CPUs to compute four checksums while [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files. [Compare the schedules](https://kambr-lang.org/docs/playground/#lesson-13) or [run the benchmark](demo/haeshr/README.md).
 
 To process an array of records, define a `pack` and store each field in its own column in a `stack`. A `run` processes the columns in racks and handles the last partial rack. The scalar `main` function owns the data and calls the vector code.
 
