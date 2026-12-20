@@ -137,6 +137,8 @@ nix develop --command dune exec kambrc -- --verify-native --target wasm-simd128 
 
 ## Upgrading from Rake
 
+Release: 0.8.0
+
 To move from Rake 0.7 to Kambr 0.8.0, rename `.rk` files to `.kambr`,
 change `rake` declarations to `comb` and invoke `kambrc`.
 See [what changed](CHANGELOG.md) for build and editor settings.
