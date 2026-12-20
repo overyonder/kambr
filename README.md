@@ -1,19 +1,12 @@
 # [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr.over-yonder.tech/)
 
-**Kambr** is a programming language and compiler that does for speed what Rust does for safety. It guarantees that vector operations compile to SIMD instructions or the build fails.
+**Kambr** is a language and compiler that does for speed what Rust does for safety. It guarantees that vector operations compile to SIMD instructions or the build fails. You mark scalar code with [`slow`](docs/spec/08_slow_tier.md#slow-blocks).
 
-A rack holds one vector register on a CPU or one `v128` value in WebAssembly.
-If the target can’t perform a rack operation, Kambr reports it at compile time.
-It never substitutes a scalar loop or helper call.
+[Try Kambr in your browser](https://kambr.over-yonder.tech/docs/playground/) or [build the compiler](#using-the-compiler).
 
-Mark the scalar part of a calculation with a
-[slow block](docs/spec/08_slow_tier.md#slow-blocks). In a counted x86
-loop, Kambr can interleave the scalar instructions with independent
-rack work. Try changing the order in
-[lesson 13](https://kambr.over-yonder.tech/docs/playground/#lesson-13) or
-[run the four-checksum benchmark](demo/hashr/README.md).
+A rack holds one vector register on a CPU or one `v128` value in WebAssembly. If your target can’t perform a rack operation, Kambr rejects it at compile time.
 
-Documentation and the browser playground are at [kambr.over-yonder.tech](https://kambr.over-yonder.tech/). We built Kambr while optimising [**Archivist**](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme), our game launcher, alongside [**Skjár**](https://github.com/overyonder/skjar) and [**Hashr**](https://github.com/overyonder/hashr).
+## Vector operations
 
 <!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 ```kambr
@@ -51,41 +44,13 @@ multiply-add.
 | `wasm-simd128` | one `v128`, 4 `f32` lanes | scratches and combs over float and integer racks, runs over memory, and whole programs with scalar `slow` code, as C |
 | `wasm-simd128-relaxed` | as `wasm-simd128` | adds the relaxed SIMD operations, by opt-in |
 
-The scalar fallback remains WIP (work in progress), and the compiler rejects
-code for it. Kambr 0.8.0
-compiles slow orchestration with register kernels as native C and
-objects. It embeds Kambr's selected assembly, checks the kernels in the final
-object, and supports uniform `f32`, `i32`, `u32` and `bool` parameters and `f32`,
-`bool`, `i32` or `u32` results at the boundary from slow code. Other native
-scalar kernel boundaries remain WIP. Platform C
-imports and exports, header-backed unions, typed C callbacks and process
-arguments are supported too. SSE2, AVX2, AVX-512 and NEON also compile stack
-runs: calculations applied to whole stacks, which replace columns of the
-result's stack in place, mask them with `where`, or keep only the selected
-records with `compact`, with checked partial racks. Explicit `widen` reads
-signed or unsigned byte and 16-bit columns into 32-bit working racks. Stored
-columns stay compact, and the tail reads only existing records. Native `bitcast` between `i32s`
-and `u32s` preserves every lane's bits. `to_f32` converts either integer type
-numerically, and `to_i32` or `to_u32` rounds and saturates floats to the
-corresponding integer range. These conversions also compile in native stack
-runs.
-The physical profiles also compile direct uniform
-`f32` comparisons as vector selections, including within through masks and
-stack run tails. Native `i32s` and `u32s` support wrapping add/subtract and
-bitwise AND/OR/XOR. Signed `i32s` comparisons produce masks for selection
-and mask reductions. `sum`, `product`, `minimum` and `maximum` reduce an
-`i32s` or `u32s` rack to one result of the matching scalar type.
-The corresponding `scan_` operations keep every inclusive prefix in a rack.
-The [operation reference](docs/spec/01_primitives_operations_and_targets.md#integer-racks)
-lists the implemented subset and remaining work.
-Kambr 0.8.0 includes the 32-bit integer and C ABI additions, stack runs and
-[counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs). On
-`wasm-simd128`, a whole program becomes one C file
-with a C entry point, and every selected instruction is written as one
-`wasm_simd128.h` intrinsic.
+The [operation reference](docs/spec/01_primitives_operations_and_targets.md) lists the types and instructions for each target. Kambr embeds assembly in C for native builds and emits C with WebAssembly SIMD intrinsics for the browser.
 
-A whole program has vector runs and scalar slow code. Slow code never holds a
-rack, and a scalar becomes a rack only where it is marked:
+## Mixing scalar and vector code
+
+In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can interleave independent scalar and vector instructions. [Hashr](https://github.com/overyonder/hashr) uses this schedule on supported x86-64 CPUs to compute four checksums while [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files. [Compare the schedules](https://kambr.over-yonder.tech/docs/playground/#lesson-13) or [run the benchmark](demo/hashr/README.md).
+
+To process an array of records, define a `pack` and store each field in its own column in a `stack`. A `run` processes the columns in racks and handles the last partial rack. The scalar `main` function owns the data and calls the vector code.
 
 <!-- kambr-check: run 33 -->
 ```kambr
@@ -133,7 +98,14 @@ nix develop --command dune exec kambrc -- --emit-asm --target x86-avx2 -o kernel
 nix develop --command dune exec kambrc -- --verify-native --target wasm-simd128 -o program.o program.kambr
 ```
 
-`--interpret` runs main in the semantics of the Kambr executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit includes Kambr's assembly for kernels and runs. The platform C compiler lowers ordinary slow functions. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a comb contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Kambr adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `kambrc --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
+- `--interpret` runs `main` directly.
+- `--emit-c` writes C for a program or a set of vector kernels. On native targets Kambr embeds its assembly and the platform C compiler handles `slow` functions.
+- `--emit-asm` writes native assembly for register kernels.
+- `--verify-native` compiles an object, disassembles it and checks the vector code against the target profile. A native register kernel fails verification if it calls a function or spills a register.
+
+On x86 and Arm64, each rack occupies one physical register. On WebAssembly, Kambr emits `v128` SIMD instructions and the runtime allocates physical registers.
+
+Run `kambrc --help` for all modes, `kambrc --print-targets` for profiles and `kambrc --print-capabilities` for feature support by target.
 
 ## Upgrading from Rake
 
@@ -145,24 +117,10 @@ See [what changed](CHANGELOG.md) for build and editor settings.
 
 ## Documentation
 
-The [syntax reference](docs/spec/00_syntax.md) lists each form and links
-to its definition. [Goals](docs/GOALS.md) states the
-language's promises, [the backend](docs/BACKEND.md) how the compiler keeps
-them, and [the roadmap](docs/ROADMAP.md) what comes next. [The
-playground](docs/PLAYGROUND.md) is an interactive tutorial in thirteen lessons,
-[the glossary](docs/GLOSSARY.md) defines the terms, and [Kambr and other
-languages](docs/COMPARISONS.md) and [GPU profiles](docs/GPU.md) set Kambr
-beside ISPC and Bend 2. The GPU contract is a design, not an implemented
-backend. Its first proposed profile maps racks across NVIDIA warp lanes,
-emits PTX and verifies the ahead-of-time cubin, including that matrix
-products run on the tensor cores in their declared formats and that each
-fused region is one kernel. It separates checked
-execution properties from occupancy, memory costs and elapsed time, which
-still need measurement.
-[The kambrc command](docs/KAMBRC.md) lists its modes and options,
-[`test/README.md`](test/README.md) describes the tests, and
-[`CHANGELOG.md`](CHANGELOG.md) the releases.
+[Language reference](docs/spec/00_syntax.md) · [Tutorial](docs/PLAYGROUND.md) · [Glossary](docs/GLOSSARY.md) · [Compiler options](docs/KAMBRC.md)
+
+[Design goals](docs/GOALS.md) · [Backend](docs/BACKEND.md) · [Benchmarks](docs/COMPARISONS.md) · [Tests](test/README.md) · [Roadmap](docs/ROADMAP.md) · [Proposed GPU support](docs/GPU.md) · [Releases](CHANGELOG.md)
 
 ## Licence
 
-MIT, in [`LICENSE`](LICENSE).
+[MIT-SLOP](LICENSE).

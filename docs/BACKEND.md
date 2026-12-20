@@ -1,6 +1,6 @@
 # The backend
 
-This page documents the process of `kambrc` transforming source to machine code and which check of the requirements from [the goals](GOALS.md) happens at which stage.
+`kambrc` checks types and lane coverage before it selects instructions. For native builds, `kambrc` also checks register allocation and the assembled object against the [language guarantees](GOALS.md).
 
 ## Scratches and combs
 

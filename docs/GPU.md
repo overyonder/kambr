@@ -1,6 +1,6 @@
 # GPU profiles
 
-There is currently no GPU compiler, runtime or device artifact verifier for Kambr - we are focusing on the CPU side and C interoperation. This design looks at warps scheduling on hardware and algorithm lane mapping, register temporary storage (if the profiling justifies it) and explicit decisions on memory and synchronisation costs determined by Kambr. The first back-end is for NVIDIA PTX with ahead of time cubin verification.
+Kambr’s GPU backend is a proposal. The first target would use NVIDIA PTX and check the compiled kernel before launch. The design specifies how lanes map to threads, where intermediate values live and how kernels access memory and synchronise.
 
 <figure class="diagram diagram-gpu-rack">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU rack diagram, scroll horizontally on a narrow screen">
@@ -45,17 +45,17 @@ A CPU rack takes one vector register, but a GPU rack will span a specified warp,
 | Physical registers | allocated by Kambr | allocated by NVIDIA, then checked in the cubin |
 | Scheduling | Kambr's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
 
-While partial masks are legitimate programs, it is not possible for Kambr to force a random input to have all lanes active, but it can recognize uniform versus lane-dependent control and prevent compiler-introduced serialization.
+A program can leave lanes inactive. The proposed verifier would distinguish uniform control flow from lane-dependent choices and reject serial loops introduced by the compiler.
 
 ## Matrix products, formats and fused regions
 
-The GPU has two kinds of arithmetic units: CUDA cores, which do normal arithmetic on one value per lane, and tensor cores, which multiply whole tiles of two matrices at once, much faster, but can do nothing else. The arithmetic of an inference workload is mostly matrix multiplication, so where you put your matrix products is what determines your speed. Kambr's vectorisation rule for CPUs is carried over to these units by three tests on the compiled kernel in the GPU profiles.
+NVIDIA tensor cores multiply matrix tiles. CUDA cores handle general arithmetic in each lane. For workloads dominated by matrix multiplication, that distinction matters. The proposed profile would check three properties of each compiled kernel.
 
-The tensor cores run a matrix product. If the profile can't lower a matrix product to tensor-core instructions, compilation will fail, and `slow { ... }` blocks are the explicit place to run a matrix product on the CUDA cores, e.g. too-small-to-tile convolutions.
+**Matrix products use tensor cores.** The compiler would reject a product without a matching tensor-core instruction. You could explicitly choose CUDA cores with `slow { ... }` for work such as a convolution too small to tile.
 
-The declared number format is run as such. Tensor-core instructions each operate on different formats, from 4-bit NVFP4 to TF32, and an engine may silently promote a format it doesn't have a kernel for (e.g. run an FP8 product as BF16), or degrade from a fused attention kernel to a slower one. Kambr disallows any format without an instruction in the profile. It issues a warning for any format where a narrower format at the same speed could still exactly represent all values (e.g. BF16 weights declared as TF32).
+**The kernel preserves the declared number format.** For example, a request for FP8 couldn’t silently become a BF16 product. The compiler would reject unsupported formats and warn when a narrower format at the same speed could represent all the values exactly.
 
-A fused region is a single kernel. All values between operations are kept in registers and shared memory. Norms, activations, and softmax are bound more by memory bandwidth than arithmetic, so doing the unnecessary work of writing out each value to device memory, and reading it back (the eager framework way of one kernel per operation), is more expensive than the arithmetic operations themselves. The verifier checks the cubin for spills and in-region device memory accesses, and will disallow the kernel if either exists.
+**A fused region runs in one kernel.** Intermediate results stay in registers or shared memory. This avoids writing them to device memory between operations and reading them back. The verifier would reject spills and intermediate device memory accesses.
 
 ## First profile: NVIDIA PTX
 

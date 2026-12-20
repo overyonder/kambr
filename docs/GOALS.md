@@ -1,11 +1,6 @@
 # Goals
 
-Kambr is a language for SIMD programs. It lets a programmer state the vector
-structure of an algorithm, its registers, masks and data layout, without
-writing intrinsics or assembly. This page defines the language's compilation
-rules. When a program can't be compiled under them, the compiler rejects it,
-and it never keeps a program by weakening a rack, a fused region or a comb
-into scalar code. Each section ends with what the compiler does today.
+Kambr lets you specify registers, masks and data layout without writing intrinsics or assembly. If the compiler can’t honour those choices, it rejects the program. It can’t silently replace a rack, a fused region or a comb with scalar code.
 
 ## Racks are vector values
 

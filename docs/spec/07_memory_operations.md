@@ -1,8 +1,6 @@
 # Memory operations
 
-Runs read and write memory through views and packs. This page defines
-accesses and the gather, implemented on `wasm-simd128`. Scatter,
-compression and expansion are designs, and no backend implements them yet.
+Runs read and write memory through views and packs. WebAssembly supports general view runs and `gather`. The x86 profiles support integer view runs. Scatter, compression and expansion remain proposals.
 
 ## Accesses
 
@@ -104,7 +102,7 @@ suppress every inactive store.
 
 ## Compression and expansion
 
-This section is a design. Kambr has no syntax for these operations yet.
+Kambr has no syntax for compression or expansion yet.
 
 Compression would move a rack's selected lanes to its low lanes, in order.
 For a rack `values` and a mask `selected` with `K` true lanes, where
@@ -129,7 +127,7 @@ zeros, and an all-true mask would return the input.
 
 ## Planned AVX2 gather
 
-This section is a design. The x86 backend has no runs, so it has no gather.
+The x86 backend supports integer view runs. The following design would add gather support.
 
 An AVX2 gather of 32-bit elements would use `vgatherdps` with scale four and
 the access's mask as its mask operand. The instruction clears its mask

@@ -1,6 +1,6 @@
 # Kambr and other languages
 
-Kambr's closest relative in existing languages is Intel's ISPC, since both allow the programmer to directly describe parallel lanes, while Bend 2 allows the programmer to describe parallel tasks.
+Kambr and ISPC both let you program parallel lanes directly. Kambr also checks how the compiler implements the work on the selected target. Bend 2 expresses parallelism through independent tasks.
 
 ## Ways to write SIMD code
 
@@ -15,7 +15,7 @@ The `demo/soa-proof` harness in the compiler repo does `output_x[i] = position_x
 
 ## Kambr and ISPC
 
-ISPC is a C-like programming language for expressing a single program for multiple CPU vector lanes. It takes a similar approach to Kambr, where the source code describes multiple lanes rather than relying on an optimiser to discover SIMD within a scalar loop, and the target controls the number of lanes. Both languages have a distinction between values shared between the lanes and values local to lanes, the ability to execute different code depending on an execution mask, special syntax and types for columnar data layouts, and the ability to target both CPU and GPU architectures.
+Both ISPC and Kambr let you share values across lanes, mask off parts of a calculation and store fields in columns. The target sets the vector width. ISPC supports CPUs and Intel Xe GPUs. Kambr currently targets CPUs and WebAssembly.
 
 The same update-all-particles operation on a structure of arrays in ISPC:
 
@@ -43,7 +43,7 @@ run advance_x(particles: stack Particles, <dt: f32>) -> stack Particles:
   particles with { position_x: particles.position_x + particles.velocity_x * <dt> }
 ```
 
-ISPC maintains familiar imperative loop constructs, indices, assignments and pointers. Values held in the gang vary by lane unless marked uniform. Kambr uses a pure expression without any explicit loop or index. The program is then executed over entire columns of a stack. These are decomposed into racks by the compiler. Shared values are marked, with angle brackets.
+ISPC uses a `foreach` loop and indices. Values can vary by lane or stay uniform across the group. Kambr applies a single expression to entire columns. The compiler divides them into racks, and the angle brackets mark shared values.
 
 | | ISPC | Kambr |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ The ISPC [performance guide](https://ispc.github.io/perfguide.html) and its [Xe 
 
 ## GPU execution: Kambr, ISPC and Bend
 
-On an NVIDIA GPU, a warp is a set of 32 threads which all share the same values for each lane and all perform the same operation on those values, except in cases of divergence where some lanes may not be used. The program controls which work to do on which lanes, and the hardware controls which warps are scheduled at any given time. (NVIDIA's [SIMT description](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model))
+An [NVIDIA warp](https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#simt-execution-model) groups 32 threads. Each thread has its own values. The program controls which lanes take part in an operation, and the hardware schedules warps.
 
 | | Kambr GPU design | ISPC | Bend 2 |
 | --- | --- | --- | --- |
@@ -82,30 +82,20 @@ Bend 2's API requires the programmer to provide independent work that all takes 
 | Research languages | Impala and AnyDSL, Lift and Shine, Accelerate and Dex | staged compilation, rewrite systems and functional data parallelism |
 ## Four checksums in one pass
 
-Hashr computes CRC-32, MD5, SHA-1 and SHA-256 for the same file. Each
-MD5 step depends on the last. The SHA instructions have their own
-chain of dependencies. While the CPU waits for the next MD5 input,
-it can work on SHA.
+[Hashr](https://github.com/overyonder/hashr) uses [Kambr’s interleaved loop](https://github.com/overyonder/kambr/tree/main/demo/hashr) on supported x86-64 CPUs to compute CRC-32, MD5, SHA-1 and SHA-256 in one pass. Reordering the same instructions cut CPU time by **22%** compared with source order and **16%** compared with Hashr’s earlier Odin implementation.
 
-In [the Kambr implementation](https://github.com/overyonder/kambr/tree/main/demo/hashr),
-MD5 runs inside a `slow` block. The [x86 scheduler](BACKEND.md#scheduling-x86-view-runs)
-mixes that scalar work with independent SIMD instructions. Switching
-from source order to interleaving cut CPU time by **22%**. The two
-builds used the same instructions in a different order.
+Each MD5 step needs the result of the previous one. Putting MD5 inside a `slow` block lets the [x86 scheduler](BACKEND.md#scheduling-x86-view-runs) interleave independent SIMD instructions with that scalar work.
 
 | Implementation | CPU time for 64 MiB |
 | --- | ---: |
 | Kambr, interleaved | 76.0 ms |
 | Hand-scheduled assembly | 78.9 ms |
-| Hashr in Odin | 90.5 ms |
+| Hashr, earlier Odin build | 90.5 ms |
 | Kambr, source order | 97.1 ms |
 | RustCrypto with assembly MD5 | 161.3 ms |
 | RustCrypto | 166.2 ms |
 
-The Kambr version used **16% less CPU time** than Hashr in Odin.
-For the assembly comparison we took the loop from the Odin build
-and reordered its instructions by hand. The Rust versions called
-crc32fast and the three RustCrypto hash functions once per chunk.
+For the assembly comparison we reordered the loop from Hashr’s earlier Odin build by hand. The Rust versions called `crc32fast` and the three RustCrypto hash functions once per chunk.
 
 These are medians of 21 runs per implementation on one logical CPU
 of a Ryzen 7 5800X3D under Linux. Each run read one buffer in 32 KiB
@@ -134,9 +124,7 @@ of 16-bit scores let one loop iteration update 32 cells.
 | Zig | 83.237 ms | 972.897 ms |
 
 The current list has 72 words, with each pair counted once. The
-older list has 88 words, with both orders counted. We compared
-every distance against the benchmark's C implementation. The sums
-are 554,324 and 2,908,328 respectively.
+older list has 88 words, with both orders counted. Every distance matched the benchmark’s C implementation.
 
 These are median elapsed times over 21 runs on the same Ryzen,
 including allocation of the results and excluding file I/O and

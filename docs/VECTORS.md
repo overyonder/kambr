@@ -1,14 +1,14 @@
 # Vectors cheat sheet
 
-Vector operations are operations which work on multiple values at once. This page describes the terminology for such operations, first as applied to CPU registers and then to GPU threads. (See the [language glossary](GLOSSARY.md) for Kambr's terminology, and see [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md) for what Kambr implements. Kambr's [GPU profiles](GPU.md) are currently a design.) Examples are given using 4-lane vectors, so that you can follow the values. A vector operation is a function which performs the same operation on multiple values. For example, on the CPU, an operation of adding two 4-byte values together might be performed by adding each byte together to produce a 4-byte result
+A single vector instruction can add two rows of numbers in parallel. Each position in a row is a **lane**. Add `[1, 2, 3, 4]` to `[10, 20, 30, 40]` and the four lanes give `[11, 22, 33, 44]`.
 
-[CPU](#cpu) · [GPU](#gpu)
+[CPU](#cpu) · [GPU](#gpu) · [Kambr glossary](GLOSSARY.md) · [Supported operations](spec/01_primitives_operations_and_targets.md) · [Proposed GPU profiles](GPU.md)
 
 ## CPU
 
 ### Values, lanes and registers
 
-A vector register is a row of cells. Each cell can have an element in it. An instruction can act on the whole row. In a 256-bit register you can have eight 32-bit floats, sixteen 16-bit ints, thirty-two 8-bit ints, etc.
+A vector register holds a fixed number of bits. The element type determines how many lanes fit. A 256-bit register holds eight 32-bit floats, sixteen 16-bit integers or thirty-two bytes.
 
 <figure class="diagram diagram-vector-ops">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="CPU lane operations, scroll horizontally on a narrow screen">
@@ -59,7 +59,7 @@ Arch refs: [Intel intrinsics](https://www.intel.com/content/www/us/en/docs/intri
 
 ### Moving values between lanes
 
-Shuffling is a subset of gathering (because it doesn't look in memory), and the indices are used in the same way, but there is a latency and memory usage difference.
+A shuffle uses indices to pick lanes from a register. A gather uses indices to load elements from memory.
 
 | Term | Meaning and example |
 | --- | --- |
@@ -224,7 +224,7 @@ SIMD execution and layout costs are covered in [ISPC's performance guide](https:
 
 ### Threads, warps and workgroups
 
-In a GPU, each thread has its own set of values and there is a set of threads performing lane-parallel work, so the above arithmetic notions of the CPU also apply to the GPU in terms of the values in each lane. A GPU shuffle is the operation of exchanging values among the threads, similar to a CPU register shuffle but with additional restrictions on participation.
+On a GPU, each thread holds its own values. A shuffle exchanges values between threads. Each shuffle has its own participation rules.
 
 <figure class="diagram diagram-vector-ops">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU thread hierarchy, scroll horizontally on a narrow screen">

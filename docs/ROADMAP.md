@@ -1,6 +1,6 @@
 # Roadmap
 
-This is the roadmap of what we are planning to work on next. [The changelog](../CHANGELOG.md) is where the work is recorded once it has landed and [the goals](GOALS.md) are where the requirements for each change are.
+We’re extending CPU support and C interoperation before we start on GPU targets. See the [changelog](../CHANGELOG.md) for released features and the [language goals](GOALS.md) for the compiler guarantees.
 
 ## Capabilities and coverage
 
@@ -132,11 +132,11 @@ The tutorial and single-file compiler will be extended to grow persistent projec
 
 ### Tree-sitter packages
 
-The grammar is published on npm, PyPI and crates.io and CI builds with SwiftPM with Foundation available, in addition to the npm, Python, Rust and Go package checks. We will maintain the ability to install from each of these registries and release syntax changes in lockstep with the compiler. Generated bindings, comments, queries and version metadata will continue to come from the same current grammar revision.
+We plan to release syntax changes alongside the compiler. The npm, Python, Rust, Go and Swift bindings, queries and version metadata all need to come from the same grammar revision.
 
 ## Release checks
 
-The transition from "capability is unsupported" to "capability is supported" occurs when:
+We require all of these checks before we mark a capability as supported.
 
 - the specification defines the types and semantics of the capability
 - the compiler provides diagnostics with source location for invalid and malformed uses

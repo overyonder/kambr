@@ -1,56 +1,37 @@
 # The Kambr playground
 
-A playground that teaches Kambr to someone who has never seen SIMD code, consisting of tiny programs to edit and execute in the browser. The lessons are designed such that every lesson teaches exactly one thing that is visible in the result, the lane trace, the generated code or a compiler message. This page is the source of all lessons, and is run through a documentation checker which compiles all of the programs and checks whether they produce the intended result. This way, when the language changes in a way that breaks a lesson, the compiler's tests will fail.
+[Run and edit the examples in your browser](https://kambr.over-yonder.tech/docs/playground/). Choose a target to see how Kambr compiles the same code for WebAssembly, x86 or Arm.
 
 ## Tabs and targets
 
-The editor has four output tabs:
-
 | Tab | Shows |
 | --- | --- |
-| Result | what `main` returned, or the trap that stopped it, with its line |
+| Result | the value `main` returns, or the line where the program stopped |
 | Lanes | each computed rack as a row with one decimal value per lane, and each mask as a row of filled and empty cells |
-| Code | the selected target's output: C with WebAssembly intrinsics, native kernel assembly, or native mixed C with opaque kernel assembly |
-| Messages | the compiler's errors, each also underlined in the editor at its line and column |
-
-The target menu offers WebAssembly, SSE2, AVX2, AVX-512 and NEON.
-Whole programs start on WebAssembly, except for lesson 13, which
-uses SSE2 to show how Kambr schedules a loop. Results and lane traces
-come from the interpreter at the selected width. Code shows the
-compiler's output. For a mixed x86 loop you can compare the two
-instruction orders and inspect the full C unit.
+| Code | the assembly or C that Kambr emits for the selected target |
+| Messages | compiler errors and their locations |
 
 ## The browser compiler
 
-`kambrc` is written in OCaml, and `js_of_ocaml` compiles its front end,
-interpreter and emitters for the browser, so the playground runs the same code
-as `kambrc --interpret`, `kambrc --emit-c` and `kambrc --emit-asm`. Compilation
-and execution happen in a worker, so a program that runs for more than three
-seconds is stopped without freezing the editor. Object verification needs clang and a disassembler, so it stays on the
-command line.
+The browser runs the interpreter. To check the machine code in a native object, run [`kambrc --verify-native`](KAMBRC.md) locally with a disassembler.
 
 ## 1. A program
 
-A Kambr file is a list of definitions. `slow main() -> i32:` defines the
-program's entry point, a function with no parameters that returns a 32-bit
-integer. A line ending in a colon opens the indented body below it, `let`
-binds a name to a value, and `~~` starts a comment.
+Change `6 * 7` to `9 * 9` and press **Run**. The result changes from `42` to `81`.
 
 <!-- kambr-check: run 42 -->
 <!-- playground-starter -->
 ```kambr
-~~ The program's result is what main returns.
 slow main() -> i32:
   let answer = 6 * 7
   return answer
 ```
 
-Result: `main returned 42`. Change `6 * 7` to `9 * 9` and run, and Result
-changes to `main returned 81`.
+Kambr starts at `main`. The `slow` keyword marks scalar code. Here `let` gives the calculation a name and `return` sends its value back as a 32-bit integer.
 
 ## 2. Changing values
 
-One let binding is permanent. A changing name is a place, created by `:=` and altered by `<-`. `for i from 0 up to 10:` loops over numbers 0..9, and % is modulo.
+Use `:=` to create a variable and `<-` to change its value. The loop adds the even numbers from 0 through 9 for a total of 20.
 
 <!-- kambr-check: run 20 -->
 <!-- playground-starter -->
@@ -63,14 +44,11 @@ slow main() -> i32:
   return total
 ```
 
-Result: `main returned 20`, the sum of 0, 2, 4, 6 and 8. If you change `total := 0` to `let total = 0` and execute, you will see Messages saying `this location can't be assigned` at `<-` because an immutable binding can't be changed.
+Replace `total := 0` with `let total = 0`. Run the program and open **Messages**. Kambr rejects the assignment because `let` fixes the value.
 
 ## 3. A rack
 
-On WebAssembly an `f32s` rack holds four floats in one `v128`. The run
-reads from `x: []f32` and writes to `out: mut []f32`. The expression
-`x[<0>]` reads four floats starting at position 0. Multiplying by
-`<2.0>` doubles every lane. `out[<0>] <- ...` writes all four results.
+A rack holds several values in one vector register. On WebAssembly, `x[<0>]` loads four floats and one SIMD multiply doubles all four.
 
 <!-- kambr-check: run 20 -->
 <!-- playground-starter -->
@@ -85,11 +63,11 @@ slow main() -> i32:
   return i32(doubled[0] + doubled[1] + doubled[2] + doubled[3])
 ```
 
-Result: `main returned 20`. Now change it to `<3.0>` and run again; Result changes to `main returned 30`. In Lanes you see the load operation sets a whole row of 4 cells to `1 2 3 4` and then the multiply operation converts the entire row to `3 6 9 12` in one fell swoop; in Code you see it as one `wasm_f32x4_mul`.
+Change `<2.0>` to `<3.0>` and run. **Lanes** shows `3 6 9 12`. **Code** shows a single `wasm_f32x4_mul` for that row.
 
 ## 4. Marking uniforms
 
-Scratch is a function of racks. `<factor: f32>` declares a uniform, shared by all the lanes; `<factor>` uses it. The brackets occur in both places to show where the transition from scalar to rack happens.
+Use angle brackets to share a scalar across every lane. In `scale`, `<factor: f32>` declares a uniform and `<factor>` marks where the multiplication uses it.
 
 <!-- kambr-check: run 40 -->
 <!-- playground-starter -->
@@ -108,7 +86,7 @@ slow main() -> i32:
   return i32(scaled[3])
 ```
 
-Result: `main returned 40`. Slow code writes factor naked where it is just a number, `<factor>` at the call site where it enters vector code. Lose the brackets in factor in the scratch and run:
+Remove the brackets from `<factor>` in the multiplication and run. Kambr points to the missing broadcast in **Messages**.
 
 <!-- kambr-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
 ```kambr
@@ -116,14 +94,9 @@ scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * factor
 ```
 
-The message tells you what to write, and tells you that you're doing it on factor. Broadcasting a scalar costs an instruction, which Kambr never does in the dark.
-
 ## 5. Loops and reductions
 
-In a run, `for <i: i32> from <0> up to <n> by <4>:` counts in steps of four,
-with a uniform index. `sums := <0.0>` is a location holding a rack of four
-running sums, `sum(sums)` adds a rack's lanes into one scalar, and
-`let <whole: f32> = ...` binds that scalar as a uniform.
+Keep a running sum in each lane, then call `sum` to add the lanes together. The loop advances by four elements on each iteration.
 
 <!-- kambr-check: run 78 -->
 <!-- playground-starter -->
@@ -142,18 +115,11 @@ slow main() -> i32:
   return i32(result[0])
 ```
 
-Result: `main returned 78`, the sum of 1 to 12. Change the count passed to
-`total` from `<12>` to `<8>` and run, and Result becomes `main returned 36`.
-Lanes shows `sums` holding `6 8 10 12`, one running sum in each lane, and
-`sum` folds them from lane 0 upwards into 36: vector code adds in columns, then
-reduces once at the end.
+Change `<12>` to `<8>` and run. Look for `6 8 10 12` in **Lanes**. The reduction adds those four totals to get `36`.
 
 ## 6. Fused stages
 
-`| step <| velocities * <dt>` is one stage of a fused computation, read from
-right to left: the expression flows into `step`. Consecutive stages form one
-region of pure arithmetic, and their identifiers are for the reader, so the
-compiler sees `positions + velocities * <dt>`.
+Name intermediate results with `| name <| expression` so Kambr can optimise the stages together. Here `step` multiplies velocity by time and `moved` adds the result to position.
 
 <!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 <!-- playground-starter -->
@@ -164,24 +130,11 @@ scratch advance(positions: f32s, velocities: f32s, <dt: f32>) -> f32s:
   moved
 ```
 
-This lesson has no `main`. Select `x86-avx2`, run the compiler and open Code
-to find the two instructions that implement the scratch:
-
-```text
-advance:
-    vbroadcastss ymm2, xmm2
-    vfmadd231ps ymm0, ymm1, ymm2
-    ret
-```
-
-The multiply and the add became one fused multiply-add on eight lanes, after
-a broadcast of `<dt>`. On `wasm-simd128`, which has no fused multiply-add, the
-tab shows a splat, a multiply and an add.
+Select `x86-avx2`, press **Run** and open **Code**. Look for `vfmadd231ps`, which combines the multiply and add. Switch to `wasm-simd128` to see separate instructions.
 
 ## 7. Choosing by lane
 
-A comparison of racks gives a mask, one true or false for each lane, and
-`if v > w then v - w else w - v` with a mask condition chooses lane by lane.
+A vector comparison produces a mask. Both subtractions run across the rack, then the mask selects the result for each lane.
 
 <!-- kambr-check: run 4703 -->
 <!-- playground-starter -->
@@ -200,15 +153,11 @@ slow main() -> i32:
   return i32(result[0] * 1000.0 + result[1] * 100.0 + result[2] * 10.0 + result[3])
 ```
 
-Result: `main returned 4703`, the four distances 4, 7, 0 and 3 as digits.
-Change the first value of `a` from `1.0` to `6.0` and run, and Result becomes
-`main returned 1703`. In Lanes, the first mask value changes and the select
-takes the other subtraction for that lane. Both subtractions still run on all
-four lanes, because there's only one instruction stream.
+Change the first element of `a` from `1.0` to `6.0` and run. In **Lanes**, the first comparison flips. The program packs the four distances into digits, so `4703` becomes `1703`.
 
 ## 8. Tines and sweeps
 
-Taking the square root of a negative value is NaN.
+Taking the square root of a negative number gives `NaN`. The conversion to `i32` then fails.
 
 <!-- kambr-check: trap "does not fit i32" -->
 ```kambr
@@ -225,12 +174,7 @@ slow main() -> i32:
   return i32(rooted[0] + rooted[1] + rooted[2] + rooted[3])
 ```
 
-The last line traps. The square root of −4 is NaN, so **Lanes**
-shows `4 NaN 3 1` and the sum won't fit in an `i32`.
-
-The editor starts with a fix. The tine `#valid(values)` selects the
-nonnegative inputs. The `through` block defines `rooted` only in those
-lanes. The sweep takes the roots there and fills the gaps with zero.
+In the editor, the tine `#valid` selects nonnegative inputs. `through` defines `rooted` in those lanes and `sweep` fills the gaps with zero.
 
 <!-- kambr-check: run 8 -->
 <!-- playground-starter -->
@@ -255,20 +199,13 @@ slow main() -> i32:
   return i32(rooted[0] + rooted[1] + rooted[2] + rooted[3])
 ```
 
-Result: `main returned 8`, and the NaN has now left Lanes: `4 0 3 1`.
+Open **Lanes** to see `4 0 3 1`. Change the `gaps` result to `<-1.0>` and run. The total drops from `8` to `7`.
 
-Set the value of the gaps arm to `<-1.0>` and run. Result is now `main returned 7`, output lanes `4 -1 3 1`. Note there is no intermediate zero to modify because rooted has a value only when the predicate `#valid(values)` holds.
-
-Remove the gaps arm and run. The compiler reports
-`Sweep does not provably cover every lane`. Restore the arm and change
-its value to `rooted`. The compiler rejects that too, because the
-negative input has no defined root. Insert `else <999.0>` before
-`into rooted` in the through header. With `rooted` still in both arms,
-the sum is now 1007. Reset the lesson to restore the original program.
+Delete the `gaps` arm and run again. Kambr rejects a sweep that leaves lanes uncovered. Restore the arm and try `rooted` instead of zero. Kambr rejects that too because `rooted` has no value in those lanes.
 
 ## 9. Columns
 
-One particle is represented in a pack, and many are in a stack, where all particles of one field are in one column, and the number of records in the column is also counted. In a run the whole position column is represented as `particles.position`, which the compiler iterates rack-wise, plus a final partial rack. The age column of bytes is one byte per record, which is then widened to unsigned 32-bit lanes, which is then converted to floats to do the computation with `to_f32`.
+A `pack` defines a record. A `stack` stores each field in a separate column. A `run` processes a column one rack at a time and handles a partial rack at the end.
 
 <!-- kambr-check: run 1570 -->
 <!-- playground-starter -->
@@ -295,20 +232,13 @@ slow main() -> i32:
   return i32(total * 10.0)
 ```
 
-Result: `main returned 1570`. Calling advance moves the stack in and returns it with the position replaced, so the program has to put it back into particles. Change `let n = 6` to `let n = 5` and run. Now the second rack in Lanes has only one live lane and three empty ones, because only the existing record is loaded and stored at the tail.
+Change `let n = 6` to `let n = 5` and run on WebAssembly. In **Lanes**, only one lane of the second rack holds a particle. Switch to AVX2 and all five fit in one rack.
 
-Now only keep the young particles. Add `tine #young means age < <2.0>` after the `let` in `advance` and change its last line to `compact particles with { position: ... } where #young`, keeping the same expression for position. Now with `n = 6` we get `main returned 860`. Only four particles have survived, which are now in front of all columns, and `count(particles)` is 4.
-
-The lesson was started on WebAssembly, where 4 records fit into one rack as on SSE2 and NEON. Choose AVX2 with 8, or AVX-512 with 16, and both counts fit into one partial rack.
+To keep only young particles, reset the program. Add `tine #young means age < <2.0>` after the `let` in `advance`. Change the last line to `compact particles with { position: ... } where #young`, keeping the position calculation. Four particles survive and the result drops from `1570` to `860`.
 
 ## 10. A whole program
 
-Slow code holds a program's records, state and control flow. A `record`
-groups fields, `state games: i32 := 0` keeps a value for the life of the
-program, and a `mut` parameter lets the function write to it. Inside a run,
-`slow { ... }` enters scalar mode, the performance boundary corresponding to
-Rust's `unsafe { ... }` safety boundary, and at `}` the run resumes vector
-mode.
+Use `slow` for scalar control flow and shared state. A `mut` parameter lets `play` update the caller’s score. The module variable `games` keeps its value across calls.
 
 <!-- kambr-check: run 922 -->
 <!-- playground-starter -->
@@ -341,22 +271,11 @@ slow main() -> i32:
   return i32(score.best) * 100 + score.rounds * 10 + games
 ```
 
-Result: `main returned 922`: the best score 9, two rounds and two games. Add
-`play(score, first)` after the two existing calls and run. Result becomes
-`main returned 933`, because the record and module state survive each call.
+Add a third call to `play(score, first)` before the return in `main`. The best score stays at 9 and both counts rise to 3, so the result changes from `922` to `933`.
 
-Now remove `slow {` and its closing brace, leaving `games <- games + 1` in
-the run. Run it and read the error: vector code can't access module state.
-Restore the block and run again, then find the scalar helper call in Code,
-between the vector reduction before it and the broadcast store after it.
+Replace `slow { games <- games + 1; }` with `games <- games + 1`. Kambr rejects the update because vector code can’t access module state.
 
-A block can return a scalar to a marked uniform binding, but it can't capture
-a rack: move
-the `maximum` into it as `let top = maximum(x[<0>])`, run, and read the error.
-Then restore the reduction outside the block. A reduction or extraction is the
-explicit boundary from a rack to a scalar.
-
-Slow code can't hold a rack at all, so this separate example is rejected:
+Scalar code can’t take a rack as an argument. Use a reduction such as `maximum` to pass a single value across the boundary.
 
 <!-- kambr-check: reject "slow code can't take f32s values" -->
 ```kambr
@@ -367,10 +286,11 @@ slow main() -> i32:
   return 0
 ```
 
-## 11. Proved or refused
+## 11. When Kambr rejects an operation
 
-The target menu selects a profile, and each profile has different rules for compiled programs. Physical profiles keep each rack in one register without calls or spills, and WebAssembly keeps each rack as a single `v128` and only executes the virtual instructions listed by the profile. Note that Kambr doesn't yet have a vector sine:
+Kambr fails the build when it can’t compile a vector operation to SIMD. Run this program and open **Messages**. The compiler rejects `sin` because the target lacks a vector implementation.
 
+<!-- playground-target x86-avx2 -->
 <!-- kambr-check: reject "call to 'sin' is not supported by native scratch lowering" -->
 <!-- playground-starter -->
 ```kambr
@@ -378,20 +298,15 @@ scratch wave(values: f32s) -> f32s:
   sin(values)
 ```
 
-Run this and see the message about unsupported operations, then edit and replace `sin(values)` with `abs(values)` and run. Now it compiles and Code shows the vector instruction. A C compiler with a sine of every lane might just call scalar sinf once for each lane and continue, more slowly, but Kambr stops and tells you what it can't compile.
+Replace `sin(values)` with `abs(values)` and run again. Open **Code** to see the vector instruction.
 
 ## 12. Bits
 
-Racks hold integers too. A `u8s` rack holds sixteen bytes, and here each byte
-is one row of an 8 by 8 board, with its bits as the row's cells.
-`shift_bits_left` and `shift_bits_right` move every row's bits one cell east
-or west at once, and `repeat` runs its body a fixed number of times.
+Each byte holds one row of the board. Each bit represents a cell. The two shifts spread the fill east and west across every row, and `bit_and` keeps it out of walls.
 
 <!-- kambr-check: run 15 -->
 <!-- playground-starter -->
 ```kambr
-~~ One step of a flood fill on an 8 by 8 board, a row to each byte lane:
-~~ every reached cell spreads to its east and west neighbours that are open.
 scratch spread(reached: u8s, open: u8s) -> u8s:
   let east = shift_bits_left(reached, 1)
   let west = shift_bits_right(reached, 1)
@@ -411,18 +326,11 @@ slow main() -> i32:
   return i32(filled[0])
 ```
 
-Result: `main returned 15`. The fill starts at bit 3 of the first row, and bit
-4 is a wall, so it spreads west to bits 0 to 3. Change the first byte in
-`open` from `239` to `255` and run, and Result becomes `main returned 255`
-because the fill reaches the whole row. Lanes shows sixteen decimal byte
-values, one per lane, and each shift updates all sixteen at once.
+The first row has a wall at bit 4, so the fill reaches only bits 0 through 3. Change the first byte of `open` from `239` to `255` and run. With the wall gone, the first row fills and the result changes from `15` to `255`.
 
 ## 13. Scalar and vector instructions
 
-Each trip through this loop reads four words. The rack calculation
-updates four lanes together. Inside `slow`, a scalar calculation uses
-the second word to update a separate total. Neither calculation
-needs the other's result, so the CPU can work on both at once.
+The vector update and the scalar rotation use the same input but neither needs the other’s result. Kambr can interleave their instructions to keep the CPU busy.
 
 <!-- playground-target x86-sse2 -->
 <!-- kambr-check: run 186 -->
@@ -446,71 +354,42 @@ slow main() -> i32:
   return i32(out[1] + out[4])
 ```
 
-With `x86-sse2` selected, open **Code**. Switch between **Source
-order** and **Interleaved**. The highlights show which instructions
-changed position. In source order, `paddd` and `pxor` finish the rack
-update before the scalar add. Interleaving puts the scalar rotate
-(`rol`) between them. Both orders return 186.
+With `x86-sse2` selected, open **Code** and switch between **Source order** and **Interleaved**. Watch the scalar `rol` move between `paddd` and `pxor`. Both schedules return `186`.
 
-Change the rotation from 3 to 2 and run again. The result falls to 66,
-but the rows under **Lanes** stay the same. A `slow` block can read
-the input directly. It can't read individual lanes from `v`.
+Change the rotation from `3` to `2` and run. The result drops to `66`. **Lanes** stays the same because only the scalar calculation changed.
 
 ## Reading Kambr
 
-Kambr takes much of its look from functional languages such as OCaml, Haskell,
-Elm and Erlang, and its layout from Python.
-
 ### Layout
 
-A line ending in `:` opens the lines indented below it, as in Python, for
-function and control-flow bodies, and tabs aren't allowed. Braces enclose pack
-and record fields, stack constructors and `slow { ... }` blocks. In a slow
-block, multiline statements are indented and inline statements use
-semicolons, and the last expression is the block's value unless a semicolon
-discards it.
+A colon at the end of a line opens an indented block. Write `~~` for a line comment or wrap a block comment in `(*` and `*)`.
 
 ### Types after identifiers
 
-`values: f32s` reads "values, of type `f32s`", in the order of Python's type
-hints, TypeScript, Rust and the ML family, where C writes `float values`. The
-result type follows `->`, as in `slow main() -> i32:`, and the plural spelling
-is a rack: `f32` is one float and `f32s` a register of them.
+Write the type after the name, as in `x: f32`. The arrow in `main() -> i32` gives the return type.
 
 ### Bindings and locations
 
-`let` binds a name to a value once, as in OCaml and Haskell, or `const` in
-JavaScript. A location is created with `:=` and changed with `<-`, which come
-from Pascal, ALGOL and OCaml. Keeping both apart from `=` means `=` is always
-a comparison, so `if i % 2 = 0:` tests equality where C would write `==`.
+Use `let` for a fixed value, `:=` to create a variable and `<-` to update it.
 
 ### Conditional expressions
 
-`if v > w then v - w else w - v` is an expression with a value, like C's
-`v > w ? v - w : w - v` or OCaml's and Haskell's `if ... then ... else`. A
-statement `if` with a colon and a body is the ordinary kind.
+`if test then a else b` selects a value. With a lane mask, Kambr evaluates both sides and selects a result for each lane.
 
 ### The marks
 
-| Mark | Read it as | Familiar from |
-| --- | --- | --- |
-| `<x>`, `<x: f32>` | "the uniform `x`", the same in every lane | Kambr's own: angle brackets around a scalar |
-| `#valid` | "the tine `valid`", a mask of lanes | Kambr's own: the `#` is drawn like a mask with open lanes |
-| `\| moved <\| e` | "`e` flows into `moved`" | `<\|` is backward application in Elm and F#, the mirror of `\|>` |
-| `\| #valid => rooted` | "where `#valid`, take `rooted`" | the cases of OCaml's and Haskell's `match` and `case`, and the arms of Rust's `match` |
-| `_` | "every other lane" | the wildcard pattern of OCaml, Haskell, Rust and Erlang |
-| `~~` | "a comment to the end of the line" | Kambr's own, like `//` in C. `(* ... *)` is a block comment, as in OCaml and Pascal |
+| Mark | Meaning |
+| --- | --- |
+| `<x>`, `<x: f32>` | All lanes share the uniform value `x`. |
+| `#valid` | A tine names a mask of lanes. |
+| `\| moved <\| e` | Bind the fused stage `e` to `moved`. |
+| `\| #valid => rooted` | Use `rooted` in the lanes that match `#valid`. |
+| `_` | Match every remaining lane. |
 
 ### Brackets
 
-`[4]f32` is an array of four floats, written before the element type as in
-Go, and `[]f32` is a view of any number of them. `[1.0, 2.0]` is an array
-literal, and `[0.0; 4]` is four copies of `0.0`, as in Rust. `x[<i>]` with a
-uniform index loads a rack of consecutive elements, and `x[i]` in slow code
-reads one.
+`[4]f32` holds four floats. `[]f32` gives a view of any number of floats. Write `[1.0, 2.0]` for an array literal or `[0.0; 4]` for four zeros. A uniform index in `x[<i>]` loads a rack of consecutive elements. In scalar code, `x[i]` reads one element.
 
 ## Ligatures
 
-If you're using a programming font with ligatures, like the one on this site (JetBrains Mono), Fira Code or Cascadia Code, these operators `->`, `<-`, `=>`, `<|` and `~~` will be drawn as such, but the raw characters are still stored in the file.
-
-The negative uniform literal begins with the same two characters as assignment, so all of these fonts will draw `<-1.0>` as an arrow followed by `1.0>`. The playground knows that `<-1.0>` is a uniform and turns off the ligatures inside of them, so the literal is left raw, but `total <- total` will get the arrow. If you're in an editor that doesn't have that rule, `< -1.0>` (with a space) is equivalent and will be drawn normally. If you flip the Ligatures switch next to the target menu you can see the raw characters, for pasting code into an editor that handles it differently.
+Some fonts join `<-` into an arrow even inside a negative uniform such as `<-1.0>`. Add a space as in `< -1.0>` or switch off ligatures to see the individual characters.
