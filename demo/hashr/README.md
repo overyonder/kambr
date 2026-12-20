@@ -1,9 +1,8 @@
 # Four checksums in one pass
 
-[hashr.kambr](hashr.kambr) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256
-over one buffer. The whole calculation is in Kambr, including the
-padding and output formatting. [The Odin driver](benchmark.odin)
-supplies the input, checks the answers and measures CPU time.
+[hashr.kambr](hashr.kambr) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256 in one pass. The benchmark compiles the same program twice to measure how the x86 instruction order affects CPU time (`--schedule source` and `--schedule balanced`). You can also compare both builds with [Hashr](https://github.com/overyonder/hashr) in Odin.
+
+The whole calculation lives in Kambr, including padding and output formatting. [The Odin driver](benchmark.odin) supplies the input, checks every digest against Odin’s standard library and measures thread CPU time.
 
 From the repository root, in the development shell, run
 
@@ -15,8 +14,9 @@ demo/hashr/run.sh
 Use a Linux x86-64 CPU with SHA, SSSE3, PCLMULQDQ and BMI1. The
 script requests those features explicitly on the four-lane
 `x86-sse2` profile. To use an installed compiler, set `KAMBRC` to
-its path. To include the original Odin implementation, set
-`HASHR_DIR` to the path of a checkout named `hashr`.
+its path. To include the Odin package, set `HASHR_DIR` to the path of a checkout named
+`hashr`. Current versions of Hashr use the balanced Kambr loop on supported
+CPUs. To reproduce the original comparison, use [the earlier Odin implementation](https://github.com/overyonder/hashr/tree/d86856cb56492b28fb561cb32ea1b4d9278f2221).
 
 ## What changes between runs
 

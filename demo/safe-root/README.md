@@ -1,8 +1,10 @@
 # Safe roots over a million floats
 
+This benchmark compares a Kambr AVX2 stack run with three C implementations of the same calculation on a million floats. One C build uses scalar instructions, one lets the compiler vectorise the loop and one uses AVX2 intrinsics.
+
 `safe_root.kambr` declares a `Samples` pack, a `safe_root` comb and a `roots` run over an `f32` column. The C loop in `safe_root.c` makes the same choice for each value. It takes the square root of a non-negative input and returns zero otherwise.
 
-You can see this bounded 4-way comparison running in the pinned dev shell:
+Run all four builds in the development shell.
 
 ```sh
 nix develop --command dune build -j 1 src/bin/main.exe

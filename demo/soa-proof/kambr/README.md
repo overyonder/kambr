@@ -1,11 +1,11 @@
 # Kambr fixtures
 
-These are the Kambr side of the 400-element structure of arrays proof. The workload's stack has 400 elements at run time (it doesn't hard-code 400 into the kernel). For `f32s`, the number of lanes in any one rack is determined by the chosen target so no SSE, AVX2 or AVX-512 vector types are declared in these sources.
+The [SoA comparison](../README.md) uses four Kambr sources. One updates a stack of particles, one updates a single rack and two test which programs the compiler rejects. The caller supplies the particle count. The target determines how many lanes fit in an `f32s` rack.
 
 ## Status
 
 - `particles_400_run.kambr` is the classic example of the `advance_x` SoA problem. It has two columns and uses the scalar `dt` at runtime to replace the position column of a stack with a runtime count. The compiler iterates the records with its target native rack. This is type-checked by the harness.
-- `advance_rack.kambr` is a semantically equivalent arithmetic body to that of a straight-line `scratch`, compiled as an object using the current AVX2 backend and verified to ensure the rack operations are restricted to YMM registers without any calls, spills, stack use or scalar lane arithmetic. The named `displacement` is a transparent fused alias (the optimizer replaces this and deletes the dead multiply for a single FMA) as opposed to the contraction-disabled C example from the demo or the explicit multiply/add variants in Rust. This demonstrates the current backend slice which only uses registers (not stack runs).
+- `advance_rack.kambr` is a semantically equivalent arithmetic body to that of a straight-line `scratch`, compiled as an object using the current AVX2 backend and verified to ensure the rack operations are restricted to YMM registers without any calls, spills, stack use or scalar lane arithmetic. The named `displacement` is a transparent fused alias (the optimizer replaces this and deletes the dead multiply for a single FMA) as opposed to the contraction-disabled C example from the demo or the explicit multiply/add variants in Rust.
 - `reject_sin.kambr` is the primary fail-closed rejection test. Rack-level `sin(values)` is a legal operation at the frontend but there is no current native profile with a compliant inlined implementation of vector sine, so it is rejected at native SSA lowering for AVX2 and NEON rather than being delegated to a library helper or scalarized along lanes. No assembly is emitted for either target.
 - `reject_register_pressure.kambr` is secondary and compiler-specific. This passes frontend checking but is rejected at native register allocation for AVX2 as it would require 17 simultaneously live YMM registers whereas the profile only has 16. There is no spill alternative.
 

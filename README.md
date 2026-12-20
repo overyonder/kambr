@@ -1,28 +1,19 @@
 # [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr.over-yonder.tech/)
 
-Kambr is a programming language for SIMD kernels. Its values are racks, one
-vector register each on a physical CPU target and one `v128` value in the
-WebAssembly virtual machine. Outside `slow` code, the compiler uses vector
-instructions wherever the selected profile supports the source operation, or
-it refuses the program. It never replaces rack work with hidden scalar loops
-or helper calls. The language and its documentation are at
-[kambr.over-yonder.tech](https://kambr.over-yonder.tech/).
+**Kambr** is a programming language and compiler that does for speed what Rust does for safety. It guarantees that vector operations compile to SIMD instructions or the build fails.
 
-What Rust does for safety with `unsafe {}`, Kambr does for speed with
-`slow {}`. Mark the scalar part of a calculation with a
+A rack holds one vector register on a CPU or one `v128` value in WebAssembly.
+If the target can’t perform a rack operation, Kambr reports it at compile time.
+It never substitutes a scalar loop or helper call.
+
+Mark the scalar part of a calculation with a
 [slow block](docs/spec/08_slow_tier.md#slow-blocks). In a counted x86
 loop, Kambr can interleave the scalar instructions with independent
 rack work. Try changing the order in
 [lesson 13](https://kambr.over-yonder.tech/docs/playground/#lesson-13) or
 [run the four-checksum benchmark](demo/hashr/README.md).
 
-Release: 0.8.0. Upgrading from Rake 0.7? Rename `.rk` files to `.kambr`,
-change `rake` declarations to `comb` and invoke `kambrc`.
-See [what changed](CHANGELOG.md) for build and editor settings.
-
-We built Kambr while optimising [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme),
-our game launcher. [Skjár](https://skjar.dev/) draws the collection.
-[Hashr](https://archivist.over-yonder.tech/hashing) identifies the files.
+Documentation and the browser playground are at [kambr.over-yonder.tech](https://kambr.over-yonder.tech/). We built Kambr while optimising [**Archivist**](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme), our game launcher, alongside [**Skjár**](https://github.com/overyonder/skjar) and [**Hashr**](https://github.com/overyonder/hashr).
 
 <!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 ```kambr
@@ -87,8 +78,7 @@ and mask reductions. `sum`, `product`, `minimum` and `maximum` reduce an
 The corresponding `scan_` operations keep every inclusive prefix in a rack.
 The [operation reference](docs/spec/01_primitives_operations_and_targets.md#integer-racks)
 lists the implemented subset and remaining work.
-The 32-bit integer and C ABI additions are included in 0.8.0, and the current
-development branch adds stack runs and
+Kambr 0.8.0 includes the 32-bit integer and C ABI additions, stack runs and
 [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs). On
 `wasm-simd128`, a whole program becomes one C file
 with a C entry point, and every selected instruction is written as one
@@ -144,6 +134,12 @@ nix develop --command dune exec kambrc -- --verify-native --target wasm-simd128 
 ```
 
 `--interpret` runs main in the semantics of the Kambr executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit includes Kambr's assembly for kernels and runs. The platform C compiler lowers ordinary slow functions. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a comb contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Kambr adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `kambrc --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
+
+## Upgrading from Rake
+
+To move from Rake 0.7 to Kambr 0.8.0, rename `.rk` files to `.kambr`,
+change `rake` declarations to `comb` and invoke `kambrc`.
+See [what changed](CHANGELOG.md) for build and editor settings.
 
 ## Documentation
 

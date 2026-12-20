@@ -1,14 +1,13 @@
 # SoA proof assembly reporter
 
-`run.sh` compiles all the manifest cases (for SSE2, AVX2, and AVX-512) and then disassembles the resulting object files. It generates `report.json`, `report.tsv`, and `report.txt`. It also leaves the raw disassembled and compiled files next to the reports. The JSON file includes the host, compiler, binutils, profile flags, and the hash of the manifest.
+This directory holds the build and disassembly scripts for the [SoA machine-contract proof](../README.md). `run.sh` compiles the C, Rust and Kambr cases from a manifest across SSE2, AVX2 and AVX-512, disassembles the resulting object files, and writes `report.json`, `report.tsv` and `report.txt` alongside the raw build and disassembly artefacts.
 
-The manifest file defaults to `../cases.tsv` but paths within the manifest file are relative to the manifest. It is tab separated. A simple example would look like:
+The JSON report records the host, compiler, binutils, profile flags and manifest hash. Paths in the tab-separated manifest are relative to the manifest itself. The first two cases in [`../cases.tsv`](../cases.tsv) compare scalar C and SSE2 intrinsics.
 
 ```tsv
 name	logical_case	language	source	symbol	kind	profiles	expect	compile_args	build_command	object
-c-auto	particles	c	c/auto.c	update_particles	auto	sse2,avx2,avx512	pass			
-rust-auto	particles	rust	rust/auto.rs	update_particles	auto	sse2,avx2,avx512	pass			
-kambr	particles	kambr	kambr/particles.kambr	update_particles	native	sse2,avx2,avx512	pass		kambrc --profile {profile} --emit-object {object} {source}	""
+c-scalar	advance-x	c	c/scalar.c	advance_x_scalar	autovectorized	sse2,avx2,avx512	pass	-ffp-contract=off
+c-sse2	advance-x	c	c/sse2.c	advance_x_sse2	intrinsics	sse2	pass	-ffp-contract=off
 ```
 
 The only required columns are name, language, and either source, object, or `build_command`. You can also use the aliases lang, src, function, command, and obj. You can use `{profile}`, `{source}`, `{object}`, `{root}`, and `{out}` in the build commands and object paths. The build commands are tokenized like a shell command but are run directly, so no pipes or redirections are allowed. If you need to run a multi-stage build, you will need to write a wrapper script.

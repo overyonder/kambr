@@ -1,14 +1,14 @@
 # Rust SoA comparison kernels
 
-The reference implementation of a SoA operation is provided by this crate.
+This crate implements the particle update for the [SoA comparison](../README.md) in Rust. It also includes the register pressure and sine cases so you can see the instructions LLVM emits for them.
 
 ```text
 output_x[i] = position_x[i] + velocity_x[i] * dt
 ```
 
-There is a scalar version and hand-optimized SSE2 (4 lane) and AVX2 (8 lane) versions that use intrinsics. Each of the intrinsic versions has an accompanying scalar version of the tail. The default particle count is 400, and a command line number (e.g., `403`) will exercise a non-multiple tail.
+The scalar, four-lane SSE2 and eight-lane AVX2 versions all update 400 particles by default. Pass `403` on the command line to exercise the scalar tail of each SIMD loop.
 
-The SIMD versions explicitly call the multiply and add intrinsics, holding onto two operations and two roundings. To activate FMA, one needs to use a separate width-specific intrinsic and target feature. In the Kambr source, there is a single fused data-flow region that the compiler can see; the current AVX2 and NEON backends use FMA without further incantation or user-selected slow path. The formula itself is a machine-contract comparison, not a bit-wise equality on rounding-sensitive inputs.
+The Rust intrinsics perform separate multiplication and addition, rounding twice. Kambr can fuse the two operations on AVX2 and NEON, rounding once. That difference can affect the result.
 
 To compile and sanity-check on the host:
 
@@ -45,7 +45,3 @@ The canonical build on `rustc 1.96.0` removes the 9 source additions that are co
 The second negative example is `sin_array_scalar`, which has strict `f32::sin` over a column of runtime length without fast-math and without any custom approximation. Stable Rust on x86 has no packed sine intrinsic; any packed call to a math library or a scalar loop over sinf is an optimizer/backend artifact rather than an intrinsic that this program can supply.
 
 The canonical assembly for `sin_array_scalar` on `rustc 1.96.0` unrolls in groups of 4 but still makes 4 calls to scalar sinf. LLVM is shuffling scalar results through XMM/stack temporary storage, and does not generate either a packed sine instruction or a packed call to a vector math library.
-
-## AVX-512 limitation on stable Rust
-
-As of the tested stable `rustc 1.96.0`, the `std::arch::x86_64` AVX-512 intrinsics and AVX-512 `target_feature` names are still unstable; thus this stable-only crate cannot honestly provide an intrinsic `advance_x_avx512` variant (that would require nightly feature gates or stable inline assembly or a non-Rust SIMD backend, and that's all part of the comparison - portable source does not magically choose 4 or 8 or 16 lanes, you wrote the 4- and 8-lane loops and now you want a 16-lane one).

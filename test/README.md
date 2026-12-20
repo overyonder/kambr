@@ -1,7 +1,8 @@
-# Kambr's tests
+# Kambr’s tests
 
-`manifest.tsv` lists every `.kambr` file under `test/` and `examples/`, once
-each, with the category implied by its directory:
+This directory holds Kambr’s test suites. They cover frontend checks, native object verification, runtime differential tests on x86 (SSE2, AVX2, AVX-512), AArch64 NEON and WebAssembly SIMD128, C ABI checks, documentation example checks and Tree-sitter parser parity. Run `dune runtest` for the portable OCaml suite. Target object and runtime commands are below.
+
+`manifest.tsv` lists every `.kambr` file under `test/` and `examples/`, once each, with the category implied by its directory.
 
 | Category | Directory | Passing means |
 | --- | --- | --- |
