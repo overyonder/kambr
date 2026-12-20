@@ -9,7 +9,7 @@ for each lane on native CPUs and the WebAssembly SIMD virtual machine."""
 maintainer: ["Kieran Hannigan"]
 authors: ["Kieran Hannigan"]
 license: "LicenseRef-MIT-SLOP"
-homepage: "https://kambr.over-yonder.tech"
+homepage: "https://kambr-lang.org"
 bug-reports: "https://github.com/overyonder/kambr/issues"
 depends: [
   "dune" {>= "3.20"}
