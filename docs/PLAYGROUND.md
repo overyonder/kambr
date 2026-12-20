@@ -6,7 +6,7 @@
 
 | Tab | Shows |
 | --- | --- |
-| Result | the value `main` returns, or the line where the program stopped |
+| Result | `main`’s return value or the line where execution stopped |
 | Lanes | each computed rack as a row with one decimal value per lane, and each mask as a row of filled and empty cells |
 | Code | the assembly or C that Kambr emits for the selected target |
 | Messages | compiler errors and their locations |
