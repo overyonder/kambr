@@ -20,7 +20,9 @@ Release: 0.8.0. Upgrading from Rake 0.7? Rename `.rk` files to `.kambr`,
 change `rake` declarations to `comb` and invoke `kambrc`.
 See [what changed](CHANGELOG.md) for build and editor settings.
 
-We built Kambr alongside [Skjár and Hashr](https://archivist.over-yonder.tech/tools?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) while optimising Archivist.
+We built Kambr while optimising [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme),
+our game launcher. [Skjár](https://skjar.dev/) draws the collection.
+[Hashr](https://archivist.over-yonder.tech/hashing) identifies the files.
 
 <!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 ```kambr
