@@ -3,13 +3,13 @@ let assembly =
 .intel_syntax noprefix
 .text
 .p2align 4
-.globl rake_native_add
-.hidden rake_native_add
-.type rake_native_add, @function
-rake_native_add:
+.globl kambr_native_add
+.hidden kambr_native_add
+.type kambr_native_add, @function
+kambr_native_add:
     vaddps ymm0, ymm0, ymm1
     ret
-.size rake_native_add, .-rake_native_add
+.size kambr_native_add, .-kambr_native_add
 .section .note.GNU-stack,"",@progbits
 |}
 
@@ -24,8 +24,8 @@ let read_file path =
       really_input_string channel (in_channel_length channel))
 
 let inspect object_bytes =
-  let object_ = Filename.temp_file "rake-native-test-" ".o" in
-  let output = Filename.temp_file "rake-native-test-" ".objdump" in
+  let object_ = Filename.temp_file "kambr-native-test-" ".o" in
+  let output = Filename.temp_file "kambr-native-test-" ".objdump" in
   Fun.protect
     ~finally:(fun () ->
       List.iter
@@ -44,7 +44,7 @@ let inspect object_bytes =
             Unix.close destination)
           (fun () ->
             let program, flags =
-              Rake.Native_tool_selection.disassembler Rake.Target.X86_avx2
+              Kambr.Native_tool_selection.disassembler Kambr.Target.X86_avx2
             in
             let argv = Array.of_list (program :: flags @ [ object_ ]) in
             let pid =
@@ -65,9 +65,9 @@ let contains text needle =
 
 let () =
   let object_bytes =
-    match Rake.Native_toolchain.assemble ~source:"native-toolchain-test" assembly with
+    match Kambr.Native_toolchain.assemble ~source:"native-toolchain-test" assembly with
     | Ok bytes -> bytes
-    | Error error -> failwith (Rake.Native_toolchain.format_error error)
+    | Error error -> failwith (Kambr.Native_toolchain.format_error error)
   in
   if String.length object_bytes < 4 || String.sub object_bytes 0 4 <> "\x7fELF"
   then failwith "native assembler did not return an ELF object";
@@ -77,16 +77,16 @@ let () =
   if not (contains disassembly "vaddps") then
     failwith "objdump output did not contain vaddps";
   (match
-     Rake.Native_toolchain.assemble ~source:"broken-native-fixture"
+     Kambr.Native_toolchain.assemble ~source:"broken-native-fixture"
        ".text\nthis_is_not_an_instruction\n"
    with
   | Ok _ -> failwith "invalid native assembly unexpectedly succeeded"
   | Error error ->
-      if error.stage <> Rake.Native_toolchain.Assemble then
+      if error.stage <> Kambr.Native_toolchain.Assemble then
         failwith "invalid assembly reported the wrong failure stage";
       if
         not
           (String.starts_with ~prefix:"broken-native-fixture: native assembly failed:"
-             (Rake.Native_toolchain.format_error error))
+             (Kambr.Native_toolchain.format_error error))
       then failwith "native assembly diagnostic omitted its source and stage");
   print_endline "native textual assembly toolchain test passed"

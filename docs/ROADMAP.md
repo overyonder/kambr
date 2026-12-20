@@ -24,7 +24,7 @@ loop. If a uniform is broadcast once, that ought to be enough.
 
 ### C interoperation
 
-Unions laid out by Rake itself, and unions in the interpreter, aren't
+Unions laid out by Kambr itself, and unions in the interpreter, aren't
 finished. We'll check sizes, alignment, field offsets and calls both ways
 against C headers compiled separately on x86-64 and AArch64, and do the same
 for each new platform. The C compiler can lower the scalar code inside `slow`.
@@ -32,7 +32,7 @@ It never gets the rack work outside it.
 
 ### WebAssembly
 
-On WebAssembly, Rake picks the vector instructions and the runtime picks the
+On WebAssembly, Kambr picks the vector instructions and the runtime picks the
 registers. Rack work outside a `slow` block becomes vector instructions or
 doesn't compile. In a general run, the addresses, bounds and loop counters
 have to be uniform.
@@ -58,7 +58,7 @@ Once CPU coverage and native C interoperation are done, we'll implement
 ahead of time with pinned CUDA 12.8.1 tools. It puts matrix products on the
 tensor cores in their declared formats and compiles each fused region to one
 kernel. NVIDIA allocates registers and schedules instructions on that profile,
-so Rake's verifier checks the final cubin's lane mapping, control and data
+so Kambr's verifier checks the final cubin's lane mapping, control and data
 flow, memory effects and resources, and the runtime loads only that exact
 verified artifact. Portable SPIR-V/Vulkan subgroup profiles and a direct
 physical profile for a sufficiently documented ISA come later. All of them are
@@ -98,7 +98,7 @@ Some things don't work on any profile yet:
 - scatter, compression and expansion
 - more scalar operations on the result of a rack
 
-If a chip hasn't got one instruction for the job, Rake can use several, as
+If a chip hasn't got one instruction for the job, Kambr can use several, as
 long as the profile lists them. It can't split a rack in half, call a helper
 or put a value away in memory for later. Those are only allowed in a `slow`
 block, and so is scalar code.
@@ -114,7 +114,7 @@ compare the output with the optimised graph.
 ### Fallback coverage
 
 Say your sweep has an arm for positive numbers, one for negative numbers, one
-for zero and one for NaN. That's everything a float can be, and Rake will
+for zero and one for NaN. That's everything a float can be, and Kambr will
 still ask you for a fallback, because it doesn't look at the numbers. We'd
 like it to work that out, as long as it's right about floats and about lanes
 moving around. If it can't prove that you've covered everything, it'll go on
@@ -122,7 +122,7 @@ rejecting the program like it does now.
 
 ### Unavailable language capabilities
 
-There are 125 features on the list you get from `rakec --print-capabilities`,
+There are 125 features on the list you get from `kambrc --print-capabilities`,
 and 34 of them don't work yet. You can't write a lambda, a closure or a
 pipeline, for example, and there are no tuples, type aliases, spread
 parameters, record updates, inline tines or outer products. A few of the
@@ -137,7 +137,7 @@ each one syntax and a meaning or delete it.
 
 ### Modules and separate compilation
 
-Rake has no modules yet. We'll design imports, namespaces, packages and
+Kambr has no modules yet. We'll design imports, namespaces, packages and
 separate compilation together, and add the import syntax once that's done.
 Each module will still name its targets, and native and WebAssembly callers
 will get a stable interface.
@@ -157,7 +157,7 @@ ligatures off inside uniforms.
 
 ### Layout and delimiters
 
-Rake uses indentation for most blocks and braces for packs and records. We'll
+Kambr uses indentation for most blocks and braces for packs and records. We'll
 see how that holds up in bigger programs, in the formatter and in editors, and
 only keep both if it's still the easiest to read. If we change it, the old
 form goes in the same release.
@@ -182,21 +182,21 @@ extension will say which compiler and grammar versions it works with.
 
 ### Debugging and profiling
 
-We want to map instructions and time back to the Rake source. The debugger
+We want to map instructions and time back to the Kambr source. The debugger
 will show uniforms, racks, masks and slow variables. On WebAssembly it'll show
 virtual registers, since the runtime picks the physical ones. The profiler
 will separate vector work, slow work, loads and stores, and it'll show you
-where Rake could have used scalar code and didn't let itself.
+where Kambr could have used scalar code and didn't let itself.
 
 ### Toolchain bundles
 
-We'll publish `rakec` builds for each supported system with checksums and the
+We'll publish `kambrc` builds for each supported system with checksums and the
 matching grammar and docs, so you won't need OCaml or Nix.
 
 ### Playground projects
 
 The playground will get saved projects, links you can share, multiple files
-and a choice of compiler version. The lessons will still be ordinary Rake.
+and a choice of compiler version. The lessons will still be ordinary Kambr.
 
 ### Tree-sitter packages
 
@@ -214,7 +214,7 @@ We require all of these checks before we mark a capability as supported.
   C unions, which we check against separately compiled C instead,
 - the interpreter and compiled code are equivalent
 - the object verifier checks the profile's rules for it, and
-- `rakec --print-capabilities`, the tests, the changelog and the docs all
+- `kambrc --print-capabilities`, the tests, the changelog and the docs all
   agree.
 
 When we publish a benchmark we give the source, compiler version, profile,

@@ -1,9 +1,59 @@
 # Changelog
 
-A Rake version identifies one compiler, Tree-sitter grammar, documentation
+A Kambr version identifies one compiler, Tree-sitter grammar, documentation
 set and website. Releases before 1.0 may still change the source language and
 the binary boundaries between versions. A design in the documentation gets a
 version only when the compiler implements it and the tests cover it.
+
+## 0.8.0
+
+- Rake is now Kambr. Rename `.rk` files to `.kambr`, replace the `rake`
+  declaration keyword with `comb` and call `kambrc` instead of `rakec`.
+  Update build scripts from `RAKE_*` to `KAMBR_*` and `RAKEC` to `KAMBRC`.
+  Editors now use `tree-sitter-kambr` and the `kambr` file type.
+- When a counted x86 run over views has scalar and SIMD work that don't depend
+  on each other, both go in the same loop. Pass `--schedule source` if you want
+  to see the order they were in before they were merged.
+- The 128-bit x86 profile can use SHA, SSSE3 and carryless multiplication
+  for four-word operations. You turn them on with `--x86-features`.
+- [Hæshr](demo/haeshr/README.md) compares both schedules on four checksums.
+  [Levenshtein](demo/levenshtein/README.md) uses 16-bit racks on AVX2.
+
+- A run now works on a whole stack. You write `run name(...) -> stack P` and
+  end it with `s with { field: e }` or `compact s where p`. You can put
+  `where p` on the first one as well, to mask it. We've taken out
+  `for chunk in s using D up to <count>`, `yield`, `mut stack` and nested
+  traversals, so you'll have to rewrite anything that used them. General runs
+  over views are still there.
+- If a run returns a stack, the stack moves into it and its columns are updated
+  in place. You can't read it after that, and it won't compile if you try. Use
+  `copy(s)` if you still need the old one. Slow code can read `count(s)` and
+  `s.field`.
+- A call traps if its stacks have different counts. It also traps if the
+  result's columns overlap other memory, unless they line up element for
+  element.
+- Compaction compiles on every target, for 8-, 16- and 32-bit columns:
+  `vcompressps` on AVX-512, `vpermps` on AVX2, `pshufd` on SSE2, `tbl` on NEON
+  and `i8x16.swizzle` on WebAssembly.
+- All the outputs of a rack come from one native kernel, so if two of them need
+  the same value it's only worked out once.
+- When you build a stack run, you get a report on standard error with its
+  domain, its columns, how it selects and what it does with the tail. Turn it
+  off with `--no-report`.
+- A stack descriptor is now `struct kambr_stack_P_v2`. It has an
+  `int64_t count` and then the column pointers. You can write to the result's
+  descriptor, and that's where a compaction puts its count.
+- `kambrc --print-capabilities` goes through every feature on every profile and
+  tells you if it's compiled, compiled in part or unavailable, and why
+  (`kambr-capabilities-v3`). If a profile can't do something, it won't compile
+  it anywhere, whether that's in a kernel, a run or slow code. `fma` on SSE2
+  and WebAssembly is one of those.
+- `wasm-simd128-relaxed` now applies to the expressions in a run too, and whole
+  programs with compaction or slow blocks pass its object verification.
+- The arena for native slow frames is allocated once for each thread. It used
+  to happen on every outermost call.
+- The interpreter can work out an integer literal next to a `u32` uniform, like
+  the result of `bitmask`.
 
 ## 0.7.0
 

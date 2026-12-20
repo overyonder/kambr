@@ -32,8 +32,8 @@ A scratch can return the scalar from a reduction, and a run can bind it as a
 uniform with `let <x: T> = ...`. This WebAssembly run works out the spread
 once and puts it in every lane of the output:
 
-<!-- rake-check: run 103 -->
-```rake
+<!-- kambr-check: run 103 -->
+```kambr
 scratch top(values: f32s) -> f32:
   maximum(values)
 
@@ -56,8 +56,8 @@ slow main() -> i32:
 Register kernels can do arithmetic on these scalars too. This one subtracts a
 rack's minimum from its maximum:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch spread(values: f32s) -> f32:
   maximum(values) - minimum(values)
 
@@ -103,8 +103,8 @@ AVX register. For `[2, 3, 1, 4]`, `scan_sum` gives `[2, 5, 6, 10]`. Each scan
 starts again at lane 0. To carry a running total from one rack to the next, do
 it in the loop of a general run.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch total_counts(counts: u32s) -> u32:
   sum(counts)
 
@@ -145,8 +145,8 @@ tail has a mask. You can't use one in a fused binding either.
 Every profile has the reductions and scans for `f32s`, `i32s` and `u32s`, and
 the mask reductions for float masks. Other integer widths are WIP*.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch running_total(values: f32s) -> f32s:
   scan_sum(values)
 ```

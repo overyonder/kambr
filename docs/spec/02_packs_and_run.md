@@ -28,8 +28,8 @@ on its racks, whose plural types such as `f32s` have the target's lane count.
 
 ## Stack runs
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack Particle {
   f32: posx, posy, velx, vely;
   u8: kill;
@@ -96,8 +96,8 @@ WebAssembly whose widest column has 8 bits.
 You don't have to put the answers back where the numbers came from. This run
 reads one stack and writes another. They have to be the same length:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack Samples {
   f32: value;
 }
@@ -128,8 +128,8 @@ A stack is a value, and calling a run moves the result's stack into it. The
 call returns the updated stack, so the source reads as a function from stack to
 stack while the compiler updates the columns in place:
 
-<!-- rake-check: run 17 -->
-```rake
+<!-- kambr-check: run 17 -->
+```kambr
 pack Samples {
   f32: value;
 }
@@ -154,7 +154,7 @@ needs to be assigned again before the next iteration.
 `copy(samples)` creates a stack with its own columns and the same records,
 and leaves `samples` usable. The copy's columns come from the slow function's
 frame arena, so they last until that function returns, and a copy larger than
-the arena's `RAKE_FRAME_BYTES` (4 MiB unless defined) traps. A copy is the
+the arena's `KAMBR_FRAME_BYTES` (4 MiB unless defined) traps. A copy is the
 only way to keep a stack after passing it to a run, because the compiler
 never copies one implicitly.
 
@@ -196,8 +196,8 @@ implements the domains above.*
 The unsigned fields of this pack fit in a signed 32-bit lane, so their
 bitcasts preserve their values:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack CompactReadings {
   i8: adjustment;
   i16: offset;
@@ -240,7 +240,7 @@ and writes, in-place updates, selection method and memory transfers
 in the tail. Here is the AVX2 report for the first example.
 
 ```text
-rakec: kernel report for x86-avx2
+kambrc: kernel report for x86-avx2
   run advance: 32-bit domain, 8 lanes
     reads kill, posx, velx, posy, vely; replaces posx, posy in place
     selection: masked by #alive
@@ -282,8 +282,8 @@ call. `repeat` is unrolled while its trips times its body's statements stay
 within 4096, and otherwise stays a loop. A rack location or rack array stays
 in registers across a loop.
 
-<!-- rake-check: run 14 -->
-```rake
+<!-- kambr-check: run 14 -->
+```kambr
 run running_sum(x: []f32, out: mut []f32, <n: i32>):
   total := <0.0>
   for <i: i32> from <0> up to <n> by <4>:
@@ -335,7 +335,7 @@ shows both instruction orders for one loop.
 
 ## Addressing
 
-When a loop goes along a view, Rake keeps one pointer and moves it on each
+When a loop goes along a view, Kambr keeps one pointer and moves it on each
 time round, instead of working out every address from scratch. If you read
 `x[i]`, `x[i + 1]` and `x[i + 2]`, they share that pointer and the 1 and the 2
 go into the instructions. The bounds only have to be checked once, before the
@@ -354,10 +354,10 @@ ask for `--wasm-addressing plain`.
 A run is an external C function named as in the source and returning `void`.
 Its C parameters follow the source order:
 
-| Rake parameter | C parameters |
+| Kambr parameter | C parameters |
 | --- | --- |
-| the result's stack, `s: stack S` | `struct rake_stack_S_v2 *s` |
-| another stack, `s: stack S` | `const struct rake_stack_S_v2 *s` |
+| the result's stack, `s: stack S` | `struct kambr_stack_S_v2 *s` |
+| another stack, `s: stack S` | `const struct kambr_stack_S_v2 *s` |
 | `x: []T` | `const T *p_x, int32_t p_x_count` |
 | `x: mut []T` | `T *p_x, int32_t p_x_count` |
 | `<n: T>` | the C type of `T` |
@@ -368,17 +368,17 @@ declaration order. The runs in this page's first two examples have these
 declarations:
 
 ```c
-struct rake_stack_Particle_v2 {
+struct kambr_stack_Particle_v2 {
     int64_t count;
     float *posx; float *posy; float *velx; float *vely;
     uint8_t *kill;
 };
-void advance(struct rake_stack_Particle_v2 *particles, float dt);
+void advance(struct kambr_stack_Particle_v2 *particles, float dt);
 
-struct rake_stack_Samples_v2 { int64_t count; float *value; };
-struct rake_stack_Roots_v2 { int64_t count; float *root; };
-void roots(const struct rake_stack_Samples_v2 *input,
-    struct rake_stack_Roots_v2 *output);
+struct kambr_stack_Samples_v2 { int64_t count; float *value; };
+struct kambr_stack_Roots_v2 { int64_t count; float *root; };
+void roots(const struct kambr_stack_Samples_v2 *input,
+    struct kambr_stack_Roots_v2 *output);
 ```
 
 The caller owns all the storage, and a run never allocates, keeps or frees

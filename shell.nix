@@ -30,13 +30,13 @@ pkgs.mkShell {
       aarch64Cross.stdenv.cc
     ];
 
-  RAKE_AARCH64_LIBC = "${aarch64Cross.glibc}";
-  RAKE_AARCH64_LIBC_DEV = "${aarch64Cross.glibc.dev}";
-  RAKE_AARCH64_LIBC_STATIC = "${aarch64Cross.glibc.static}";
+  KAMBR_AARCH64_LIBC = "${aarch64Cross.glibc}";
+  KAMBR_AARCH64_LIBC_DEV = "${aarch64Cross.glibc.dev}";
+  KAMBR_AARCH64_LIBC_STATIC = "${aarch64Cross.glibc.static}";
 
   shellHook = ''
-    echo "Rake development environment"
+    echo "Kambr development environment"
     echo "  - OCaml/Menhir compiler frontend"
-    echo "  - Rake-owned native backend with GNU assembler and objdump"
+    echo "  - Kambr-owned native backend with GNU assembler and objdump"
   '';
 }

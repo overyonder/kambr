@@ -1,6 +1,6 @@
 # GPU profiles
 
-Rake's GPU backend is a proposal. The first target would use NVIDIA PTX and
+Kambr's GPU backend is a proposal. The first target would use NVIDIA PTX and
 check the compiled kernel before launch. The design specifies how lanes map to
 threads, where intermediate values live and how kernels access memory and
 synchronise.
@@ -9,7 +9,7 @@ synchronise.
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU rack diagram, scroll horizontally on a narrow screen">
 <svg viewBox="0 0 680 264" role="img" aria-labelledby="gpu-rack-title gpu-rack-description">
 <title id="gpu-rack-title">A GPU rack spans a warp</title>
-<desc id="gpu-rack-description">A column maps to 32 thread lanes, and a mask disables selected lanes. Hardware schedules the warp, while Rake defines and verifies the lane mapping.</desc>
+<desc id="gpu-rack-description">A column maps to 32 thread lanes, and a mask disables selected lanes. Hardware schedules the warp, while Kambr defines and verifies the lane mapping.</desc>
 <text class="diagram-label" x="18" y="24">Proposed NVIDIA rack: 32 thread lanes</text>
 <rect class="diagram-cell diagram-cell-active" x="18" y="40" width="644" height="34" rx="4"/>
 <text class="diagram-value" x="340" y="57">Column in memory: values 0 … 31</text>
@@ -28,7 +28,7 @@ synchronise.
 <text class="diagram-value" x="610" y="130">lane 31</text>
 <rect class="diagram-operation" x="18" y="178" width="644" height="36" rx="4"/>
 <text class="diagram-instruction" x="340" y="196">The operation runs in each participating lane.</text>
-<text class="diagram-label" x="18" y="249">Rake checks the mapping. Hardware schedules the warp.</text>
+<text class="diagram-label" x="18" y="249">Kambr checks the mapping. Hardware schedules the warp.</text>
 </svg>
 </div>
 <figcaption>One rack spans a warp. Grey lanes illustrate a programmer-selected mask.</figcaption>
@@ -49,8 +49,8 @@ rules.
 | Uniform | one scalar broadcast into the rack | one value shared by the warp |
 | Tine | a vector mask | a predicate for each thread |
 | Lane exchange | vector shuffle or reduction | explicit warp collective |
-| Physical registers | allocated by Rake | allocated by NVIDIA, then checked in the cubin |
-| Scheduling | Rake's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
+| Physical registers | allocated by Kambr | allocated by NVIDIA, then checked in the cubin |
+| Scheduling | Kambr's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
 
 A program can leave lanes inactive. The proposed verifier would distinguish
 uniform control flow from lane-dependent choices and reject serial loops
@@ -123,17 +123,17 @@ couldn't work out who was taking part.
 ## Compilation and final-code verification
 
 ```text
-Rake source and GPU lane contract
+Kambr source and GPU lane contract
   -> checked IR: uniformity, masks and memory effects
   -> inspectable PTX 8.7 for sm_120a
   -> pinned ptxas: ahead-of-time cubin
   -> nvdisasm and cuobjdump: instructions, control flow and resources
-  -> Rake's sm_120a artifact verifier
+  -> Kambr's sm_120a artifact verifier
   -> exact verified cubin loaded by the runtime
 ```
 
 NVIDIA's tools pick the final instructions, registers and schedule on this
-profile, so Rake will check the result. It'll use NVIDIA's
+profile, so Kambr will check the result. It'll use NVIDIA's
 [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/) to go
 through every instruction and path that can run, and compare them with the
 profile's rules for lanes, masks, memory and collectives. It'll also check the
@@ -156,10 +156,10 @@ the driver we'd have to run it again.
 The caller would look after the memory. That means allocating it, keeping it
 alive for as long as the kernel needs it, putting work on the stream in the
 right order and synchronising, and dealing with any errors from the launch.
-Rake's side would be a separate C ABI that loads a checked kernel and
+Kambr's side would be a separate C ABI that loads a checked kernel and
 launches it. You'd give it a CUDA context, a stream and a versioned struct of
 parameters, where each column is a device address with a count and an
-alignment. Rake would compile straight to PTX, with no CUDA C++ in between.
+alignment. Kambr would compile straight to PTX, with no CUDA C++ in between.
 
 ## Guarantees and measurements
 
@@ -208,14 +208,14 @@ collectives. A device that doesn't match would fail when you create the
 pipeline. To check registers we'd need the code the driver generates, which
 Vulkan's optional
 [pipeline executable properties extension](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_pipeline_executable_properties.html)
-might give us. Without it, Rake won't say the kernel is verified. With it,
+might give us. Without it, Kambr won't say the kernel is verified. With it,
 we'd write down the module, the pipeline state, the device, the driver and the
 verifier that it was checked with.
 
-Some GPUs are documented well enough for Rake to do the instruction
+Some GPUs are documented well enough for Kambr to do the instruction
 selection, register allocation and scheduling itself.
 [AMD publishes its architectures](https://gpuopen.com/amd-gpu-architecture-programming-documentation/),
 for example.
 
-[Rake and other languages](COMPARISONS.md#gpu-execution-rake-ispc-and-bend)
+[Kambr and other languages](COMPARISONS.md#gpu-execution-kambr-ispc-and-bend)
 compares this with ISPC's gangs and Bend 2's fork and join.

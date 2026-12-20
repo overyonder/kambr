@@ -11,12 +11,12 @@
 
 /* Independent C ABI oracle: stack descriptors holding a count and a column.
    No C loop calls a register kernel. roots owns its entire loop. */
-typedef struct { int64_t count; float *value; } rake_stack_Samples_v2;
-extern void roots(const rake_stack_Samples_v2 *, rake_stack_Samples_v2 *);
+typedef struct { int64_t count; float *value; } kambr_stack_Samples_v2;
+extern void roots(const kambr_stack_Samples_v2 *, kambr_stack_Samples_v2 *);
 
 static void call_roots(const float *values, float *output, size_t count) {
-    const rake_stack_Samples_v2 input = { (int64_t)count, (float *)values };
-    rake_stack_Samples_v2 result = { (int64_t)count, output };
+    const kambr_stack_Samples_v2 input = { (int64_t)count, (float *)values };
+    kambr_stack_Samples_v2 result = { (int64_t)count, output };
     roots(&input, &result);
 }
 extern void safe_root_c(const float *, float *, size_t);
@@ -26,7 +26,7 @@ extern void safe_root_avx2(const float *, float *, size_t);
 
 typedef void (*root_kernel)(const float *, float *, size_t);
 
-static void rake_roots(const float *values, float *output, size_t count) {
+static void kambr_roots(const float *values, float *output, size_t count) {
     call_roots(values, output, count);
 }
 
@@ -37,7 +37,7 @@ static const struct {
     { "c-scalar", safe_root_c_scalar },
     { "c-auto", safe_root_c },
     { "c-intrinsics", safe_root_avx2 },
-    { "rake", rake_roots },
+    { "kambr", kambr_roots },
 };
 #endif
 
@@ -107,8 +107,8 @@ static void check_tail_memory(void) {
 #endif
     }
     {
-        const rake_stack_Samples_v2 none = { -1, NULL };
-        rake_stack_Samples_v2 empty = { -1, NULL };
+        const kambr_stack_Samples_v2 none = { -1, NULL };
+        kambr_stack_Samples_v2 empty = { -1, NULL };
         roots(&none, &empty);
     }
     munmap(input, page * 2);
@@ -178,26 +178,26 @@ int main(int argc, char **argv) {
             samples[kernel][15] * 1000);
     }
 #else
-    double c_time[31], rake_time[31];
+    double c_time[31], kambr_time[31];
     for (int repeat = -4; repeat < 31; ++repeat) {
         for (int turn = 0; turn < 2; ++turn) {
-            const int use_rake = (turn + repeat) & 1;
+            const int use_kambr = (turn + repeat) & 1;
             const double start = now();
             /* Each pass is an external function call; no LTO or dead-code
                removal. Alternate the order, sharing inputs and warm caches. */
             for (int pass = 0; pass < 4; ++pass) {
-                if (use_rake) call_roots(values, actual, count);
+                if (use_kambr) call_roots(values, actual, count);
                 else safe_root_c(values, expected, count);
             }
             const double elapsed = (now() - start) / 4;
-            if (repeat >= 0) (use_rake ? rake_time : c_time)[repeat] = elapsed;
+            if (repeat >= 0) (use_kambr ? kambr_time : c_time)[repeat] = elapsed;
         }
     }
     qsort(c_time, 31, sizeof(double), order);
-    qsort(rake_time, 31, sizeof(double), order);
-    printf("elements\tc_median_ms\trake_median_ms\tc_over_rake\n");
+    qsort(kambr_time, 31, sizeof(double), order);
+    printf("elements\tc_median_ms\tkambr_median_ms\tc_over_kambr\n");
     printf("%zu\t%.6f\t%.6f\t%.3f\n", count,
-        c_time[15] * 1000, rake_time[15] * 1000, c_time[15] / rake_time[15]);
+        c_time[15] * 1000, kambr_time[15] * 1000, c_time[15] / kambr_time[15]);
 #endif
     volatile uint32_t checksum = bits(actual[count - 1]) ^ bits(expected[count - 1]);
     free(values); free(expected); free(actual);

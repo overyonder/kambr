@@ -4,7 +4,7 @@
 set -euo pipefail
 ulimit -c 0
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-rakec="${RAKEC:-$root/_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-$root/_build/default/src/bin/main.exe}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp:?}"' EXIT
 declare compiler lanes
@@ -15,8 +15,8 @@ source "$root/test/profile.sh"
 for profile in x86-sse2 x86-avx2 x86-avx512; do
   use_profile "$profile"
   for order in source balanced; do
-    "$rakec" --target "$profile" --schedule "$order" \
-      --verify-native "$root/test/abi/native_views.rk" \
+    "$kambrc" --target "$profile" --schedule "$order" \
+      --verify-native "$root/test/abi/native_views.kambr" \
       -o "$tmp/run.o"
     "$compiler" -std=gnu11 -O2 -Wall -Wextra -Werror \
       -DLANES="$lanes" "$root/test/abi/native_views.c" \
@@ -29,8 +29,8 @@ done
 # Exercise both halves of a 16-bit shuffle using the edit
 # distance loop. Compare the whole band with the interpreter.
 use_profile x86-avx2
-cp "$root/demo/levenshtein/distance.rk" "$tmp/band.rk"
-cat >> "$tmp/band.rk" <<'RAKE'
+cp "$root/demo/levenshtein/distance.kambr" "$tmp/band.kambr"
+cat >> "$tmp/band.kambr" <<'KAMBR'
 
 slow main() -> i32:
   text: [128]i16 := [0; 128]
@@ -46,9 +46,9 @@ slow main() -> i32:
   for i from 0 up to 80:
     v <- wrap_add(wrap_mul(v, 7), i32(edge[i]))
   return v
-RAKE
-expected="$("$rakec" --interpret --target x86-avx2 "$tmp/band.rk")"
-"$rakec" --target x86-avx2 --verify-native "$tmp/band.rk" -o "$tmp/band.o"
+KAMBR
+expected="$("$kambrc" --interpret --target x86-avx2 "$tmp/band.kambr")"
+"$kambrc" --target x86-avx2 --verify-native "$tmp/band.kambr" -o "$tmp/band.o"
 objcopy --redefine-sym main=band_result "$tmp/band.o"
 cat > "$tmp/result.c" <<'C'
 #include <stdio.h>

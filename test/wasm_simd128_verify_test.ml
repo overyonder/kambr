@@ -1,13 +1,13 @@
-module N = Rake.Native_ir
-module W = Rake.Wasm_simd128_widening
-module T = Rake.Wasm_simd128_toolchain
+module N = Kambr.Native_ir
+module W = Kambr.Wasm_simd128_widening
+module T = Kambr.Wasm_simd128_toolchain
 
 let instruction result op : N.instruction =
   { result; op; provenance = N.source; loc = N.unknown_location }
 
 let parameter id typ : N.parameter = { id; typ; name = None }
 
-(* These C objects are authored independently of Rake's emitter. Their compact
+(* These C objects are authored independently of Kambr's emitter. Their compact
    operations must be refused without operand bounds, even when the source
    contains the corresponding 32-bit operation and widening instructions. *)
 let check_object ~name ~source ~func ~parameters ~selected ~forbidden =
@@ -84,9 +84,9 @@ v128_t compared_bytes(v128_t left, v128_t right, v128_t seed) {
       }
     ~parameters:
       [
-        (0, W.compact_column_range Rake.Types.SInt8);
-        (1, W.compact_column_range Rake.Types.SInt8);
-        (2, W.compact_column_range Rake.Types.SInt8);
+        (0, W.compact_column_range Kambr.Types.SInt8);
+        (1, W.compact_column_range Kambr.Types.SInt8);
+        (2, W.compact_column_range Kambr.Types.SInt8);
       ]
     ~selected:
       [
@@ -121,8 +121,8 @@ v128_t multiplied_words(v128_t left, v128_t right) {
       }
     ~parameters:
       [
-        (0, W.compact_column_range Rake.Types.SUint16);
-        (1, W.compact_column_range Rake.Types.SUint16);
+        (0, W.compact_column_range Kambr.Types.SUint16);
+        (1, W.compact_column_range Kambr.Types.SUint16);
       ]
     ~selected:[ "i32x4.mul"; "i32x4.extend_low_i16x8_u" ]
     ~forbidden:"i32x4.extmul_low_i16x8_u";

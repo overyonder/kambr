@@ -1,22 +1,22 @@
 (test
  (name native_ir_test)
- (libraries rake str))
+ (libraries kambr str))
 
 (test
  (name layout_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name native_semantics_test)
- (libraries rake))
+ (libraries kambr))
 
 (executable
  (name reference_harness)
- (libraries rake))
+ (libraries kambr))
 
 (executable
  (name native_toolchain_test)
- (libraries rake str unix))
+ (libraries kambr str unix))
 
 (rule
  (alias runtest-native)
@@ -24,23 +24,23 @@
 
 (test
  (name native_lower_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name native_optimize_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name x86_simd_isel_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name x86_simd_regalloc_test)
- (libraries rake))
+ (libraries kambr))
 
 (executable
  (name x86_simd_asm_test)
- (libraries rake str unix))
+ (libraries kambr str unix))
 
 (rule
  (alias runtest-native)
@@ -48,7 +48,7 @@
 
 (executable
  (name native_verify_test)
- (libraries rake str unix))
+ (libraries kambr str unix))
 
 (rule
  (alias runtest-native)
@@ -56,23 +56,23 @@
 
 (test
  (name aarch64_neon_isel_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name aarch64_neon_regalloc_test)
- (libraries rake))
+ (libraries kambr))
 
 (test
  (name aarch64_neon_asm_test)
- (libraries rake str))
+ (libraries kambr str))
 
 (test
  (name wasm_simd128_test)
- (libraries rake))
+ (libraries kambr))
 
 (executable
  (name wasm_simd128_verify_test)
- (libraries rake))
+ (libraries kambr))
 
 (rule
  (alias runtest-wasm)
@@ -80,4 +80,4 @@
 
 (executable
  (name capability_features)
- (libraries rake))
+ (libraries kambr))

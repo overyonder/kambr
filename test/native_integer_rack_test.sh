@@ -2,13 +2,13 @@
 # Check integer lowering and the SIMD C ABI against independently computed bits.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-rakec="${RAKEC:-${root}/_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-${root}/_build/default/src/bin/main.exe}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 source "${root}/test/profile.sh"
 for profile in x86-sse2 x86-avx2 x86-avx512 aarch64-neon; do
     use_profile "$profile"
-    source="${tmp}/${profile}.rk"
+    source="${tmp}/${profile}.kambr"
     for kind in i32s u32s; do
         for operation in add sub mul and or xor andnot; do
             case "$operation" in
@@ -59,7 +59,7 @@ for profile in x86-sse2 x86-avx2 x86-avx512 aarch64-neon; do
             fi
         done
     done > "$source"
-    cat "${root}/test/native/integer_folds.rk" >> "$source"
+    cat "${root}/test/native/integer_folds.kambr" >> "$source"
     printf 'scratch unsigned_andnot_all(a: u32s) -> u32s:\n  bit_andnot(<4294967295>, a)\n\n' >> "$source"
     printf 'scratch signed_uniform_add(a: i32s, <amount: i32>) -> i32s:\n  a + <amount>\n\nscratch unsigned_uniform_keep(<xor_bits: u32>, a: u32s, <amount: u32>) -> u32s:\n  | changed <| bit_xor(a, <xor_bits>)\n  | retained <| changed + a\n  retained * <amount>\n\nscratch unsigned_uniform_clamp(a: u32s, <low: u32>, <high: u32>) -> u32s:\n  min(<high>, max(<low>, a))\n\nscratch unsigned_uniform_reverse(<removed: u32>, a: u32s) -> u32s:\n  bit_andnot(<removed>, a)\n\nscratch integer_float_boundary(<amount: i32>, values: f32s, <factor: f32>, <limit: u32>, integers: u32s) -> f32s:\n  if integers < <limit> then values * <factor> else values + <1.0>\n\nscratch six_integer_slots(<a: u32>, <b: u32>, <c: u32>, <d: u32>, <e: u32>, <f: u32>) -> u32s:\n  bit_xor(<a> + <b>, <c> * <d>) - <e> + <f>\n\n' >> "$source"
     if [[ "$profile" == aarch64-neon ]]; then
@@ -111,10 +111,10 @@ for profile in x86-sse2 x86-avx2 x86-avx512 aarch64-neon; do
         printf 'scratch unsigned_uniform_%s_literal(a: u32s, b: u32s, <value: u32>) -> u32s:\n  if <value> %s <2147483648> then a else b\n\nscratch unsigned_uniform_%s_literal_first(a: u32s, b: u32s, <value: u32>) -> u32s:\n  if <2147483648> %s <value> then a else b\n\n' "$comparison" "$operator" "$comparison" "$operator" >> "$source"
         printf 'scratch unsigned_%s_literal(a: u32s) -> u32:\n  bitmask(a %s <2147483648>)\n\nscratch unsigned_%s_literal_first(a: u32s) -> u32:\n  bitmask(<2147483648> %s a)\n\n' "$comparison" "$operator" "$comparison" "$operator" >> "$source"
     done
-    printf 'scratch unsigned_equal_self(a: u32s) -> u32:\n  bitmask(a = a)\n\nscratch unsigned_less_self(a: u32s) -> u32:\n  bitmask(a < a)\n\ntine #unsigned_high(values: u32s) means values >= <2147483648>\n\nrake unsigned_gap_flags(values: u32s) -> f32s:\n  tine #high means #unsigned_high(values)\n  through #high into high:\n    <1.0>\n  through #high gaps into low:\n    <2.0>\n  sweep:\n    | #high => high\n    | #high gaps => low\n\nscratch unsigned_all(a: u32s, b: u32s) -> bool:\n  all(a < b)\n\nscratch unsigned_any(a: u32s, b: u32s) -> bool:\n  any(a < b)\n\n' >> "$source"
-    printf 'scratch select_float(a: i32s, b: i32s, first: f32s, second: f32s) -> f32s:\n  if a < b then first else second\n\nscratch select_integer(a: f32s, b: f32s, first: i32s, second: i32s) -> i32s:\n  if a > b then first else second\n\ntine #integer_negative(values: i32s) means values < <0>\n\nrake integer_gaps(values: i32s) -> i32s:\n  tine #negative means #integer_negative(values)\n  through #negative into shifted:\n    values - <1>\n  through #negative gaps into shifted_gaps:\n    values + <1>\n  sweep:\n    | #negative => shifted\n    | #negative gaps => shifted_gaps\n\n' >> "$source"
-    printf 'rake integer_uniform_nested(values: f32s, <mode: i32>, <flags: u32>) -> f32s:\n  tine #positive means values > <0.0>\n  through #positive into selected:\n    if <mode> >= <0> then sqrt(values) else if <flags> >= <2147483648> then values / <2.0> else sqrt(-values)\n  sweep:\n    | #positive => selected\n    | #positive gaps => <0.0>\n\n' >> "$source"
-    "$rakec" --verify-native --target "$profile" -o "${tmp}/${profile}.o" "$source"
+    printf 'scratch unsigned_equal_self(a: u32s) -> u32:\n  bitmask(a = a)\n\nscratch unsigned_less_self(a: u32s) -> u32:\n  bitmask(a < a)\n\ntine #unsigned_high(values: u32s) means values >= <2147483648>\n\ncomb unsigned_gap_flags(values: u32s) -> f32s:\n  tine #high means #unsigned_high(values)\n  through #high into high:\n    <1.0>\n  through #high gaps into low:\n    <2.0>\n  sweep:\n    | #high => high\n    | #high gaps => low\n\nscratch unsigned_all(a: u32s, b: u32s) -> bool:\n  all(a < b)\n\nscratch unsigned_any(a: u32s, b: u32s) -> bool:\n  any(a < b)\n\n' >> "$source"
+    printf 'scratch select_float(a: i32s, b: i32s, first: f32s, second: f32s) -> f32s:\n  if a < b then first else second\n\nscratch select_integer(a: f32s, b: f32s, first: i32s, second: i32s) -> i32s:\n  if a > b then first else second\n\ntine #integer_negative(values: i32s) means values < <0>\n\ncomb integer_gaps(values: i32s) -> i32s:\n  tine #negative means #integer_negative(values)\n  through #negative into shifted:\n    values - <1>\n  through #negative gaps into shifted_gaps:\n    values + <1>\n  sweep:\n    | #negative => shifted\n    | #negative gaps => shifted_gaps\n\n' >> "$source"
+    printf 'comb integer_uniform_nested(values: f32s, <mode: i32>, <flags: u32>) -> f32s:\n  tine #positive means values > <0.0>\n  through #positive into selected:\n    if <mode> >= <0> then sqrt(values) else if <flags> >= <2147483648> then values / <2.0> else sqrt(-values)\n  sweep:\n    | #positive => selected\n    | #positive gaps => <0.0>\n\n' >> "$source"
+    "$kambrc" --verify-native --target "$profile" -o "${tmp}/${profile}.o" "$source"
     "$compiler" -O1 "${flags[@]}" -DLANES="$lanes" \
         "${root}/test/native_integer_rack_runtime.c" "${tmp}/${profile}.o" -lm -o "${tmp}/${profile}"
     "${runner[@]}" "${tmp}/${profile}"

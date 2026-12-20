@@ -1,0 +1,9 @@
+comb malformed_tine_call(values: f32s) -> f32s:
+  tine #active means sqrt(values) >= <0.0>
+
+  through #active else <0.0> into active_value:
+    values
+
+  sweep:
+    | #active => active_value
+    | _       => values

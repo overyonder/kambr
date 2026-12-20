@@ -36,23 +36,23 @@ int32_t union_abi_test(void)
         || sizeof(union_envelope_t) != 40
         || offsetof(union_envelope_t, of) != 8
         || offsetof(union_envelope_t, tail) != 32) return 1;
-    foreign_value_t value = rake_union_integer(INT64_C(4294967317));
+    foreign_value_t value = kambr_union_integer(INT64_C(4294967317));
     if (value.i64 != INT64_C(4294967317)) return 2;
-    value = rake_union_float();
+    value = kambr_union_float();
     if (value.f64 != 1.5) return 3;
-    value = rake_union_bytes();
+    value = kambr_union_bytes();
     for (int index = 0; index < 16; ++index)
         if (value.v128[index] != index + 1) return 4;
-    value = rake_union_pair();
+    value = kambr_union_pair();
     if (value.pair.tag != 5 || value.pair.weight != 1.25
         || value.pair.ticks != UINT64_C(4294967327)) return 5;
-    union_envelope_t envelope = rake_union_envelope();
+    union_envelope_t envelope = kambr_union_envelope();
     if (envelope.kind != 2 || envelope.of.f64 != 2.5 || envelope.tail != 0xABC) return 6;
     value.i64 = 41;
     int64_t *saved = &value.i64;
-    rake_union_mutate(&value);
+    kambr_union_mutate(&value);
     if (*saved != 52) return 7;
-    if (rake_union_call_c() != INT64_C(4294967317)) return 8;
-    if (rake_union_callback(&value) != 124) return 9;
+    if (kambr_union_call_c() != INT64_C(4294967317)) return 8;
+    if (kambr_union_callback(&value) != 124) return 9;
     return 0;
 }

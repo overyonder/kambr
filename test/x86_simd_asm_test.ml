@@ -1,14 +1,14 @@
-module A = Rake.X86_simd_regalloc
+module A = Kambr.X86_simd_regalloc
 
 let loc line =
-  { Rake.Native_ir.file = "asm.rk"; line; col = 1; offset = line * 10 }
+  { Kambr.Native_ir.file = "asm.kambr"; line; col = 1; offset = line * 10 }
 
 let instruction line operation =
-  { A.operation; loc = loc line; provenance = Rake.Native_ir.source }
+  { A.operation; loc = loc line; provenance = Kambr.Native_ir.source }
 
 let function_ =
   {
-    A.name = "rake_all_ops";
+    A.name = "kambr_all_ops";
     loc = loc 1;
     instructions =
       [
@@ -26,7 +26,7 @@ let function_ =
           (A.Cmpps
              {
                dst = 8;
-               predicate = Rake.X86_simd_mir.Olt;
+               predicate = Kambr.X86_simd_mir.Olt;
                left = 6;
                right = 7;
                ordered_mask = None;
@@ -45,7 +45,7 @@ let function_ =
       ];
     result = Some 0;
     outputs = [];
-    result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+    result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
     maximum_live = 13;
   }
 
@@ -56,12 +56,12 @@ let reduction_function =
     instructions =
       [ instruction 41
           (A.Reduce_f32
-             { dst = 1; source = 0; operation = Rake.Native_ir.Reduce_add;
+             { dst = 1; source = 0; operation = Kambr.Native_ir.Reduce_add;
                scratch = [ 2 ] });
         instruction 42 (A.Moveaps { dst = 0; source = 1 }) ];
     result = Some 0;
     outputs = [];
-    result_type = Some (Rake.Native_ir.Scalar Rake.Native_ir.F32);
+    result_type = Some (Kambr.Native_ir.Scalar Kambr.Native_ir.F32);
     maximum_live = 3;
   }
 
@@ -72,12 +72,12 @@ let scan_function =
     instructions =
       [ instruction 51
           (A.Scan_f32
-             { dst = 1; source = 0; operation = Rake.Native_ir.Scan_add;
+             { dst = 1; source = 0; operation = Kambr.Native_ir.Scan_add;
                scratch = [ 2; 3 ] });
         instruction 52 (A.Moveaps { dst = 0; source = 1 }) ];
     result = Some 0;
     outputs = [];
-    result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+    result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
     maximum_live = 4;
   }
 
@@ -107,8 +107,8 @@ let read_file path =
       really_input_string channel (in_channel_length channel))
 
 let objdump object_bytes =
-  let object_ = Filename.temp_file "rake-asm-test-" ".o" in
-  let output = Filename.temp_file "rake-asm-test-" ".txt" in
+  let object_ = Filename.temp_file "kambr-asm-test-" ".o" in
+  let output = Filename.temp_file "kambr-asm-test-" ".txt" in
   Fun.protect
     ~finally:(fun () -> List.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) [ object_; output ])
     (fun () ->
@@ -120,7 +120,7 @@ let objdump object_bytes =
           ~finally:(fun () -> Unix.close input; Unix.close destination)
           (fun () ->
             let program, flags =
-              Rake.Native_tool_selection.disassembler Rake.Target.X86_avx2 in
+              Kambr.Native_tool_selection.disassembler Kambr.Target.X86_avx2 in
             let argv = Array.of_list (program :: flags @ [ object_ ]) in
             let pid = Unix.create_process program argv input destination destination in
             snd (Unix.waitpid [] pid))
@@ -129,17 +129,17 @@ let objdump object_bytes =
 
 let () =
   let assembly =
-    match Rake.X86_simd_asm.emit [ function_; reduction_function; scan_function ] with
+    match Kambr.X86_simd_asm.emit [ function_; reduction_function; scan_function ] with
     | Ok assembly -> assembly
-    | Error error -> failwith (Rake.X86_simd_asm.format_error error)
+    | Error error -> failwith (Kambr.X86_simd_asm.format_error error)
   in
   List.iter
     (fun line -> if not (contains assembly line) then failwith ("missing assembly: " ^ line))
     [
       ".intel_syntax noprefix";
-      ".globl rake_all_ops";
-      ".hidden rake_all_ops";
-      ".type rake_all_ops, @function";
+      ".globl kambr_all_ops";
+      ".hidden kambr_all_ops";
+      ".type kambr_all_ops, @function";
       "vxorps ymm2, ymm2, ymm2";
       "vblendvps ymm9, ymm7, ymm6, ymm8";
       "vcmpps ymm8, ymm6, ymm7, 0x11";
@@ -163,9 +163,9 @@ let () =
       if contains assembly forbidden then failwith ("forbidden cross-lane assembly: " ^ forbidden))
     [ "vhaddps"; "call"; "rsp"; "rbp" ];
   let object_bytes =
-    match Rake.Native_toolchain.assemble ~source:"asm-emitter-test" assembly with
+    match Kambr.Native_toolchain.assemble ~source:"asm-emitter-test" assembly with
     | Ok bytes -> bytes
-    | Error error -> failwith (Rake.Native_toolchain.format_error error)
+    | Error error -> failwith (Kambr.Native_toolchain.format_error error)
   in
   let disassembly = objdump object_bytes in
   List.iter
@@ -178,8 +178,8 @@ let () =
       if contains disassembly forbidden then failwith ("forbidden disassembly: " ^ forbidden))
     [ "call"; "rsp"; "rbp" ];
   let invalid = { function_ with instructions = [ instruction 30 (A.Moveaps { dst = 16; source = 0 }) ] } in
-  (match Rake.X86_simd_asm.emit [ invalid ] with
-  | Error error when contains (Rake.X86_simd_asm.format_error error) "invalid physical YMM register 16" -> ()
-  | Error error -> failwith ("unexpected invalid-register error: " ^ Rake.X86_simd_asm.format_error error)
+  (match Kambr.X86_simd_asm.emit [ invalid ] with
+  | Error error when contains (Kambr.X86_simd_asm.format_error error) "invalid physical YMM register 16" -> ()
+  | Error error -> failwith ("unexpected invalid-register error: " ^ Kambr.X86_simd_asm.format_error error)
   | Ok _ -> failwith "invalid physical register unexpectedly emitted");
   print_endline "x86 AVX2 Intel assembly emitter tests passed"

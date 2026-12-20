@@ -1,6 +1,6 @@
-module N = Rake.Native_ir
-module M = Rake.Aarch64_neon_mir
-module I = Rake.Aarch64_neon_isel
+module N = Kambr.Native_ir
+module M = Kambr.Aarch64_neon_mir
+module I = Kambr.Aarch64_neon_isel
 
 let instruction ?(provenance = N.source) result op : N.instruction =
   { result; op; provenance; loc = N.unknown_location }

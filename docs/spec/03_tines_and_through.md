@@ -3,8 +3,8 @@
 A tine selects lanes, a through block computes under that mask, and the
 sweep chooses the value that leaves each lane.
 
-<!-- rake-check: run 15 -->
-```rake
+<!-- kambr-check: run 15 -->
+```kambr
 tine #valid(values: f32s) means values >= <0.0>
 
 comb safe_root(values: f32s) -> f32s:
@@ -44,8 +44,8 @@ reuse. `#valid(values)` gives one Boolean per lane. A global tine only sees
 its own parameters, and it doesn't store a mask. Every parameter has a type. A
 uniform one has angle brackets, and so does the argument you pass it:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 tine #at_least(x: f32s, <limit: f32>) means x >= <limit>
 tine #valid(x: f32s) means #at_least(x, <0.0>)
 
@@ -92,7 +92,7 @@ Names bound inside the body stay there. The name after `into` belongs to the
 comb around it.
 
 Nothing happens in an inactive lane. It can't fail on a bad operand, raise a
-floating-point exception or touch memory. `rakec --interpret` skips it.
+floating-point exception or touch memory. `kambrc --interpret` skips it.
 
 Vector instructions work on every lane at once. So before any operation that
 could raise an exception, the compiler swaps the inactive lanes' operands for
@@ -114,8 +114,8 @@ are masked on every target.
 
 ## Sweeps
 
-<!-- rake-check: run 3212 -->
-```rake
+<!-- kambr-check: run 3212 -->
+```kambr
 tine #high(scores: f32s) means scores >= <90.0>
 tine #pass(scores: f32s) means scores >= <50.0>
 
@@ -163,8 +163,8 @@ on a `through` block fills in the lanes that the block skipped, and that rack
 may not be the end of the calculation. The `_` arm of a sweep is what you get
 back for a lane that none of the other arms wanted. This one has both:
 
-<!-- rake-check: run 7 -->
-```rake
+<!-- kambr-check: run 7 -->
+```kambr
 comb safe_root(values: f32s) -> f32s:
   tine #valid means values >= <0.0>
   through #valid else <0.0> into rooted:

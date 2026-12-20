@@ -1,4 +1,4 @@
-/* The C side of interop.rk. */
+/* The C side of interop.kambr. */
 #include "interop.h"
 
 int32_t interop_sum(const int32_t *p, int32_t n)

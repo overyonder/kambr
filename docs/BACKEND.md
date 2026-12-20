@@ -1,7 +1,7 @@
 # The backend
 
-`rakec` checks types and lane coverage before it selects instructions. For
-native builds, `rakec` also checks register allocation and the assembled
+`kambrc` checks types and lane coverage before it selects instructions. For
+native builds, `kambrc` also checks register allocation and the assembled
 object against the [language guarantees](GOALS.md).
 
 ## Scratches and combs
@@ -23,7 +23,7 @@ source
 ```
 
 The checker requires a type rule and support on the selected profile.
-For example, it rejects `fma` on SSE2. `rakec --print-capabilities`
+For example, it rejects `fma` on SSE2. `kambrc --print-capabilities`
 lists partial support too, including which profiles compile integer
 view runs. `test/capability_profile_test.sh` compares that report
 with the fixtures compiled for each profile.
@@ -56,7 +56,7 @@ instruction belongs to, and `{through=%3}` is its mask. On `wasm-simd128` the
 same function keeps its `mul` and `add`, because that profile has no fused
 multiply-add.
 
-For every operation in a function, Rake has to find vector instructions on
+For every operation in a function, Kambr has to find vector instructions on
 the chip that will do it. When it can't, the build stops and you're told which
 operation it was. It never puts scalar code there and it never calls a helper
 function. It's just as strict about registers on x86 and AArch64. Each rack
@@ -101,7 +101,7 @@ match the other profiles. The
 [Arm](https://documentation-service.arm.com/static/67e40f3398aa3c3b6eea6a85)
 instruction references describe the conversion and rounding instructions.
 
-SSE2 lacks several integer instructions, so Rake builds them from older ones.
+SSE2 lacks several integer instructions, so Kambr builds them from older ones.
 Unsigned extrema and comparisons XOR bit 31 into copies of both inputs and
 compare those as signed, and AVX2 does the same for unsigned comparisons.
 Unsigned racks keep a distinct IR element through selection, so unsigned
@@ -161,7 +161,7 @@ the run. Both forms use the same interpreter semantics.
 On native targets, the same tier IR becomes one C unit:
 
 ```text
-register kernels -> Rake selection and allocation -> opaque GNU assembly ─┐
+register kernels -> Kambr selection and allocation -> opaque GNU assembly ─┐
 explicit slow code -> scalar C and C ABI declarations ────────────────────┤
                                                                         v
                                                               one native C unit
@@ -174,12 +174,12 @@ explicit slow code -> scalar C and C ABI declarations ────────�
 ```
 
 The platform compiler lowers ordinary slow functions and provides the
-System V AMD64 or AAPCS64 C ABI. Rake selects the instructions for
+System V AMD64 or AAPCS64 C ABI. Kambr selects the instructions for
 register kernels, stack runs and x86 integer view runs. The platform
-compiler treats the assembly as opaque. Rake checks it in the final
+compiler treats the assembly as opaque. Kambr checks it in the final
 object. Slow callers can pass uniform `f32`, `i32`, `u32` and bool
 arguments to register kernels and receive results of the same types.
-For a process entry with parameters, Rake generates an adapter to
+For a process entry with parameters, Kambr generates an adapter to
 `int main(int argc, char **argv)`.
 
 ## Profiles
@@ -193,7 +193,7 @@ AVX-512DQ, BW or VL. Rack, mask and `f32` arguments follow the System V
 convention in eight SSE-class registers.
 
 Integer and Boolean uniforms arrive through the C integer argument registers,
-up to six on x86 and eight on AArch64. At entry, Rake moves them into vector
+up to six on x86 and eight on AArch64. At entry, Kambr moves them into vector
 registers, which is the only added scalar instruction, and a Boolean keeps
 only its value bit so that unspecified upper bits can't leak in. The verifier
 checks this entry sequence against the declared register mapping.
@@ -204,7 +204,7 @@ The allocator uses the 24 caller-saved registers, `v0` to `v7` and `v16` to
 `v31`.
 
 On `wasm-simd128`, a rack is one `v128` in the WebAssembly virtual machine.
-Rake selects virtual SIMD instructions and locals and leaves physical register
+Kambr selects virtual SIMD instructions and locals and leaves physical register
 allocation to the runtime. The output is C with one `wasm_simd128.h` intrinsic
 per selected instruction, because some wasm32 toolchains accept only C and
 reject `v128` operands to inline assembly. A partial store hides its scalar
@@ -226,7 +226,7 @@ work with scalar lane loops.
 
 ## Native stack runs
 
-Rake does all of a stack run itself. It chooses the loop, the addresses, the
+Kambr does all of a stack run itself. It chooses the loop, the addresses, the
 moves for full racks, the tail and the compaction, and it puts the whole thing
 in the C unit as assembly. The C compiler doesn't look inside. It only deals
 with the slow code and the ABI.
@@ -265,7 +265,7 @@ register, it won't compile.
 
 Every run is assembled twice. One copy goes through the C compiler with the
 rest of the program and ends up in the final object. The other is assembled
-separately, straight from the instructions Rake chose. The verifier compares
+separately, straight from the instructions Kambr chose. The verifier compares
 the two byte by byte, with the branches, the addresses and any literals
 included, and they have to agree. It also fails a run that has an unresolved
 relocation in it, because that could bring in a helper or a constant that
@@ -300,7 +300,7 @@ fused boundaries end a window. The compiler assumes no separation
 between two views, even when their parameter names differ.
 
 `--schedule source` skips the merge. The
-[Hæshr benchmark](https://github.com/rakelang/rake/tree/main/demo/hashr)
+[Hæshr benchmark](https://github.com/overyonder/kambr/tree/main/demo/haeshr)
 compares the instructions in the two objects before timing them.
 
 ## Object verification
@@ -329,11 +329,11 @@ and [the slow tier](spec/08_slow_tier.md#verification).
 
 ## Ownership
 
-Rake owns the IR, its rewrites and instruction selection on every profile,
+Kambr owns the IR, its rewrites and instruction selection on every profile,
 and register allocation and assembly on x86 and AArch64. For WebAssembly,
 clang encodes the selected virtual instructions and the runtime assigns
 physical registers. The system toolchain owns object formats, relocations,
-linking and start-up. Rake produces no debug information or exception
+linking and start-up. Kambr produces no debug information or exception
 unwinding.
 
 ## Planned GPU pipeline
@@ -344,16 +344,16 @@ Memory and synchronisation will be explicit. They'll never fake a rack by
 looping over its lanes inside one thread.
 
 ```text
-Physical CPU: Rake selection + allocation -> assembly -> object verification
-WebAssembly: Rake virtual SIMD selection -> object verification -> runtime
-NVIDIA (planned): Rake SIMT mapping -> PTX -> pinned ptxas -> cubin verification
-Vulkan (later): Rake subgroup mapping -> SPIR-V -> driver -> device verification
+Physical CPU: Kambr selection + allocation -> assembly -> object verification
+WebAssembly: Kambr virtual SIMD selection -> object verification -> runtime
+NVIDIA (planned): Kambr SIMT mapping -> PTX -> pinned ptxas -> cubin verification
+Vulkan (later): Kambr subgroup mapping -> SPIR-V -> driver -> device verification
 ```
 
 The first proposed profile, `nvidia-ptx-sm120a`, targets PTX 8.7 and 32-thread
 warps. Matrix products will use the tensor cores' `mma` instructions, and each
 fused region will be one kernel. NVIDIA's tools will allocate the registers
-and schedule the instructions. Rake will then check the finished cubin's
+and schedule the instructions. Kambr will then check the finished cubin's
 instructions, control flow, data flow and resources, and reject anything it
 doesn't recognise. The runtime will load only that exact file, and won't let
 the driver compile the PTX instead. [The GPU design](GPU.md) covers what can

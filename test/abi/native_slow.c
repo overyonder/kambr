@@ -37,7 +37,7 @@ void native_frame_storage_check(const NativeFrameBlock *block, int32_t expected)
 
 void native_frame_wait(void)
 {
-    NativePacket packet = rake_frame_packet(73);
+    NativePacket packet = kambr_frame_packet(73);
     if (packet.tag != 9 || packet.weight != 200.0 || packet.values != NULL
         || packet.samples[0] != 73 || packet.samples[1] != 136
         || packet.samples[2] != 200) atomic_fetch_add(&callback_failures, 1);
@@ -50,32 +50,32 @@ static void *frame_worker(void *context)
 {
     FrameCall *call = context;
     for (int iteration = 0; iteration < 8; ++iteration)
-        call->result += rake_frame_sum(call->seed, 3);
+        call->result += kambr_frame_sum(call->seed, 3);
     return NULL;
 }
 
 int main(void)
 {
     /* System V AMD64 and AAPCS64 agree on these independently defined C
-       offsets. The Rake object must actually read and write those fields. */
+       offsets. The Kambr object must actually read and write those fields. */
     if (sizeof(NativeFrameBlock) != 65536 || _Alignof(NativeFrameBlock) != 64
         || sizeof(NativePacket) != 32 || _Alignof(NativePacket) != 8
         || offsetof(NativePacket, weight) != 8
         || offsetof(NativePacket, values) != 16
         || offsetof(NativePacket, samples) != 24) return 1;
     int32_t values[] = { 5, 13, 19, 23 };
-    NativePacket packet = rake_packet_make(values);
+    NativePacket packet = kambr_packet_make(values);
     if (packet.tag != 7 || packet.weight != 1.25 || packet.values != values
         || packet.samples[0] != 3 || packet.samples[2] != 17) return 2;
-    if (rake_packet_score(&packet) != 47) return 3;
-    if (rake_packet_update(&packet) != 63) return 4;
+    if (kambr_packet_score(&packet) != 47) return 3;
+    if (kambr_packet_update(&packet) != 63) return 4;
     if (packet.weight != 1.75 || values[2] != 29
-        || packet.samples[1] != 13 || rake_packet_score(&packet) != 63) return 5;
+        || packet.samples[1] != 13 || kambr_packet_score(&packet) != 63) return 5;
     FrameCall calls[] = { { 10, 0 }, { 20, 0 } };
     pthread_t threads[2];
     pthread_attr_t attributes;
     if (pthread_barrier_init(&frame_barrier, NULL, 2) != 0) return 6;
-    /* A host runtime may use small worker stacks. Rake's arena must not
+    /* A host runtime may use small worker stacks. Kambr's arena must not
        impose a multi-megabyte TLS reservation on every such thread. */
     if (pthread_attr_init(&attributes) != 0
         || pthread_attr_setstacksize(&attributes, 128 * 1024) != 0) return 7;
@@ -88,7 +88,7 @@ int main(void)
     /* Sum_i i = 8128 per frame; each call keeps four 128-element frames. */
     if (calls[0].result != 8 * 628992 || calls[1].result != 8 * 1140992
         || atomic_load(&callback_failures) != 0) return 9;
-    if (rake_slow_values() != 419) return 10;
+    if (kambr_slow_values() != 419) return 10;
     puts("native C imports, exports and struct layout passed");
     return 0;
 }

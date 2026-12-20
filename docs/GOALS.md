@@ -1,8 +1,8 @@
 # Goals
 
-If you ask Rake for vector code, you get vector code or an error. A loop that
+If you ask Kambr for vector code, you get vector code or an error. A loop that
 has quietly gone slow still gives the right answers, so it can be a long time
-before anybody notices, and Rake is for people who would rather know straight
+before anybody notices, and Kambr is for people who would rather know straight
 away. You say what goes in registers, which lanes are masked and how the data
 is laid out, and you don't have to write intrinsics or assembly to do it. If
 the compiler can't honour those choices, it rejects the program. It can't
@@ -63,7 +63,7 @@ bindings](spec/04_fused_bindings.md) describes the planned rewrites.
 
 ## A complete vector vocabulary
 
-Rake's vector operations will cover:
+Kambr's vector operations will cover:
 
 - arithmetic, comparisons, masks and mathematical functions,
 - the lane count and lane indices, and extracting and inserting lanes,
@@ -123,7 +123,7 @@ receiving uniform `f32`, `bool`, `i32` and `u32` values.
 
 On physical CPU profiles the compiler owns rack instruction selection,
 register allocation, instruction sequencing and assembly, and the assembler
-only encodes what it's given. On WebAssembly, Rake selects the virtual
+only encodes what it's given. On WebAssembly, Kambr selects the virtual
 machine instructions and the shape of its `v128` values, while the runtime
 chooses physical registers. Every compiler stage can be inspected. When the
 compiler can't prove a profile's properties for a program, it fails with the
@@ -146,7 +146,7 @@ each collective, how memory is addressed and what each synchronisation covers.
 The compiler will check the lane mapping and control flow against it.
 
 Nobody should get slow maths by accident. NVIDIA's chips have tensor cores for
-multiplying matrices, and a matrix product in Rake will have to use them. If
+multiplying matrices, and a matrix product in Kambr will have to use them. If
 you'd rather have it done on the CUDA cores, you'll need to ask, with
 `slow { ... }`. If the profile has no instruction for the number format you
 declared, the program won't compile, and you'll get a warning when a narrower
@@ -154,7 +154,7 @@ format would run at the same speed. A fused region will compile to one kernel
 that keeps its intermediate values in registers and shared memory.
 
 NVIDIA's own tools will hand out the registers and schedule the instructions,
-so Rake will have to wait and look at the finished cubin. From that it can
+so Kambr will have to wait and look at the finished cubin. From that it can
 tell how many registers were used, how memory is addressed and whether
 anything got in that shouldn't have. It can't tell how fast the kernel will
 be. You have to run it for that. If you want different limits you'll pick a

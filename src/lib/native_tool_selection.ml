@@ -26,7 +26,7 @@ let select ~variable candidates =
 
 let assembler = function
   | Target.X86_sse2 | Target.X86_avx2 | Target.X86_avx512 ->
-      ( select ~variable:"RAKE_X86_AS"
+      ( select ~variable:"KAMBR_X86_AS"
           [
             "x86_64-linux-gnu-as";
             "x86_64-unknown-linux-gnu-as";
@@ -35,7 +35,7 @@ let assembler = function
           ],
         [ "--64" ] )
   | Target.Aarch64_neon ->
-      ( select ~variable:"RAKE_AARCH64_AS"
+      ( select ~variable:"KAMBR_AARCH64_AS"
           [
             "aarch64-linux-gnu-as";
             "aarch64-unknown-linux-gnu-as";
@@ -48,7 +48,7 @@ let assembler = function
 
 let disassembler = function
   | Target.X86_sse2 | Target.X86_avx2 | Target.X86_avx512 ->
-      ( select ~variable:"RAKE_X86_OBJDUMP"
+      ( select ~variable:"KAMBR_X86_OBJDUMP"
           [
             "x86_64-linux-gnu-objdump";
             "x86_64-unknown-linux-gnu-objdump";
@@ -57,7 +57,7 @@ let disassembler = function
           ],
         [ "-d"; "-M"; "intel"; "--no-show-raw-insn" ] )
   | Target.Aarch64_neon ->
-      ( select ~variable:"RAKE_AARCH64_OBJDUMP"
+      ( select ~variable:"KAMBR_AARCH64_OBJDUMP"
           [
             "aarch64-linux-gnu-objdump";
             "aarch64-unknown-linux-gnu-objdump";
@@ -72,11 +72,11 @@ let requirement ~profile ~operation =
   let variable =
     match (profile, operation) with
     | (Target.X86_sse2 | Target.X86_avx2 | Target.X86_avx512), `Assemble ->
-        "RAKE_X86_AS"
+        "KAMBR_X86_AS"
     | (Target.X86_sse2 | Target.X86_avx2 | Target.X86_avx512), `Disassemble ->
-        "RAKE_X86_OBJDUMP"
-    | Target.Aarch64_neon, `Assemble -> "RAKE_AARCH64_AS"
-    | Target.Aarch64_neon, `Disassemble -> "RAKE_AARCH64_OBJDUMP"
+        "KAMBR_X86_OBJDUMP"
+    | Target.Aarch64_neon, `Assemble -> "KAMBR_AARCH64_AS"
+    | Target.Aarch64_neon, `Disassemble -> "KAMBR_AARCH64_OBJDUMP"
     | _ -> invalid_arg "native tool requirement needs a physical profile"
   in
   Printf.sprintf

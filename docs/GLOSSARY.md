@@ -1,9 +1,9 @@
 # Glossary
 
-Rake's language and compiler terms. The [vectors cheat sheet](VECTORS.md)
+Kambr's language and compiler terms. The [vectors cheat sheet](VECTORS.md)
 explains CPU SIMD and GPU terms, with examples of lane and memory operations.
 
-## Rake's terms
+## Kambr's terms
 
 | Term | Meaning |
 | --- | --- |
@@ -37,10 +37,10 @@ explains CPU SIMD and GPU terms, with examples of lane and memory operations.
 | front end, back end | the front end parses and checks source, and the back end selects instructions, assigns registers and writes the program |
 | SSA | static single assignment: a representation in which each value is defined once, which makes data dependencies explicit |
 | declaration, definition | a declaration introduces a name and may give its type. A definition supplies the name's value or behaviour. A language construct can do both |
-| binding, reference | a binding associates a name with a value or other program entity, and a reference uses that name within its scope. Rake's immutable value bindings don't designate memory locations |
-| fusion | combining separate pieces of work so they can execute together, such as merging loops into one pass or forming a fused multiply-add. Rake uses fused bindings for stages of pure vector calculations |
+| binding, reference | a binding associates a name with a value or other program entity, and a reference uses that name within its scope. Kambr's immutable value bindings don't designate memory locations |
+| fusion | combining separate pieces of work so they can execute together, such as merging loops into one pass or forming a fused multiply-add. Kambr uses fused bindings for stages of pure vector calculations |
 | instruction selection | choosing the machine instructions for each operation |
-| register allocation | assigning each value to a physical register. Rake does this on its physical CPU targets. WebAssembly runtimes and the proposed NVIDIA toolchain own it on their virtual targets |
+| register allocation | assigning each value to a physical register. Kambr does this on its physical CPU targets. WebAssembly runtimes and the proposed NVIDIA toolchain own it on their virtual targets |
 | object code | encoded machine instructions and data, ready for a linker |
 | assembler | the tool that encodes textual assembly as object code |
 | LLVM | a compiler infrastructure with optimisation, instruction selection and register allocation for multiple targets |

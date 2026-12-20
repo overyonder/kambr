@@ -9,25 +9,25 @@
 # Fixtures that fail are simply not evidence; rejections are checked elsewhere.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-rakec="${RAKEC:-${root}/_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-${root}/_build/default/src/bin/main.exe}"
 features="${root}/_build/default/test/capability_features.exe"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 cd "${root}"
 
 profiles=(x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 wasm-simd128-relaxed)
-mapfile -t fixtures < <(find test/native test/program test/abi test/frontend demo -name '*.rk' | sort)
+mapfile -t fixtures < <(find test/native test/program test/abi test/frontend demo -name '*.kambr' | sort)
 
 "${features}" "${fixtures[@]}" >"${tmp}/features.tsv"
 
 compiles() {
   local profile="$1" fixture="$2"
-  if "${rakec}" --verify-native --no-report --target "${profile}" -o "${tmp}/object.o" "${fixture}" \
+  if "${kambrc}" --verify-native --no-report --target "${profile}" -o "${tmp}/object.o" "${fixture}" \
       >"${tmp}/compile.log" 2>&1; then
     return 0
   fi
   grep -q 'native slow-only code has no vector functions' "${tmp}/compile.log" \
-    && "${rakec}" --emit-obj --no-report --target "${profile}" -o "${tmp}/object.o" "${fixture}" \
+    && "${kambrc}" --emit-obj --no-report --target "${profile}" -o "${tmp}/object.o" "${fixture}" \
       >/dev/null 2>&1
 }
 
@@ -40,7 +40,7 @@ while IFS=$'\t' read -r fixture used; do
   done
 done <"${tmp}/features.tsv" | sort -u >"${tmp}/observed.tsv"
 
-"${rakec}" --print-capabilities >"${tmp}/report.tsv"
+"${kambrc}" --print-capabilities >"${tmp}/report.tsv"
 awk -F '\t' 'NR > 2 && $1 != "frontend" && $1 != "scalar" && $2 != "unavailable" { print $1 "\t" $3 }' \
   "${tmp}/report.tsv" | sort >"${tmp}/compiled.tsv"
 awk -F '\t' 'NR > 2 && $1 != "frontend" && $1 != "scalar" && $2 == "unavailable" { print $1 "\t" $3 }' \

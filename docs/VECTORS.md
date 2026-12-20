@@ -4,7 +4,7 @@ A single vector instruction can add two rows of numbers in parallel. Each
 position in a row is a **lane**. Add `[1, 2, 3, 4]` to `[10, 20, 30, 40]` and
 the four lanes give `[11, 22, 33, 44]`.
 
-[CPU](#cpu) · [GPU](#gpu) · [Rake glossary](GLOSSARY.md) ·
+[CPU](#cpu) · [GPU](#gpu) · [Kambr glossary](GLOSSARY.md) ·
 [Supported operations](spec/01_primitives_operations_and_targets.md) ·
 [Proposed GPU profiles](GPU.md)
 
@@ -48,7 +48,7 @@ how many lanes fit. A 256-bit register holds eight 32-bit floats, sixteen
 | --- | --- |
 | Scalar | One value, such as a single float. |
 | f32 / FP32 / binary32 | A 32-bit IEEE 754 float, C's `float`. `f64` / FP64 uses 64 bits. |
-| Vector / packed value | Several elements held together in a register. In Rake, `pack` declares a record instead. |
+| Vector / packed value | Several elements held together in a register. In Kambr, `pack` declares a record instead. |
 | Element / lane | An element is a stored value, and a lane is its position within a vector operation. |
 | SIMD | Single instruction, multiple data: one instruction operates on several elements. |
 | Uniform / varying | A uniform has the same value in every lane, while a varying value can differ by lane. |
@@ -178,7 +178,7 @@ has examples of shuffles and conversions.
 | Gather / scatter | Load or store through one index per lane: `out[i] = memory[index[i]]` and `memory[index[i]] = value[i]`. A scatter needs a rule for duplicate destinations. |
 | Alignment | An address that's a multiple of a byte boundary. Unaligned access support and cost vary by instruction. |
 | Cache line / locality | A cache's unit of transfer, a block of nearby bytes. Good locality means reusing data or using nearby data. |
-| AoS / SoA / AoSoA | Records stored whole (`x0,y0,x1,y1,…`), as separate field columns (`x0,x1,…` and `y0,y1,…`), or as small SoA tiles. Rake's stack uses SoA. |
+| AoS / SoA / AoSoA | Records stored whole (`x0,y0,x1,y1,…`), as separate field columns (`x0,x1,…` and `y0,y1,…`), or as small SoA tiles. Kambr's stack uses SoA. |
 | Aliasing / overlap | Different pointers referring to the same memory, so a vectorised loop needs rules for overlapping reads and writes. |
 | Strip mining / tail | Dividing a loop into vector-sized chunks, and the incomplete final chunk, handled by masking or separate cleanup. |
 
@@ -222,7 +222,7 @@ move on. A stream can be any length, so the last rack may not be full.
 
 A stream update is a traversal that writes its results, either somewhere else
 (out of place) or over its input (in place). In place, you have to make sure a
-store doesn't overwrite something you haven't read yet. In Rake you write
+store doesn't overwrite something you haven't read yet. In Kambr you write
 this as a [stack run](spec/02_packs_and_run.md#stack-runs) over whole columns
 and the compiler does the traversal. The loop counter and addresses are
 uniform, and the arithmetic is vectorised.
@@ -243,7 +243,7 @@ uniform, and the arithmetic is vectorised.
 
 [ISPC's performance guide](https://ispc.github.io/perfguide.html) explains
 what SIMD execution and data layout cost. The [backend page](BACKEND.md) shows
-the instructions Rake uses.
+the instructions Kambr uses.
 
 ## GPU
 
@@ -381,6 +381,6 @@ NVIDIA's
 [notes on registers](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers)
 and its
 [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/) cover
-registers, occupancy and how to inspect a compiled kernel. Rake's proposed
+registers, occupancy and how to inspect a compiled kernel. Kambr's proposed
 GPU profiles will check where each lane goes, and that the registers and memory
 have the properties they need.

@@ -1,6 +1,6 @@
 # Assembly report
 
-`run.sh` compiles the C, Rust and Rake versions in the
+`run.sh` compiles the C, Rust and Kambr versions in the
 [comparison](../README.md) for SSE2, AVX2 and AVX-512, disassembles them, and
 writes `report.txt`, `report.json` and `report.tsv`.
 

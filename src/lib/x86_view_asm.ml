@@ -55,7 +55,7 @@ let emit ~profile ~features ~order ~forward buffer (run : Tier_ir.run) =
     if wide then "vmovdqu32" else prefix ^ "movdqu" in
   let vector = X86_simd_asm.vector_register profile in
   let lanes = (Target.info profile).f32_lanes * 4 / item_size in
-  let label suffix = ".Lrake_view_" ^ run.run_name ^ "_" ^ suffix in
+  let label suffix = ".Lkambr_view_" ^ run.run_name ^ "_" ^ suffix in
   let require loc feature =
     if not (List.mem feature features) then
       let n = List.find (fun (_, f) -> f = feature)

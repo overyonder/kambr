@@ -27,7 +27,7 @@ extern void repeated(Words *);
 extern void advance(Particle *, float);
 extern void survivors(Particle *);
 extern void fast_survivors(Particle *, float);
-extern int rake_stream_program_main(void);
+extern int kambr_stream_program_main(void);
 
 /* A conforming C caller may leave the bits above a bool unspecified. */
 extern void integer_mix_dirty_bool(Words *, int32_t, float, uint32_t, bool, float);
@@ -231,7 +231,7 @@ static void check_particles(size_t count)
 
 int main(void)
 {
-    if (rake_stream_program_main() != 160) abort();
+    if (kambr_stream_program_main() != 160) abort();
     page = (size_t)sysconf(_SC_PAGESIZE);
     for (int slot = 0; slot < SLOTS; ++slot) {
         storage[slot] = mmap(NULL, page * 2, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);

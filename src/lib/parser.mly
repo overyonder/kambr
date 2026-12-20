@@ -1,4 +1,4 @@
-(** The Rake grammar. [Layout_tokens] supplies NEWLINE, INDENT and DEDENT. *)
+(** The Kambr grammar. [Layout_tokens] supplies NEWLINE, INDENT and DEDENT. *)
 
 %{
 open Ast
@@ -12,7 +12,7 @@ let mk_loc startpos _endpos = {
 
 let mk_node v startpos endpos = { v; loc = mk_loc startpos endpos }
 
-(* This identifier cannot be written by a Rake program, so its final expression
+(* This identifier cannot be written by a Kambr program, so its final expression
    can use the existing result-binding lowering without a collision. *)
 let canonical_result_name = "$return"
 
@@ -66,7 +66,7 @@ let slow_body statements =
 %token F32S F64S I32S I8S I16S I64S U32S U8S U16S U64S BOOLS
 %token MASK PACK STACK
 
-%token SCRATCH RAKE RUN
+%token SCRATCH COMB RUN
 
 %token <string> TINE_REF
 %token TINE MEANS GAPS THROUGH SWEEP ELSE INTO RETURN
@@ -123,7 +123,7 @@ definition:
   | d = record_def NEWLINE { d }
   | d = union_def NEWLINE { d }
   | d = scratch_def { d }
-  | d = rake_def { d }
+  | d = comb_def { d }
   | d = run_def { d }
   | d = slow_def { d }
   | d = extern_def NEWLINE { d }
@@ -197,23 +197,23 @@ scratch_param:
   (* <name: type> *)
   | LT name = IDENT COLON t = typ GT { [PScalar (name, Some t)] }
 
-(* Rake definitions add source-ordered tines, guarded through regions,
+(* Kambr definitions add source-ordered tines, guarded through regions,
    and a total priority sweep to the typed parameter/result form. *)
-rake_def:
-  | RAKE name = IDENT LPAREN ps = separated_list(COMMA, scratch_param) RPAREN
+comb_def:
+  | COMB name = IDENT LPAREN ps = separated_list(COMMA, scratch_param) RPAREN
     ARROW result_type = typ COLON NEWLINE INDENT
-    setup = list(rake_setup_stmt)
+    setup = list(comb_setup_stmt)
     ts = list(tine_decl)
     ths = nonempty_list(through_block)
     SWEEP COLON NEWLINE INDENT arms = nonempty_list(sweep_arm) DEDENT
     DEDENT {
       let result = result_of_type result_type in
       let sweep = { sweep_arms = arms; sweep_binding = canonical_result_name } in
-      mk_node (DRake (name, List.concat ps, result, setup, ts, ths, sweep))
+      mk_node (DComb (name, List.concat ps, result, setup, ts, ths, sweep))
         $startpos $endpos
     }
 
-rake_setup_stmt:
+comb_setup_stmt:
   | LET b = binding NEWLINE { mk_node (SLet b) $startpos $endpos }
 
 (* run name(params) -> stack Pack: a stack run, ending in its result;

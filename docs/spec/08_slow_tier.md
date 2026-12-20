@@ -1,6 +1,6 @@
 # The slow tier and whole programs
 
-Slow code is a Rake program's scalar orchestration: records, arrays, module
+Slow code is a Kambr program's scalar orchestration: records, arrays, module
 state, embedded data, control flow and calls to C. It's marked `slow` so that
 nobody mistakes it for vector code. A whole scalar function is declared
 `slow name(...)`, and a `slow { ... }` block is a lexical escape inside a run,
@@ -9,7 +9,7 @@ like Rust's `unsafe { ... }`, while the rack work around it stays vector code.
 A program with any slow, run, record, union, state, embed, const or extern
 definition is a whole program. On `wasm-simd128` and `wasm-simd128-relaxed` it
 compiles to one C translation unit with a C entry point, the form required
-by a C-only judge. On x86-64 and AArch64, Rake emits native C and objects
+by a C-only judge. On x86-64 and AArch64, Kambr emits native C and objects
 that combine slow orchestration with register kernels, and SSE2, AVX2,
 AVX-512 and NEON also compile [stack runs](02_packs_and_run.md#stack-runs).
 The x86 profiles also compile
@@ -18,13 +18,13 @@ The x86 profiles also compile
 ## Native kernel calls
 
 A native register kernel called from slow code takes uniform `f32`, `bool`,
-`i32` or `u32` parameters and returns one of those types. Rake selects the
+`i32` or `u32` parameters and returns one of those types. Kambr selects the
 kernel's instructions and checks them in the final object, while the platform
 C compiler lowers the slow caller. Other native scalar kernel boundaries
 remain work in progress.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch carry(<value: f32>) -> f32:
   <value>
 
@@ -36,8 +36,8 @@ Where the selected profile supports it, a kernel may also broadcast its
 uniforms and reduce a rack, including to a Boolean, which reaches slow code as
 C `bool`:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch all_positive(<value: f32>) -> bool:
   all(<value> > <0.0>)
 
@@ -52,8 +52,8 @@ slow main() -> i32:
 `slow main` takes either no parameters, or an argument count and a pointer to
 the strings:
 
-<!-- rake-check: run 1 -->
-```rake
+<!-- kambr-check: run 1 -->
+```kambr
 slow main(argc: i32, argv: ptr ptr u8) -> i32:
   if is_null(argv[unchecked argc]):
     return argc
@@ -68,13 +68,13 @@ argument count and the ends of the strings.
 This compiles to C's `int main(int argc, char **argv)`, so it needs the
 platform's C runtime, or WASI libc on WebAssembly. `main` gets a copy of the
 pointer array that's freed when it returns, so don't keep its address. With
-`rakec --interpret`, `argv[0]` is the path of the source file. In the browser
+`kambrc --interpret`, `argv[0]` is the path of the source file. In the browser
 it's `program`, and there are no other arguments.
 
 ## An example
 
-<!-- rake-check: run 33 -->
-```rake
+<!-- kambr-check: run 33 -->
+```kambr
 pack Samples {
   f32: value;
   u8: quality;
@@ -109,8 +109,8 @@ you can use loops, calls, records, arrays and module state. The last
 expression is the block's value. If the block ends in a semicolon or has no
 last expression, it has no value.
 
-<!-- rake-check: run 22 -->
-```rake
+<!-- kambr-check: run 22 -->
+```kambr
 run shift(values: []i32, out: mut []i32, <steps: i32>):
   let rack = values[<0>]
   let <offset: i32> = slow {
@@ -141,7 +141,7 @@ can't get out.
 
 Use semicolons to put several statements on one line.
 `slow { let x = 2; x + 1 }` gives 3. Longer blocks are indented like any other
-Rake body, and `slow {}` is empty. In a slow function, `return` inside a
+Kambr body, and `slow {}` is empty. In a slow function, `return` inside a
 block returns from the function. A run can't return early, and `break` and
 `continue` in one of its blocks only affect loops in that block.
 
@@ -157,7 +157,7 @@ still happen in order. Try both schedules in
 | --- | --- |
 | `slow name(parameters) -> T:` | a scalar function, with or without `-> T` |
 | `extern slow name(parameters) -> T from "header.h"` | a C function |
-| `record Name { T: field, field; }` | a record with Rake's layout |
+| `record Name { T: field, field; }` | a record with Kambr's layout |
 | `record Name from "header.h" { T: field; }` | a C struct |
 | `union Name from "header.h" { T: field; }` | a C union |
 | `state name: T := constant`, `state name: T` | module state |
@@ -171,7 +171,7 @@ any order and recurse.
 A record declared with a header is a C struct with C's layout. The unit
 includes the header, and each declared scalar, pointer or scalar-array field
 gets a `_Static_assert` that its C size matches. Function-pointer fields are
-also checked. Other records have Rake's layout. A record can't contain
+also checked. Other records have Kambr's layout. A record can't contain
 itself, directly or through other records.
 
 `state` is a C static that keeps its value for the life of the process,
@@ -187,8 +187,8 @@ scalars, pointers, records passed by value and typed function pointers.
 
 An empty header-backed declaration preserves a C API's opaque typedef:
 
-<!-- rake-check: frontend -->
-```rake
+<!-- kambr-check: frontend -->
+```kambr
 record wasm_trap_t from "wasmtime.h" {}
 record wasmtime_caller_t from "wasmtime.h" {}
 
@@ -197,7 +197,7 @@ extern slow inspect(caller: ptr wasmtime_caller_t) -> ptr wasm_trap_t from "wasm
 
 The header alone defines the type's layout. These types are used through
 pointers, including exact pointee types in callback signatures, and by-value
-use, record construction and empty Rake-owned records are rejected.
+use, record construction and empty Kambr-owned records are rejected.
 
 ### C unions
 
@@ -206,8 +206,8 @@ determines its size, alignment and ABI. An ordinary slow parameter borrows a
 union as it borrows a record, while an imported C parameter passes it by
 value.
 
-<!-- rake-check: frontend -->
-```rake
+<!-- kambr-check: frontend -->
+```kambr
 union foreign_value_t from "values.h" {
   i32: i32;
   i64: i64;
@@ -220,7 +220,7 @@ slow integer_value(value: i64) -> foreign_value_t:
 ```
 
 A union literal selects exactly one member, and a field assignment changes the
-active member. Rake adds no hidden tag and doesn't define reading an inactive
+active member. Kambr adds no hidden tag and doesn't define reading an inactive
 member, so read the member selected by the C API's protocol, such as a
 neighbouring tag, and use a numeric `bitcast` for an equal-width bit
 conversion. Reading the wrong member, or keeping a pointer after its storage
@@ -230,7 +230,7 @@ Aggregate identifiers may keep a C typedef's lowercase spelling, and members
 may use primitive spellings such as `i32`, as in `value.i32`. The generated C
 checks that the header declares a union whose declared members overlap at
 offset zero with matching sizes. The interpreter rejects C union storage,
-which has no platform C layout, and Rake-owned union layouts remain work in
+which has no platform C layout, and Kambr-owned union layouts remain work in
 progress.
 
 ## Types
@@ -347,8 +347,8 @@ pointer's access, so a view formed from `ptr const T` is `[]T`. A writable
 view may be borrowed as `[]T`. The caller is responsible for a pointer's
 lifetime, bounds and alignment.
 
-<!-- rake-check: run 11 -->
-```rake
+<!-- kambr-check: run 11 -->
+```kambr
 slow read(value: ptr const i32) -> i32:
   return value[unchecked 0]
 
@@ -376,8 +376,8 @@ qualifiers in imported and exported C declarations.
 `bitcast(ptr Context, opaque)` restores it. When accessed, the context needs
 to remain alive and have the restored type and alignment.
 
-<!-- rake-check: run 12 -->
-```rake
+<!-- kambr-check: run 12 -->
+```kambr
 record Context {
   i32: total;
 }
@@ -396,12 +396,12 @@ slow main() -> i32:
 ```
 
 Function pointers can be stored in records, arrays and module state, returned
-from functions and passed between C and Rake. A binding is called as
+from functions and passed between C and Kambr. A binding is called as
 `callback(arguments)`, and a record field is bound first, as in
 `let callback = hooks.callback`. A zero-initialised function pointer is null,
 so `is_null(callback)` detects it, and calling it traps.
 
-Ordinary slow aggregate parameters borrow through Rake's own convention, so a
+Ordinary slow aggregate parameters borrow through Kambr's own convention, so a
 slow callback that accepts a record or array needs an explicit `ptr T`
 parameter. `addr(main)` is rejected because the process entry has a
 compiler-generated startup adapter. Function pointers can't be converted to
@@ -412,8 +412,8 @@ data pointers, and slow code has no closures or lambdas.
 Slow code calls a stack run as an expression returning its result's stack, a
 general run as a statement, and a scratch or comb as an expression:
 
-<!-- rake-check: run 7 -->
-```rake
+<!-- kambr-check: run 7 -->
+```kambr
 scratch score(<x: f32>, <y: f32>) -> f32:
   extract(<x> * <y> + <1.0>, 0)
 
@@ -441,7 +441,7 @@ parameters are uniform and its result is a scalar.
   extern, or read module state, unless it's inside a slow block.
 - In vector code you mark a uniform twice, once where you declare it and again
   where you use it. That way you can always see a broadcast. If a calculation
-  won't fit in the target's racks, Rake rejects it.
+  won't fit in the target's racks, Kambr rejects it.
 - If you had a rack before a slow block, you've still got it afterwards. The
   block can't touch it.
 - You can't put slow code in a fused binding.
@@ -455,7 +455,7 @@ checks. The slow code is ordinary C, in the same file.
 
 ## Executable semantics
 
-`rakec --interpret` defines what a whole program means, independently of its
+`kambrc --interpret` defines what a whole program means, independently of its
 C. It runs slow code over values, copying records and arrays and aliasing
 views and pointers. It traps where the C traps: checked arithmetic,
 conversions, indexing, slices and the counts at run calls, and only the frame
@@ -485,16 +485,16 @@ for the block directly. Ordinary slow functions still use the C ABI.
 
 All the arrays and records in a slow function share one frame. If that's 256
 bytes or less, it goes on the normal stack. Anything bigger goes in an arena
-that belongs to Rake. We did that because of WebAssembly, where wasm-ld gives
+that belongs to Kambr. We did that because of WebAssembly, where wasm-ld gives
 you a 64 KiB stack and puts it right after the static data. If a big array ran
 off the end of it, it would write over your data and carry on, and nothing
 would trap. On a native target every thread has an arena of its own.
 
-The arena is 4 MiB. You can change that by defining `RAKE_FRAME_BYTES` when
+The arena is 4 MiB. You can change that by defining `KAMBR_FRAME_BYTES` when
 you compile the C, and remember that padding counts. When a function returns,
 its result is copied out and its frame is free again. If the arena is full the
 program traps, and it does the same if there wasn't enough memory for the
-arena to begin with. Don't use `longjmp` to jump out over a Rake function
+arena to begin with. Don't use `longjmp` to jump out over a Kambr function
 that's still running, because its frame would never be freed.
 
 ## Verification
@@ -504,7 +504,7 @@ embedded register kernel, stack run and x86 view run in the final object. The
 ordinary slow functions keep the platform compiler's C semantics and aren't
 held to these instruction checks. A slow-only unit uses `--emit-obj`.
 
-On WebAssembly, `rakec --verify-native` compiles and disassembles the unit.
+On WebAssembly, `kambrc --verify-native` compiles and disassembles the unit.
 Every scratch and comb needs to use only locals, constants and register SIMD.
 A run may call only the scalar helpers for its explicit slow blocks, matched
 by each call's relocation, and the verifier rejects every other call,

@@ -1,7 +1,7 @@
-# The Rake playground
+# The Kambr playground
 
-[Run and edit the examples in your browser](https://rake-lang.org/docs/playground/).
-Choose a target to see how Rake compiles the same code for WebAssembly, x86
+[Run and edit the examples in your browser](https://kambr-lang.org/docs/playground/).
+Choose a target to see how Kambr compiles the same code for WebAssembly, x86
 or Arm.
 
 ## Tabs and targets
@@ -10,28 +10,28 @@ or Arm.
 | --- | --- |
 | Result | `main`'s return value or the line where execution stopped |
 | Lanes | each computed rack as a row with one decimal value per lane, and each mask as a row of filled and empty cells |
-| Code | the assembly or C that Rake emits for the selected target |
+| Code | the assembly or C that Kambr emits for the selected target |
 | Messages | compiler errors and their locations |
 
 ## The browser compiler
 
 The browser runs the interpreter. To check the machine code in a native
-object, run [`rakec --verify-native`](RAKEC.md) locally with a disassembler.
+object, run [`kambrc --verify-native`](KAMBRC.md) locally with a disassembler.
 
 ## 1. A program
 
 Change `6 * 7` to `9 * 9` and press **Run**. The result changes from `42` to
 `81`.
 
-<!-- rake-check: run 42 -->
+<!-- kambr-check: run 42 -->
 <!-- playground-starter -->
-```rake
+```kambr
 slow main() -> i32:
   let answer = 6 * 7
   return answer
 ```
 
-Rake starts at `main`. The `slow` keyword marks scalar code. Here `let` gives
+Kambr starts at `main`. The `slow` keyword marks scalar code. Here `let` gives
 the calculation a name and `return` sends its value back as a 32-bit integer.
 
 ## 2. Changing values
@@ -39,9 +39,9 @@ the calculation a name and `return` sends its value back as a 32-bit integer.
 Use `:=` to create a variable and `<-` to change its value. The loop adds the
 even numbers from 0 through 9 for a total of 20.
 
-<!-- rake-check: run 20 -->
+<!-- kambr-check: run 20 -->
 <!-- playground-starter -->
-```rake
+```kambr
 slow main() -> i32:
   total := 0
   for i from 0 up to 10:
@@ -51,16 +51,16 @@ slow main() -> i32:
 ```
 
 Replace `total := 0` with `let total = 0`. Run the program and open
-**Messages**. Rake rejects the assignment because `let` fixes the value.
+**Messages**. Kambr rejects the assignment because `let` fixes the value.
 
 ## 3. A rack
 
 A rack holds several values in one vector register. On WebAssembly, `x[<0>]`
 loads four floats and one SIMD multiply doubles all four.
 
-<!-- rake-check: run 20 -->
+<!-- kambr-check: run 20 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run twice(x: []f32, out: mut []f32):
   out[<0>] <- x[<0>] * <2.0>
 
@@ -80,9 +80,9 @@ Use angle brackets to share a scalar across every lane. In `scale`,
 `<factor: f32>` declares a uniform and `<factor>` marks where the
 multiplication uses it.
 
-<!-- rake-check: run 40 -->
+<!-- kambr-check: run 40 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * <factor>
 
@@ -97,11 +97,11 @@ slow main() -> i32:
   return i32(scaled[3])
 ```
 
-Remove the brackets from `<factor>` in the multiplication and run. Rake
+Remove the brackets from `<factor>` in the multiplication and run. Kambr
 points to the missing broadcast in **Messages**.
 
-<!-- rake-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
-```rake
+<!-- kambr-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * factor
 ```
@@ -111,9 +111,9 @@ scratch scale(values: f32s, <factor: f32>) -> f32s:
 Keep a running sum in each lane, then call `sum` to add the lanes together.
 The loop advances by four elements on each iteration.
 
-<!-- rake-check: run 78 -->
+<!-- kambr-check: run 78 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run total(x: []f32, out: mut []f32, <n: i32>):
   sums := <0.0>
   for <i: i32> from <0> up to <n> by <4>:
@@ -133,13 +133,13 @@ reduction adds those four totals to get `36`.
 
 ## 6. Fused stages
 
-Name intermediate results with `| name <| expression` so Rake can optimise
+Name intermediate results with `| name <| expression` so Kambr can optimise
 the stages together. Here `step` multiplies velocity by time and `moved` adds
 the result to position.
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch advance(positions: f32s, velocities: f32s, <dt: f32>) -> f32s:
   | step  <| velocities * <dt>
   | moved <| positions + step
@@ -155,9 +155,9 @@ instructions.
 A vector comparison produces a mask. Both subtractions run across the rack,
 then the mask selects the result for each lane.
 
-<!-- rake-check: run 4703 -->
+<!-- kambr-check: run 4703 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch distance(v: f32s, w: f32s) -> f32s:
   if v > w then v - w else w - v
 
@@ -181,8 +181,8 @@ first comparison flips. The program packs the four distances into digits, so
 Taking the square root of a negative number gives `NaN`. The conversion to
 `i32` then fails.
 
-<!-- rake-check: trap "does not fit i32" -->
-```rake
+<!-- kambr-check: trap "does not fit i32" -->
+```kambr
 scratch roots(values: f32s) -> f32s:
   sqrt(values)
 
@@ -199,9 +199,9 @@ slow main() -> i32:
 In the editor, the tine `#valid` selects nonnegative inputs. `through` defines
 `rooted` in those lanes and `sweep` fills the gaps with zero.
 
-<!-- rake-check: run 8 -->
+<!-- kambr-check: run 8 -->
 <!-- playground-starter -->
-```rake
+```kambr
 tine #valid(values: f32s) means values >= <0.0>
 
 comb safe_root(values: f32s) -> f32s:
@@ -225,8 +225,8 @@ slow main() -> i32:
 Open **Lanes** to see `4 0 3 1`. Change the `gaps` result to `<-1.0>` and run.
 The total drops from `8` to `7`.
 
-Delete the `gaps` arm and run again. Rake rejects a sweep that leaves lanes
-uncovered. Restore the arm and try `rooted` instead of zero. Rake rejects
+Delete the `gaps` arm and run again. Kambr rejects a sweep that leaves lanes
+uncovered. Restore the arm and try `rooted` instead of zero. Kambr rejects
 that too because `rooted` has no value in those lanes.
 
 ## 9. Columns
@@ -235,9 +235,9 @@ A `pack` defines a record. A `stack` stores each field in a separate column. A
 `run` processes a column one rack at a time and handles a partial rack at the
 end.
 
-<!-- rake-check: run 1570 -->
+<!-- kambr-check: run 1570 -->
 <!-- playground-starter -->
-```rake
+```kambr
 pack Particles {
   f32: position, velocity;
   u8: age;
@@ -276,9 +276,9 @@ Use `slow` for scalar control flow and shared state. A `mut` parameter lets
 `play` update the caller's score. The module variable `games` keeps its value
 across calls.
 
-<!-- rake-check: run 922 -->
+<!-- kambr-check: run 922 -->
 <!-- playground-starter -->
-```rake
+```kambr
 record Score {
   f32: best;
   i32: rounds;
@@ -311,14 +311,14 @@ Add a third call to `play(score, first)` before the return in `main`. The best
 score stays at 9 and both counts rise to 3, so the result changes from `922`
 to `933`.
 
-Replace `slow { games <- games + 1; }` with `games <- games + 1`. Rake
+Replace `slow { games <- games + 1; }` with `games <- games + 1`. Kambr
 rejects the update because vector code can't access module state.
 
 Scalar code can't take a rack as an argument. Use a reduction such as
 `maximum` to pass a single value across the boundary.
 
-<!-- rake-check: reject "slow code can't take f32s values" -->
-```rake
+<!-- kambr-check: reject "slow code can't take f32s values" -->
+```kambr
 slow total(values: f32s) -> f32:
   return 0.0
 
@@ -326,16 +326,16 @@ slow main() -> i32:
   return 0
 ```
 
-## 11. When Rake rejects an operation
+## 11. When Kambr rejects an operation
 
-Rake fails the build when it can't compile a vector operation to SIMD. Run
+Kambr fails the build when it can't compile a vector operation to SIMD. Run
 this program and open **Messages**. The compiler rejects `sin` because the
 target lacks a vector implementation.
 
 <!-- playground-target x86-avx2 -->
-<!-- rake-check: reject "call to 'sin' is not supported by native scratch lowering" -->
+<!-- kambr-check: reject "call to 'sin' is not supported by native scratch lowering" -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch wave(values: f32s) -> f32s:
   sin(values)
 ```
@@ -349,9 +349,9 @@ Each byte holds one row of the board. Each bit represents a cell. The two
 shifts spread the fill east and west across every row, and `bit_and` keeps it
 out of walls.
 
-<!-- rake-check: run 15 -->
+<!-- kambr-check: run 15 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch spread(reached: u8s, open: u8s) -> u8s:
   let east = shift_bits_left(reached, 1)
   let west = shift_bits_right(reached, 1)
@@ -378,13 +378,13 @@ gone, the first row fills and the result changes from `15` to `255`.
 ## 13. Scalar and vector instructions
 
 The vector update and the scalar rotation use the same input but neither needs
-the other's result. Rake can interleave their instructions to keep the CPU
+the other's result. Kambr can interleave their instructions to keep the CPU
 busy.
 
 <!-- playground-target x86-sse2 -->
-<!-- rake-check: run 186 -->
+<!-- kambr-check: run 186 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run mix(input: []u32, out: mut []u32, <n: i32>):
   v := out[<0>]
   for <i: i32> from <0> up to <n> by <4>:
@@ -410,7 +410,7 @@ Both schedules return `186`.
 Change the rotation from `3` to `2` and run. The result drops to `66`.
 **Lanes** stays the same because only the scalar calculation changed.
 
-## Reading Rake
+## Reading Kambr
 
 ### Layout
 
@@ -428,7 +428,7 @@ Use `let` for a fixed value, `:=` to create a variable and `<-` to update it.
 
 ### Conditional expressions
 
-`if test then a else b` selects a value. With a lane mask, Rake evaluates
+`if test then a else b` selects a value. With a lane mask, Kambr evaluates
 both sides and selects a result for each lane.
 
 ### The marks

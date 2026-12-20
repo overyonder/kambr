@@ -73,8 +73,8 @@ These three constructs have machine significance:
 
 A file holds one or more definitions:
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * <factor>
 
@@ -176,7 +176,7 @@ A global tine takes typed inputs, while a local tine can refer directly to
 a comb's inputs. A comb's body holds any setup bindings, then any local
 tines, its through blocks and the sweep:
 
-```rake
+```kambr
 comb clamp_band(values: f32s, <low: f32>, <high: f32>) -> f32s:
   tine #above means values > <low>
   tine #over means values > <high>
@@ -218,7 +218,7 @@ From the lowest precedence to the highest:
 | literals, identifiers, marks, calls, `(e)` | |
 
 A comparison of floats is false when either operand is NaN, including
-`!=`, so Rake's `!=` means "ordered and different". Integer arithmetic in
+`!=`, so Kambr's `!=` means "ordered and different". Integer arithmetic in
 slow code traps on overflow unless it uses `wrap_add`, `wrap_sub` or
 `wrap_mul`, while a rack's integer arithmetic wraps.
 

@@ -209,7 +209,7 @@ let rec expression_key expression =
       fail expression.loc
         "This expression cannot participate in a mask coverage proof"
 
-let check_defined_rake definitions tines throughs sweep location =
+let check_defined_comb definitions tines throughs sweep location =
   let proof = create_proof location in
   let local_masks = Hashtbl.create 16 in
   let partial_values = Hashtbl.create 16 in
@@ -285,7 +285,7 @@ let check_defined_rake definitions tines throughs sweep location =
     | ELambda (_, body) -> check_all body
     | ETines _ | ESlow _ ->
         fail expression.loc
-          "Nested masked or slow blocks are unavailable in a rake"
+          "Nested masked or slow blocks are unavailable in a comb"
     | EInt _ | EFloat _ | EBool _ | ELaneIndex | ELanes | EUnit | EString _ ->
         ()
   in

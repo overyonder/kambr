@@ -1,13 +1,13 @@
-module M = Rake.X86_simd_mir
-module A = Rake.X86_simd_regalloc
+module M = Kambr.X86_simd_mir
+module A = Kambr.X86_simd_regalloc
 
 let loc line =
-  { Rake.Native_ir.file = "regalloc.rk"; line; col = 2; offset = line * 10 }
+  { Kambr.Native_ir.file = "regalloc.kambr"; line; col = 2; offset = line * 10 }
 
-let parameter reg = { M.reg; name = Some ("p" ^ string_of_int reg); argument_class = Rake.Native_register_assignment.Vector }
+let parameter reg = { M.reg; name = Some ("p" ^ string_of_int reg); argument_class = Kambr.Native_register_assignment.Vector }
 
 let fma_function =
-  let provenance = { Rake.Native_ir.fused = Some 0; through = None } in
+  let provenance = { Kambr.Native_ir.fused = Some 0; through = None } in
   {
     M.name = "fma";
     loc = loc 1;
@@ -23,7 +23,7 @@ let fma_function =
           } ];
     result = Some 3;
     outputs = [];
-    result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+    result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
     value_locations = [ (3, loc 2) ];
   }
 
@@ -40,7 +40,7 @@ let () =
   | _ -> failwith "FMA did not reuse its dying addend and return through ymm0");
   if allocated.maximum_live <> 3 then failwith "unexpected FMA live-register count";
 
-  let source = Rake.Native_ir.source in
+  let source = Kambr.Native_ir.source in
   let add =
     {
       M.name = "add";
@@ -49,7 +49,7 @@ let () =
       instructions = [ M.Addps { dst = 2; left = 0; right = 1; provenance = source } ];
       result = Some 2;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations = [ (2, loc 11) ];
     }
   in
@@ -72,9 +72,9 @@ let () =
   let reduction =
     cross_lane "strict_reduce_min"
       (M.Reduce_f32
-         { dst = 1; source = 0; operation = Rake.Native_ir.Reduce_min;
+         { dst = 1; source = 0; operation = Kambr.Native_ir.Reduce_min;
            provenance = source })
-      (Rake.Native_ir.Scalar Rake.Native_ir.F32)
+      (Kambr.Native_ir.Scalar Kambr.Native_ir.F32)
     |> expect_ok
   in
   (match reduction.instructions with
@@ -82,14 +82,14 @@ let () =
       { operation = A.Moveaps { dst = 0; source = 1 }; _ } ]
     when List.length scratch = 6 -> ()
   | _ -> failwith "strict min reduction did not reserve six no-spill temporaries");
-  if reduction.result_type <> Some (Rake.Native_ir.Scalar Rake.Native_ir.F32) then
+  if reduction.result_type <> Some (Kambr.Native_ir.Scalar Kambr.Native_ir.F32) then
     failwith "register allocation lost the scalar reduction result type";
   let scan =
     cross_lane "strict_scan_add"
       (M.Scan_f32
-         { dst = 1; source = 0; operation = Rake.Native_ir.Scan_add;
+         { dst = 1; source = 0; operation = Kambr.Native_ir.Scan_add;
            provenance = source })
-      (Rake.Native_ir.Rack Rake.Native_ir.F32)
+      (Kambr.Native_ir.Rack Kambr.Native_ir.F32)
     |> expect_ok
   in
   (match scan.instructions with
@@ -98,7 +98,7 @@ let () =
     when List.length scratch = 2 -> ()
   | _ -> failwith "strict add scan did not reserve two no-spill temporaries");
 
-  let fused = { Rake.Native_ir.fused = Some 4; through = None } in
+  let fused = { Kambr.Native_ir.fused = Some 4; through = None } in
   let constants =
     List.init 9 (fun index ->
         M.Uniform_f32 { dst = 8 + index; bits = Int32.of_int index; provenance = fused })
@@ -121,7 +121,7 @@ let () =
       instructions = constants @ consumers;
       result = Some 25;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations =
         List.init 9 (fun index -> (8 + index, loc (69 + index)))
         @ List.init 9 (fun index -> (17 + index, loc (90 + index)));
@@ -141,7 +141,7 @@ let () =
       instructions = [];
       result = Some 0;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations = [];
     }
   in

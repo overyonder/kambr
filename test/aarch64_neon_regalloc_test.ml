@@ -1,11 +1,11 @@
-module M = Rake.Aarch64_neon_mir
-module A = Rake.Aarch64_neon_regalloc
+module M = Kambr.Aarch64_neon_mir
+module A = Kambr.Aarch64_neon_regalloc
 
 let loc line =
-  { Rake.Native_ir.file = "neon-regalloc.rk"; line; col = 2; offset = line * 10 }
+  { Kambr.Native_ir.file = "neon-regalloc.kambr"; line; col = 2; offset = line * 10 }
 
-let parameter reg = { M.reg; name = Some ("p" ^ string_of_int reg); argument_class = Rake.Native_register_assignment.Vector }
-let source = Rake.Native_ir.source
+let parameter reg = { M.reg; name = Some ("p" ^ string_of_int reg); argument_class = Kambr.Native_register_assignment.Vector }
+let source = Kambr.Native_ir.source
 
 let expect_ok function_ =
   match A.allocate_function function_ with
@@ -19,7 +19,7 @@ let assert_abi_registers allocated =
         (fun register ->
           if register >= 8 && register <= 15 then
             failwith "allocator used partially callee-saved v8..v15")
-        (Rake.Aarch64_neon_asm.registers instruction.operation))
+        (Kambr.Aarch64_neon_asm.registers instruction.operation))
     allocated.A.instructions
 
 let () =
@@ -27,7 +27,7 @@ let () =
      <> List.init 8 Fun.id @ List.init 16 (fun index -> index + 16)
   then failwith "AAPCS64 leaf register set changed";
 
-  let fused = { Rake.Native_ir.fused = Some 0; through = None } in
+  let fused = { Kambr.Native_ir.fused = Some 0; through = None } in
   let fma =
     {
       M.name = "fma";
@@ -44,7 +44,7 @@ let () =
             } ];
       result = Some 3;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations = [ (3, loc 2) ];
     }
   in
@@ -65,7 +65,7 @@ let () =
             { dst = 3; mask = 0; if_true = 1; if_false = 2; provenance = source } ];
       result = Some 3;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations = [ (3, loc 11) ];
     }
   in
@@ -84,7 +84,7 @@ let () =
           M.And { dst = 4; left = 0; right = 0; provenance = source } ];
       result = Some 3;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations = [ (3, loc 21); (4, loc 22) ];
     }
   in
@@ -115,7 +115,7 @@ let () =
       instructions = constants @ consumers;
       result = Some 41;
       outputs = [];
-      result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+      result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
       value_locations =
         List.init 17 (fun index -> (8 + index, loc (70 + index)))
         @ List.init 17 (fun index -> (25 + index, loc (100 + index)));

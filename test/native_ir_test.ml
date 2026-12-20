@@ -1,4 +1,4 @@
-open Rake.Native_ir
+open Kambr.Native_ir
 
 let instruction ?(provenance = source) result op =
   { result; op; provenance; loc = unknown_location }

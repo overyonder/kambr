@@ -1,21 +1,21 @@
-# Rake
+# [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr-lang.org/)
 
-**Rake** is a language and compiler that does for speed what Rust does for
+**Kambr** is a language and compiler that does for speed what Rust does for
 safety. It guarantees that vector operations compile to SIMD instructions or
 the build fails. You mark scalar code with
 [`slow`](docs/spec/08_slow_tier.md#slow-blocks).
 
-[Try Rake in your browser](https://rake-lang.org/docs/playground/) or
+[Try Kambr in your browser](https://kambr-lang.org/docs/playground/) or
 [build the compiler](#using-the-compiler).
 
 A rack holds one vector register on a CPU or one `v128` value in WebAssembly.
-If your target can't perform a rack operation, Rake rejects it at compile
+If your target can't perform a rack operation, Kambr rejects it at compile
 time.
 
 ## Vector operations
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch advance(positions: f32s, velocities: f32s) -> f32s:
   | scaled <| velocities * <0.5>
   | moved  <| positions + scaled
@@ -50,27 +50,27 @@ AVX2 and NEON, `advance` compiles to one fused multiply-add.
 | `wasm-simd128-relaxed` | as `wasm-simd128` | adds the relaxed SIMD operations, by opt-in |
 
 The [operation reference](docs/spec/01_primitives_operations_and_targets.md)
-lists the types and instructions for each target. Rake embeds assembly in C
+lists the types and instructions for each target. Kambr embeds assembly in C
 for native builds and emits C with WebAssembly SIMD intrinsics for the
 browser.
 
 ## Mixing scalar and vector code
 
-In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Rake can
+In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can
 interleave independent scalar and vector instructions.
 [Hæshr](https://github.com/overyonder/haeshr) uses this schedule on supported
 x86-64 CPUs to compute four checksums while
-[Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=rake-readme) unpacks game files.
-[Compare the schedules](https://rake-lang.org/docs/playground/#lesson-13) or
-[run the benchmark](demo/hashr/README.md).
+[Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files.
+[Compare the schedules](https://kambr-lang.org/docs/playground/#lesson-13) or
+[run the benchmark](demo/haeshr/README.md).
 
 To process an array of records, define a `pack` and store each field in its
 own column in a `stack`. A `run` processes the columns in racks and handles
 the last partial rack. The scalar `main` function owns the data and calls the
 vector code.
 
-<!-- rake-check: run 33 -->
-```rake
+<!-- kambr-check: run 33 -->
+```kambr
 pack Samples {
   f32: value;
   u8: quality;
@@ -103,22 +103,22 @@ slow main() -> i32:
 With [opam](https://opam.ocaml.org/) installed, run `opam install .` from the
 compiler checkout. The portable tests run without cross-compilers. To create
 and verify objects, install the tools for your target listed in the
-[compiler reference](docs/RAKEC.md#tools-and-environment).
+[compiler reference](docs/KAMBRC.md#tools-and-environment).
 
-The compiler is `rakec`, written in OCaml. The Nix development shell has
+The compiler is `kambrc`, written in OCaml. The Nix development shell has
 everything you need to build it:
 
 ```sh
 nix develop --command dune build
-nix develop --command dune exec rakec -- --interpret program.rk
-nix develop --command dune exec rakec -- --emit-c --target x86-avx2 -o program.c program.rk
-nix develop --command dune exec rakec -- --emit-asm --target x86-avx2 -o kernels.s kernels.rk
-nix develop --command dune exec rakec -- --verify-native --target wasm-simd128 -o program.o program.rk
+nix develop --command dune exec kambrc -- --interpret program.kambr
+nix develop --command dune exec kambrc -- --emit-c --target x86-avx2 -o program.c program.kambr
+nix develop --command dune exec kambrc -- --emit-asm --target x86-avx2 -o kernels.s kernels.kambr
+nix develop --command dune exec kambrc -- --verify-native --target wasm-simd128 -o program.o program.kambr
 ```
 
 - `--interpret` runs `main` directly.
 - `--emit-c` writes C for a program or a set of vector kernels. On native
-  targets Rake embeds its assembly and the platform C compiler handles `slow`
+  targets Kambr embeds its assembly and the platform C compiler handles `slow`
   functions.
 - `--emit-asm` writes native assembly for register kernels.
 - `--verify-native` compiles an object, disassembles it and checks the vector
@@ -126,24 +126,24 @@ nix develop --command dune exec rakec -- --verify-native --target wasm-simd128 -
   if it calls a function or spills a register.
 
 On x86 and Arm64, each rack occupies one physical register. On WebAssembly,
-Rake emits `v128` SIMD instructions and the runtime allocates physical
+Kambr emits `v128` SIMD instructions and the runtime allocates physical
 registers.
 
-Run `rakec --help` for all modes, `rakec --print-targets` for profiles and
-`rakec --print-capabilities` for feature support by target.
+Run `kambrc --help` for all modes, `kambrc --print-targets` for profiles and
+`kambrc --print-capabilities` for feature support by target.
 
 ## Upgrading from Rake
 
-Release: 0.7.0
+Release: 0.8.0
 
-To move from Rake 0.7 to Rake 0.8.0, rename `.rk` files to `.rk`, change
-`rake` declarations to `comb` and invoke `rakec`. See
+To move from Rake 0.7 to Kambr 0.8.0, rename `.rk` files to `.kambr`, change
+`rake` declarations to `comb` and invoke `kambrc`. See
 [what changed](CHANGELOG.md) for build and editor settings.
 
 ## Documentation
 
 [Language reference](docs/spec/00_syntax.md) · [Tutorial](docs/PLAYGROUND.md)
-· [Glossary](docs/GLOSSARY.md) · [Compiler options](docs/RAKEC.md)
+· [Glossary](docs/GLOSSARY.md) · [Compiler options](docs/KAMBRC.md)
 
 [Design goals](docs/GOALS.md) · [Backend](docs/BACKEND.md) ·
 [Benchmarks](docs/COMPARISONS.md) · [Tests](test/README.md) ·

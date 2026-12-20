@@ -1,5 +1,5 @@
-#ifndef RAKE_OPAQUE_ABI_H
-#define RAKE_OPAQUE_ABI_H
+#ifndef KAMBR_OPAQUE_ABI_H
+#define KAMBR_OPAQUE_ABI_H
 #include <stdint.h>
 typedef struct opaque_caller opaque_caller;
 typedef struct opaque_trap opaque_trap;

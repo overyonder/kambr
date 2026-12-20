@@ -3,8 +3,8 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tree_sitter_root="${TREE_SITTER_RAKE_DIR:-${project_root}/../tree-sitter-rake}"
-website_root="${RAKE_WEBSITE_DIR:-${project_root}/../rake-site}"
+tree_sitter_root="${TREE_SITTER_KAMBR_DIR:-${project_root}/../tree-sitter-kambr}"
+website_root="${KAMBR_WEBSITE_DIR:-${project_root}/../kambr-site}"
 version_file="${project_root}/src/lib/version.ml"
 
 check_website=true
@@ -38,7 +38,7 @@ expect_no_old_links() {
   matches="$(
     find "${repo}" \
       \( -path '*/.git' -o -path '*/_build' -o -path '*/node_modules' -o -path '*/target' \
-         -o -path "${tree_sitter_root}/tree-sitter-rake" \) -prune -o \
+         -o -path "${tree_sitter_root}/tree-sitter-kambr" \) -prune -o \
       -type f \
       \( -name '*.md' -o -name '*.ml' -o -name '*.mli' -o -name '*.mll' \
          -o -name '*.mly' -o -name '*.sh' -o -name '*.json' -o -name '*.html' \
@@ -53,10 +53,10 @@ expect_no_old_links() {
 }
 
 expect "${project_root}/dune-project" "(version ${version})"
-expect "${project_root}/rake.opam" "version: \"${version}\""
+expect "${project_root}/kambr.opam" "version: \"${version}\""
 expect "${project_root}/README.md" "Release: ${version}"
 expect "${project_root}/CHANGELOG.md" "## ${version}"
-expect "${project_root}/src/bin/main.ml" "Rake.Version.display"
+expect "${project_root}/src/bin/main.ml" "Kambr.Version.display"
 
 # Registry releases are immutable. A grammar-only repair may add a numbered
 # suffix without changing the compiler release whose language it parses.
@@ -76,24 +76,24 @@ expect "${tree_sitter_root}/package-lock.json" "\"version\": \"${grammar_version
 expect "${tree_sitter_root}/tree-sitter.json" "\"version\": \"${grammar_version}\""
 expect "${tree_sitter_root}/Cargo.toml" "version = \"${grammar_version}\""
 expect "${tree_sitter_root}/pyproject.toml" "version = \"${grammar_version}\""
-expect "${tree_sitter_root}/CMakeLists.txt" "set(RAKE_PACKAGE_VERSION \"${grammar_version}\")"
+expect "${tree_sitter_root}/CMakeLists.txt" "set(KAMBR_PACKAGE_VERSION \"${grammar_version}\")"
 expect "${tree_sitter_root}/Makefile" "VERSION := ${grammar_version}"
 expect "${tree_sitter_root}/package.json" \
-  "https://github.com/overyonder/tree-sitter-rake.git"
+  "https://github.com/overyonder/tree-sitter-kambr.git"
 expect "${tree_sitter_root}/tree-sitter.json" \
-  "https://github.com/overyonder/tree-sitter-rake"
+  "https://github.com/overyonder/tree-sitter-kambr"
 
 for manifest in Cargo.toml pyproject.toml; do
-  expect "${tree_sitter_root}/${manifest}" "https://github.com/overyonder/tree-sitter-rake"
+  expect "${tree_sitter_root}/${manifest}" "https://github.com/overyonder/tree-sitter-kambr"
 done
-expect "${tree_sitter_root}/go.mod" "module github.com/overyonder/tree-sitter-rake"
-expect "${project_root}/dune-project" "(source (github rakelang/rake))"
-expect "${project_root}/rake.opam" "https://github.com/rakelang/rake.git"
+expect "${tree_sitter_root}/go.mod" "module github.com/overyonder/tree-sitter-kambr"
+expect "${project_root}/dune-project" "(source (github overyonder/kambr))"
+expect "${project_root}/kambr.opam" "https://github.com/overyonder/kambr.git"
 
 repositories=("${project_root}" "${tree_sitter_root}")
 if "$check_website"; then
-  expect "${website_root}/public/index.html" "Rake ${version}."
-  expect "${website_root}/public/index.html" "https://github.com/rakelang/rake"
+  expect "${website_root}/public/index.html" "Kambr ${version}."
+  expect "${website_root}/public/index.html" "https://github.com/overyonder/kambr"
   repositories+=("${website_root}")
 fi
 
@@ -101,13 +101,13 @@ for repo in "${repositories[@]}"; do
   git -C "${repo}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
     || fail "expected a Git working tree at ${repo}"
   expect_no_old_links "${repo}" \
-    'github\.com/(KaiStarkk|kaistarkk|overyonderstudios|over-yonder-tech|rakelang)/(rake|tree-sitter-rake|rake-site)'
+    'github\.com/(KaiStarkk|kaistarkk|overyonderstudios|over-yonder-tech|rakelang)/(kambr|tree-sitter-kambr|kambr-site)'
 done
 
 if test -x "${project_root}/_build/default/src/bin/main.exe"; then
   actual="$(${project_root}/_build/default/src/bin/main.exe --version)"
-  test "${actual}" = "rake ${version}" \
-    || fail "rakec says '${actual}', not 'rake ${version}' (run dune build)"
+  test "${actual}" = "kambr ${version}" \
+    || fail "kambrc says '${actual}', not 'kambr ${version}' (run dune build)"
 fi
 
 echo "compiler ${version}, grammar ${grammar_version}"

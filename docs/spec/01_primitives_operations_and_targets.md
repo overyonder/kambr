@@ -33,7 +33,7 @@ can opt into [four-word operations](#four-word-operations).
 
 ## Float racks
 
-Rake 0.8.0 compiles these operations on `f32s` racks:
+Kambr 0.8.0 compiles these operations on `f32s` racks:
 
 | Operation | `x86-sse2` | `x86-avx2` | `x86-avx512` | `aarch64-neon` | `wasm-simd128` |
 | --- | :-: | :-: | :-: | :-: | :-: |
@@ -64,8 +64,8 @@ participating lane, as [control flow](05_control_flow.md) describes.
 `abs` takes the magnitude of each lane, changing −0 to +0. It's a bitwise
 operation, so it raises no floating-point exception.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch magnitudes(values: f32s) -> f32s:
   abs(values)
 ```
@@ -73,8 +73,8 @@ scratch magnitudes(values: f32s) -> f32s:
 `min(a, b)` and `max(a, b)` are IEEE 754 minimum and maximum: a quiet NaN if
 either lane is NaN, and −0 below +0.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch clamp(values: f32s, <low: f32>, <high: f32>) -> f32s:
   min(max(values, <low>), <high>)
 ```
@@ -85,8 +85,8 @@ and `trunc` towards zero. `nearest` chooses the nearest integer with ties to
 even, so 1.5 becomes 2 and 2.5 also becomes 2. A zero result keeps the input's
 sign, infinities stay unchanged and NaNs become quiet NaNs.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch whole_values(values: f32s) -> f32s:
   nearest(values)
 ```
@@ -119,8 +119,8 @@ unsigned ones into `u32s`.
 and back without losing the sign of a zero or a NaN's payload, and it never
 raises an exception.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch unsigned_bits(values: i32s) -> u32s:
   bitcast(u32s, values)
 
@@ -135,8 +135,8 @@ An integer literal takes the type and range of the parameter you pass it to,
 so a `u32` parameter accepts `<4294967295>`. Without a type it has the range
 of an `i32`. `let values: u32s = <value>` puts the same value in every lane.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch unsigned_identity(<value: u32>) -> u32:
   <value>
 
@@ -153,8 +153,8 @@ works on signed racks. Multiplication keeps the low 32 bits. On `u32s`,
 comparisons, `min` and `max` run from 0 to 2³²−1, so a lane with bit 31 set is
 bigger than one without.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch increment(values: u32s) -> u32s:
   values + <1>
 
@@ -229,8 +229,8 @@ lane, a signalling NaN can raise invalid-operation and a conversion can raise
 inexact, depending on the caller's
 [floating-point environment](#floating-point-values).
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch signed_floats(values: i32s) -> f32s:
   to_f32(values)
 
@@ -244,8 +244,8 @@ scratch rounded_unsigned_integers(values: f32s) -> u32s:
   to_u32(values)
 ```
 
-<!-- rake-check: verify wasm-simd128 -->
-```rake
+<!-- kambr-check: verify wasm-simd128 -->
+```kambr
 scratch accumulate(sums: i32s, pair: i16s, weights: i16s) -> i32s:
   sums + dot(pair, weights)
 
@@ -284,7 +284,7 @@ through 0. The two SHA-256 state racks use the same high-to-low
 order within each group.
 
 The
-[four-checksum example](https://github.com/rakelang/rake/tree/main/demo/hashr)
+[four-checksum example](https://github.com/overyonder/kambr/tree/main/demo/haeshr)
 uses these operations and a scalar MD5 calculation in one loop.
 
 ## Bitwise operations and bit shifts
@@ -299,8 +299,8 @@ with zeros. `shift_bits_right_signed(x, n)` fills with the sign bit instead.
 `n` is a literal smaller than the lane's width, or a uniform `u32`, which
 wraps at that width.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch clear_bits(values: u32s, <removed: u32>) -> u32s:
   bit_andnot(values, <removed>)
 ```
@@ -309,8 +309,8 @@ The signed right shift copies the top bit, even in a `u32s`. With a runtime
 `<amount: u32>`, 32-bit lanes use only the low five bits, so 32 shifts by zero
 and 4294967295 shifts by 31.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch high_bits(values: u32s) -> u32s:
   shift_bits_right(values, 24)
 
@@ -327,8 +327,8 @@ scratch shifted_by(values: u32s, <amount: u32>) -> u32s:
 `shift_left`, `shift_right`, `rotate_left` and `rotate_right` are reserved for
 moving whole lanes. They don't work yet.
 
-<!-- rake-check: verify wasm-simd128 -->
-```rake
+<!-- kambr-check: verify wasm-simd128 -->
+```kambr
 scratch step_east(here: u64s, open: u64s, board: u64s, <carry: u32>) -> u64s:
   let moving = bit_and(here, open)
   let moved = bit_or(shift_bits_left(moving, 1), shift_bits_right(moving, <carry>))
@@ -342,8 +342,8 @@ literal that fits the rack: 0 to 3 on SSE2 and NEON, 0 to 7 on AVX2, 0 to 15
 on AVX-512. It works on `f32s`, `i32s` and `u32s` on the physical profiles,
 and on every rack type on WebAssembly.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch fourth(values: f32s) -> f32:
   extract(values, 3)
 
@@ -365,8 +365,8 @@ supported in native stack runs yet (WIP*).
 replaced by a uniform of the same element type. `values` doesn't change. The
 index works the same way as in `extract`.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch replace_fourth(values: f32s, <replacement: f32>) -> f32s:
   insert(values, 3, <replacement>)
 
@@ -389,8 +389,8 @@ both, and `b`'s lanes are numbered after `a`'s. You can repeat a lane or leave
 it out. The wrong number of indices, or one out of range, is a compile error.
 It works on the same rack types as `extract`.
 
-<!-- rake-check: verify x86-sse2 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch reversed(values: f32s) -> f32s:
   shuffle(values, [3, 2, 1, 0])
 
@@ -404,8 +404,8 @@ scratch interleaved_bits(a: u32s, b: u32s) -> u32s:
 The 128-bit profiles need four indices, as above. AVX2 needs eight and AVX-512
 sixteen:
 
-<!-- rake-check: verify x86-avx2 -->
-```rake
+<!-- kambr-check: verify x86-avx2 -->
+```kambr
 scratch rotated(values: f32s) -> f32s:
   shuffle(values, [1, 2, 3, 4, 5, 6, 7, 0])
 
@@ -422,8 +422,8 @@ every bit and never raises an exception. It's WIP* in native stack runs.
 zero, and zero above the lane count. `all(mask)` returns true when every
 lane is true, and `any(mask)` when at least one is.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch positive_bits(values: f32s) -> u32:
   bitmask(values > <0.0>)
 
@@ -441,8 +441,8 @@ in a `through` block, and mask reductions are WIP* in native stack runs.
 Masks from integer racks other than `i32s` and `u32s` reduce on WebAssembly
 only:
 
-<!-- rake-check: verify wasm-simd128 -->
-```rake
+<!-- kambr-check: verify wasm-simd128 -->
+```kambr
 scratch occupied_bits(tiles: u8s) -> u32:
   bitmask(tiles != <0>)
 ```
@@ -453,7 +453,7 @@ Float arithmetic is IEEE 754 binary32, rounded to nearest with ties to even.
 Every comparison with a NaN operand is false, `!=` included, so `a != b`
 means that `a` and `b` are ordered and different.
 
-Native kernels inherit the caller's floating-point environment, and Rake
+Native kernels inherit the caller's floating-point environment, and Kambr
 doesn't change it. The caller needs to select round-to-nearest with ties to
 even and disable flushing subnormals to zero: `FTZ` and `DAZ` clear in
 x86's `MXCSR`, and `FZ` clear in AArch64's `FPCR`. NEON also needs
@@ -465,7 +465,7 @@ describes.
 Native comparisons, `min` and `max` raise invalid-operation only for a
 signalling NaN in an active lane.
 
-`wasm-simd128` contracts nothing, so the target and `rakec --interpret`
+`wasm-simd128` contracts nothing, so the target and `kambrc --interpret`
 agree on every result bit that isn't a NaN. `x86-avx2`, `x86-avx512` and
 `aarch64-neon` contract an `f32` multiply and an add into one fused
 multiply-add when both are in one fused region, as
@@ -488,8 +488,8 @@ opposite signs. You can't use any of them in a `through` block. The plain
 `wasm-simd128` target rejects them, and if one got into the finished module
 anyway, its verifier would reject that too.
 
-<!-- rake-check: verify wasm-simd128-relaxed -->
-```rake
+<!-- kambr-check: verify wasm-simd128-relaxed -->
+```kambr
 scratch blend(a: f32s, b: f32s, weight: f32s) -> f32s:
   relaxed_madd(a - b, weight, b)
 ```
@@ -514,7 +514,7 @@ returns `uint32_t` in `eax`.
 `edi`, `esi`, `edx`, `ecx`, `r8d` and `r9d`, counted separately from the
 SIMD registers, and move into vector registers at entry. An `i32` or `u32`
 result returns in `eax`. A C `bool` argument's upper register bits are
-unspecified, so Rake reads only its value bit. This follows the
+unspecified, so Kambr reads only its value bit. This follows the
 [System V AMD64 ABI](https://gitlab.com/x86-psABIs/x86-64-ABI) and
 [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst).
 
@@ -530,8 +530,8 @@ vector registers, while AVX2 has 16 and AVX-512 has 32.
 In this scratch on AVX2, `a` arrives in `ymm0`, `scale` in `xmm1` and `b` in
 `ymm2`:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch scaled_sum(a: f32s, <scale: f32>, b: f32s) -> f32s:
   a * <scale> + b
 ```
@@ -539,8 +539,8 @@ scratch scaled_sum(a: f32s, <scale: f32>, b: f32s) -> f32s:
 In this AVX2 scratch, `low` arrives in `edi`, `values` in `ymm0`, and `high`
 in `esi`. Both uniforms take part in unsigned lane arithmetic:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch bounded_values(<low: u32>, values: u32s, <high: u32>) -> u32s:
   min(max(values, <low>), <high>)
 ```
@@ -556,7 +556,7 @@ also return in `w0`. The register allocator uses `v0` to `v7` and `v16` to
 and saving them would need the stack.
 
 On `wasm-simd128`, the function is C, `static inline` unless
-`RAKE_WASM_LINKAGE` is defined. A rack or mask is a `v128_t`, a uniform `f32`
+`KAMBR_WASM_LINKAGE` is defined. A rack or mask is a `v128_t`, a uniform `f32`
 a `float`, a 64-bit uniform a `uint64_t`, and any other uniform, `bool` or
 `bitmask` result a `uint32_t`. A slow caller's boundary wrapper uses
 `int32_t` for signed `i32` values, with the same bits.

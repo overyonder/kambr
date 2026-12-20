@@ -1,12 +1,12 @@
 # Four checksums in one pass
 
-[haeshr.rk](haeshr.rk) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256 in
+[haeshr.kambr](haeshr.kambr) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256 in
 one pass. The benchmark compiles the same program twice to measure how the x86
 instruction order affects CPU time (`--schedule source` and
 `--schedule balanced`). You can also compare both builds with
 [Hæshr](https://github.com/overyonder/haeshr) in Odin.
 
-The whole calculation lives in Rake, including padding and output formatting.
+The whole calculation lives in Kambr, including padding and output formatting.
 [The Odin driver](benchmark.odin) supplies the input, checks every digest
 against Odin's standard library and measures thread CPU time.
 
@@ -14,14 +14,14 @@ From the repository root, in the development shell, run
 
 ```sh
 dune build
-demo/hashr/run.sh
+demo/haeshr/run.sh
 ```
 
 Use a Linux x86-64 CPU with SHA, SSSE3, PCLMULQDQ and BMI1. The script
 requests those features explicitly on the four-lane `x86-sse2` profile. To use
-an installed compiler, set `RAKEC` to its path. To include the Odin package,
+an installed compiler, set `KAMBRC` to its path. To include the Odin package,
 set `HAESHR_DIR` to the path of a checkout named `haeshr`. Current versions of
-Hæshr use the balanced Rake loop on supported CPUs. To reproduce the original
+Hæshr use the balanced Kambr loop on supported CPUs. To reproduce the original
 comparison, use
 [the earlier Odin implementation](https://github.com/overyonder/haeshr/tree/0f045e7d71a7548f35591be29f48cb7410dd8f85).
 
@@ -50,14 +50,14 @@ the input bytes of the [edit distance benchmark](../levenshtein/README.md),
 including whitespace, run
 
 ```sh
-demo/hashr/run.sh /path/to/levenshtein/{levenshtein-words.txt,input.txt}
+demo/haeshr/run.sh /path/to/levenshtein/{levenshtein-words.txt,input.txt}
 ```
 
 The driver reads the file before timing. For a small file it uses
 up to 512 separate copies that fit in 64 MiB, checking the digests
 for every copy. It reports median CPU time per file over 35 batches.
 
-`demo/hashr/run.sh --check` skips timing and also compares the interpreter
+`demo/haeshr/run.sh --check` skips timing and also compares the interpreter
 with the native code on a multi-block state. See
 [the measurements](../../docs/COMPARISONS.md#four-checksums-in-one-pass) and
 [how the scheduler works](../../docs/BACKEND.md#scheduling-x86-view-runs).

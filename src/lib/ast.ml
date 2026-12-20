@@ -1,9 +1,5 @@
 (** The syntax tree the parser builds. *)
 
-    Sweep collects results. Data "rakes through" tine patterns.
-*)
-
-(** The syntax tree the parser builds. *)
 type loc = {
   file: string;
   line: int;
@@ -303,8 +299,8 @@ and def_kind =
 
   | DScratch of ident * param list * result_spec * stmt list
       (** scratch name(parameters) -> type: body return expression *)
-  | DRake of ident * param list * result_spec * stmt list * tine list * through list * sweep
-      (** rake name params -> result: setup tines through* sweep *)
+  | DComb of ident * param list * result_spec * stmt list * tine list * through list * sweep
+      (** comb name params -> result: setup tines through* sweep *)
   | DTine of ident * param list * predicate
       (** tine #name(typed parameters) means predicate *)
   | DRun of ident * param list * result_spec * stmt list

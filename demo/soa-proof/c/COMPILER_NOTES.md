@@ -12,13 +12,13 @@ gcc $COMMON -c reject_sin.c
 ```
 
 The particle loops round once after the multiply and again after the add.
-Rake only rounds once. If you want C to do the same, turn contraction back on
+Kambr only rounds once. If you want C to do the same, turn contraction back on
 or call `_mm256_fmadd_ps`.
 
 You can write the new positions over the old ones, or over the velocities, or
 somewhere else altogether. What you can't do is give it an output that
 overlaps an input by half. The SIMD versions read both inputs before they
-write anything, and so does Rake. `selftest.c` tries all three with every
+write anything, and so does Kambr. `selftest.c` tries all three with every
 count from 0 to 417. We had to leave `restrict` off to allow this, and when we
 looked at the assembly it hadn't made any difference to either compiler.
 

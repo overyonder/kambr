@@ -16,7 +16,7 @@ cargo run --release --manifest-path demo/soa-proof/rust/Cargo.toml -- 400
 cargo run --release --manifest-path demo/soa-proof/rust/Cargo.toml -- 403
 ```
 
-The intrinsics multiply and then add, which rounds twice. Rake can fuse the
+The intrinsics multiply and then add, which rounds twice. Kambr can fuse the
 two on AVX2 and NEON and round once, so the last bit can differ.
 
 You don't need any `RUSTFLAGS`. Each function turns on the features it needs,
@@ -38,7 +38,7 @@ vectorise the scalar version as well.
 registers. It compiles without a warning. If you read the assembly you'll find
 that LLVM has put some of them on the stack and loads them again later.
 
-Rake won't compile `reject_register_pressure_avx2`. Rust will, because LLVM
+Kambr won't compile `reject_register_pressure_avx2`. Rust will, because LLVM
 can see that `a + b` is the same sum all nine times, whatever we've called it.
 It works it out once, so the registers never fill up.
 

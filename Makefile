@@ -4,8 +4,8 @@ PROJECT_DIR := $(shell pwd)
 BUILD_DIR := $(PROJECT_DIR)/_build/default/src/bin
 OUT_DIR := $(PROJECT_DIR)/out
 
-RAKE := $(BUILD_DIR)/main.exe
-AVX2_SRC := $(PROJECT_DIR)/test/native/identity.rk
+KAMBR := $(BUILD_DIR)/main.exe
+AVX2_SRC := $(PROJECT_DIR)/test/native/identity.kambr
 AVX2_OBJ := $(OUT_DIR)/lib/native-identity-avx2.o
 
 all: compiler avx
@@ -13,15 +13,15 @@ all: compiler avx
 compiler:
 	dune build
 	mkdir -p $(OUT_DIR)/bin
-	install -m 755 $(RAKE) $(OUT_DIR)/bin/rakec
+	install -m 755 $(KAMBR) $(OUT_DIR)/bin/kambrc
 
 avx: compiler
 	mkdir -p $(OUT_DIR)/lib
-	$(RAKE) --verify-native --target x86-avx2 \
+	$(KAMBR) --verify-native --target x86-avx2 \
 	  -o $(AVX2_OBJ) $(AVX2_SRC)
 
 test: compiler
-	RAKEC=$(RAKE) bash test/run_tests.sh
+	KAMBRC=$(KAMBR) bash test/run_tests.sh
 
 parser-test: compiler
 	bash test/parser_differential.sh

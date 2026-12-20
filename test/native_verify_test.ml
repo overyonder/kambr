@@ -1,27 +1,27 @@
-let assemble ?(profile = Rake.Target.X86_avx2) ~source assembly =
-  match Rake.Native_toolchain.assemble ~profile ~source assembly with
+let assemble ?(profile = Kambr.Target.X86_avx2) ~source assembly =
+  match Kambr.Native_toolchain.assemble ~profile ~source assembly with
   | Ok bytes -> bytes
-  | Error error -> failwith (Rake.Native_toolchain.format_error error)
+  | Error error -> failwith (Kambr.Native_toolchain.format_error error)
 
 let expect_ok = function
   | Ok () -> ()
-  | Error error -> failwith (Rake.Native_verify.format_error error)
+  | Error error -> failwith (Kambr.Native_verify.format_error error)
 
 let expect_obligation obligation = function
   | Ok () -> failwith ("verification unexpectedly satisfied " ^ obligation)
-  | Error error when error.Rake.Native_verify.obligation = obligation -> ()
+  | Error error when error.Kambr.Native_verify.obligation = obligation -> ()
   | Error error ->
       failwith
         (Printf.sprintf "expected obligation %S, got: %s" obligation
-           (Rake.Native_verify.format_error error))
+           (Kambr.Native_verify.format_error error))
 
 let check_integer_argument_boundaries () =
   List.iter (fun (profile, prefix, transfer, wrong, vector_work) ->
     let source = "integer-argument-boundary" in
     let fixture body = prefix ^ "\n.text\n.globl integer_entry\ninteger_entry:\n" ^ body ^ "\n    ret\n" in
-    let authorized = [ "integer_entry", [ { Rake.Native_register_assignment.argument = 0; register = 1 } ] ] in
+    let authorized = [ "integer_entry", [ { Kambr.Native_register_assignment.argument = 0; register = 1 } ] ] in
     let check ?(integer_argument_transfers = authorized) body =
-      Rake.Native_verify.verify ~profile ~source ~functions:[ "integer_entry" ]
+      Kambr.Native_verify.verify ~profile ~source ~functions:[ "integer_entry" ]
         ~integer_argument_transfers (assemble ~profile ~source (fixture body)) in
     expect_ok (check (transfer ^ "\n" ^ vector_work));
     expect_obligation "integer argument boundary" (check (wrong ^ "\n" ^ vector_work));
@@ -31,34 +31,34 @@ let check_integer_argument_boundaries () =
       [ transfer ^ "\n" ^ transfer ^ "\n" ^ vector_work ];
     (match check ~integer_argument_transfers:[] (transfer ^ "\n" ^ vector_work) with
      | Error _ -> () | Ok () -> failwith "integer imports require boundary authorization"))
-    [ Rake.Target.X86_sse2, ".intel_syntax noprefix", "    movd xmm1, edi", "    movd xmm1, esi", "    addps xmm0, xmm0";
-      Rake.Target.X86_avx2, ".intel_syntax noprefix", "    vmovd xmm1, edi", "    vmovd xmm1, esi", "    vaddps ymm0, ymm0, ymm0";
-      Rake.Target.X86_avx512, ".intel_syntax noprefix", "    vmovd xmm1, edi", "    vmovd xmm1, esi", "    vaddps zmm0, zmm0, zmm0";
-      Rake.Target.Aarch64_neon, ".arch armv8-a+simd", "    fmov s1, w0", "    fmov s1, w1", "    fadd v0.4s, v0.4s, v0.4s" ]
+    [ Kambr.Target.X86_sse2, ".intel_syntax noprefix", "    movd xmm1, edi", "    movd xmm1, esi", "    addps xmm0, xmm0";
+      Kambr.Target.X86_avx2, ".intel_syntax noprefix", "    vmovd xmm1, edi", "    vmovd xmm1, esi", "    vaddps ymm0, ymm0, ymm0";
+      Kambr.Target.X86_avx512, ".intel_syntax noprefix", "    vmovd xmm1, edi", "    vmovd xmm1, esi", "    vaddps zmm0, zmm0, zmm0";
+      Kambr.Target.Aarch64_neon, ".arch armv8-a+simd", "    fmov s1, w0", "    fmov s1, w1", "    fadd v0.4s, v0.4s, v0.4s" ]
 
 let check_conversion_instruction_boundaries () =
   List.iter (fun (profile, prefix, full, wrong) ->
     let source = "conversion-instruction-boundary" in
     let check body =
       let assembly = prefix ^ "\n.text\n.globl converted\nconverted:\n" ^ body ^ "\n    ret\n" in
-      Rake.Native_verify.verify ~profile ~source ~functions:[ "converted" ]
+      Kambr.Native_verify.verify ~profile ~source ~functions:[ "converted" ]
         (assemble ~profile ~source assembly) in
     expect_ok (check full);
     match check wrong with
     | Error _ -> ()
     | Ok () -> failwith "a scalar or narrowed conversion passed rack verification")
-    [ Rake.Target.X86_sse2, ".intel_syntax noprefix",
+    [ Kambr.Target.X86_sse2, ".intel_syntax noprefix",
         "    cvtdq2ps xmm0, xmm0", "    cvtsi2ss xmm0, eax";
-      Rake.Target.X86_avx2, ".intel_syntax noprefix",
+      Kambr.Target.X86_avx2, ".intel_syntax noprefix",
         "    vcvtdq2ps ymm0, ymm0", "    vcvtdq2ps xmm0, xmm0";
-      Rake.Target.X86_avx512, ".intel_syntax noprefix",
+      Kambr.Target.X86_avx512, ".intel_syntax noprefix",
         "    vcvtdq2ps zmm0, zmm0\n    vcvtudq2ps zmm0, zmm0", "    vcvtudq2ps ymm0, ymm0";
-      Rake.Target.X86_avx512, ".intel_syntax noprefix",
+      Kambr.Target.X86_avx512, ".intel_syntax noprefix",
         "    vcvtps2udq zmm0, zmm0", "    vcvtps2udq ymm0, ymm0";
-      Rake.Target.Aarch64_neon, ".arch armv8-a+simd",
+      Kambr.Target.Aarch64_neon, ".arch armv8-a+simd",
         "    scvtf v0.4s, v0.4s\n    ucvtf v0.4s, v0.4s\n    fcvtns v0.4s, v0.4s",
         "    ucvtf v0.2s, v0.2s";
-      Rake.Target.Aarch64_neon, ".arch armv8-a+simd",
+      Kambr.Target.Aarch64_neon, ".arch armv8-a+simd",
         "    fcvtnu v0.4s, v0.4s", "    fcvtnu v0.2s, v0.2s" ]
 
 let check_uniform_shift_sequences () =
@@ -66,7 +66,7 @@ let check_uniform_shift_sequences () =
     let source = "uniform-shift-sequence" in
     let check ?(authorized = true) body =
       let assembly = prefix ^ "\n.text\n.globl shifted\nshifted:\n" ^ body ^ "\n    ret\n" in
-      Rake.Native_verify.verify ~profile ~source ~functions:["shifted"]
+      Kambr.Native_verify.verify ~profile ~source ~functions:["shifted"]
         ~uniform_shift_counts:(if authorized then ["shifted", 1] else [])
         (assemble ~profile ~source assembly) in
     expect_ok (check sequence);
@@ -76,22 +76,22 @@ let check_uniform_shift_sequences () =
       | Ok () -> failwith "an unnormalized or narrowed runtime shift passed object verification")
       [bare; wrong_count; narrowed];
     expect_obligation "uniform shift selection" (check ""))
-    [ Rake.Target.X86_sse2, ".intel_syntax noprefix",
+    [ Kambr.Target.X86_sse2, ".intel_syntax noprefix",
         "    movaps xmm2, xmm1\n    psllq xmm2, 59\n    psrlq xmm2, 59\n    pslld xmm0, xmm2",
         "    pslld xmm0, xmm1",
         "    psllq xmm2, 58\n    psrlq xmm2, 58\n    pslld xmm0, xmm2",
         "    psllq xmm2, 59\n    psrlq xmm2, 59\n    pslld xmm0, xmm3";
-      Rake.Target.X86_avx2, ".intel_syntax noprefix",
+      Kambr.Target.X86_avx2, ".intel_syntax noprefix",
         "    vpsllq ymm2, ymm1, 59\n    vpsrlq ymm2, ymm2, 59\n    vpsrld ymm0, ymm0, xmm2",
         "    vpsrld ymm0, ymm0, xmm1",
         "    vpsllq ymm2, ymm1, 58\n    vpsrlq ymm2, ymm2, 58\n    vpsrld ymm0, ymm0, xmm2",
         "    vpsllq ymm2, ymm1, 59\n    vpsrlq ymm2, ymm2, 59\n    vpsrld xmm0, xmm0, xmm2";
-      Rake.Target.X86_avx512, ".intel_syntax noprefix",
+      Kambr.Target.X86_avx512, ".intel_syntax noprefix",
         "    vpsllq zmm2, zmm1, 59\n    vpsrlq zmm2, zmm2, 59\n    vpsrad zmm0, zmm0, xmm2",
         "    vpsrad zmm0, zmm0, xmm1",
         "    vpsllq zmm2, zmm1, 58\n    vpsrlq zmm2, zmm2, 58\n    vpsrad zmm0, zmm0, xmm2",
         "    vpsllq zmm2, zmm1, 59\n    vpsrlq zmm2, zmm2, 59\n    vpsrad ymm0, ymm0, xmm2";
-      Rake.Target.Aarch64_neon, ".arch armv8-a+simd",
+      Kambr.Target.Aarch64_neon, ".arch armv8-a+simd",
         "    dup v2.4s, v1.s[0]\n    shl v2.4s, v2.4s, #27\n    ushr v2.4s, v2.4s, #27\n    neg v2.4s, v2.4s\n    sshl v0.4s, v0.4s, v2.4s",
         "    sshl v0.4s, v0.4s, v1.4s",
         "    dup v2.4s, v1.s[0]\n    shl v2.4s, v2.4s, #26\n    ushr v2.4s, v2.4s, #26\n    neg v2.4s, v2.4s\n    sshl v0.4s, v0.4s, v2.4s",
@@ -213,7 +213,7 @@ neon_scalar:
 
 let check_selected_traversal ~profile ~traversal ~mutations ~kernel ~helper =
   let expected = assemble ~profile ~source:"traversal-selection" traversal in
-  let check actual = Rake.Native_verify.fixed_native_functions ~profile ~source:"traversal-selection"
+  let check actual = Kambr.Native_verify.fixed_native_functions ~profile ~source:"traversal-selection"
     ~functions:[ "exact_stream" ] ~expected actual in
   expect_ok (check expected);
   List.iter (fun (before, after) ->
@@ -241,113 +241,113 @@ integer_kernel:
 .size integer_kernel, .-integer_kernel
 .section .note.GNU-stack,"",@progbits
 |} instruction in
-      Rake.Native_verify.verify ~profile ~source ~functions:[ "integer_kernel" ]
+      Kambr.Native_verify.verify ~profile ~source ~functions:[ "integer_kernel" ]
         (assemble ~profile ~source assembly) in
     expect_ok (check vector_add);
     expect_ok (check vector_compare);
     expect_obligation obligation (check narrowed);
-    expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory))
-    [ Rake.Target.X86_sse2, "paddd xmm0, xmm1", "pcmpgtd xmm0, xmm1",
+    expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory))
+    [ Kambr.Target.X86_sse2, "paddd xmm0, xmm1", "pcmpgtd xmm0, xmm1",
       "vpaddd ymm0, ymm0, ymm1", "paddd xmm0, XMMWORD PTR [rax]", "one XMM per rack";
-      Rake.Target.X86_avx2, "vpaddd ymm0, ymm0, ymm1", "vpcmpgtd ymm0, ymm0, ymm1",
+      Kambr.Target.X86_avx2, "vpaddd ymm0, ymm0, ymm1", "vpcmpgtd ymm0, ymm0, ymm1",
       "vpaddd xmm0, xmm0, xmm1", "vpaddd ymm0, ymm0, YMMWORD PTR [rax]", "one YMM per rack";
-      Rake.Target.X86_avx512, "vpaddd zmm0, zmm0, zmm1", "vpcmpd k1, zmm0, zmm1, 1",
+      Kambr.Target.X86_avx512, "vpaddd zmm0, zmm0, zmm1", "vpcmpd k1, zmm0, zmm1, 1",
       "vpaddd ymm0, ymm0, ymm1", "vpaddd zmm0, zmm0, ZMMWORD PTR [rax]", "one ZMM per rack" ];
   (* Independent multiply objects exercise the ISA boundary, including MMX,
      narrowed vectors, memory sources and scalar work that the emitter avoids. *)
   List.iter (fun (profile, valid, wrong_width, memory, scalar, width_obligation) ->
     let source = "integer-multiply-verifier-fixture" in
-    let check body = Rake.Native_verify.verify ~profile ~source ~functions:[ "multiply_kernel" ]
+    let check body = Kambr.Native_verify.verify ~profile ~source ~functions:[ "multiply_kernel" ]
       (assemble ~profile ~source
         (".intel_syntax noprefix\n.text\n.globl multiply_kernel\nmultiply_kernel:\n    " ^ body ^ "\n    ret\n")) in
     expect_ok (check valid);
     expect_obligation width_obligation (check wrong_width);
-    expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
+    expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
     expect_obligation "instruction allow-list" (check scalar))
-    [ Rake.Target.X86_sse2, "pmuludq xmm0, xmm1", "pmuludq mm0, mm1",
+    [ Kambr.Target.X86_sse2, "pmuludq xmm0, xmm1", "pmuludq mm0, mm1",
         "pmuludq xmm0, XMMWORD PTR [rax]", "imul eax, ecx", "full-width integer multiply";
-      Rake.Target.X86_avx2, "vpmulld ymm0, ymm0, ymm1", "vpmulld xmm0, xmm0, xmm1",
+      Kambr.Target.X86_avx2, "vpmulld ymm0, ymm0, ymm1", "vpmulld xmm0, xmm0, xmm1",
         "vpmulld ymm0, ymm0, YMMWORD PTR [rax]", "imul eax, ecx", "one YMM per rack";
-      Rake.Target.X86_avx512, "vpmulld zmm0, zmm0, zmm1", "vpmulld ymm0, ymm0, ymm1",
+      Kambr.Target.X86_avx512, "vpmulld zmm0, zmm0, zmm1", "vpmulld ymm0, ymm0, ymm1",
         "vpmulld zmm0, zmm0, ZMMWORD PTR [rax]", "imul eax, ecx", "one ZMM per rack" ];
   List.iter (fun (profile, valid, wrong_width, width_obligation, memory) ->
     let source = "integer-andnot-verifier-fixture" in
-    let check body = Rake.Native_verify.verify ~profile ~source ~functions:[ "andnot_kernel" ]
+    let check body = Kambr.Native_verify.verify ~profile ~source ~functions:[ "andnot_kernel" ]
       (assemble ~profile ~source
         (".intel_syntax noprefix\n.text\n.globl andnot_kernel\nandnot_kernel:\n    " ^ body ^ "\n    ret\n")) in
     expect_ok (check valid);
     expect_obligation width_obligation (check wrong_width);
-    expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
+    expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
     expect_obligation "instruction allow-list" (check "not eax"))
-    [ Rake.Target.X86_sse2, "andnps xmm0, xmm1", "vandnps ymm0, ymm0, ymm1",
+    [ Kambr.Target.X86_sse2, "andnps xmm0, xmm1", "vandnps ymm0, ymm0, ymm1",
         "one XMM per rack", "andnps xmm0, XMMWORD PTR [rax]";
-      Rake.Target.X86_avx2, "vandnps ymm0, ymm0, ymm1", "vandnps xmm0, xmm0, xmm1",
+      Kambr.Target.X86_avx2, "vandnps ymm0, ymm0, ymm1", "vandnps xmm0, xmm0, xmm1",
         "one YMM per rack", "vandnps ymm0, ymm0, YMMWORD PTR [rax]";
-      Rake.Target.X86_avx512, "vpandnd zmm0, zmm0, zmm1", "vpandnd ymm0, ymm0, ymm1",
+      Kambr.Target.X86_avx512, "vpandnd zmm0, zmm0, zmm1", "vpandnd ymm0, ymm0, ymm1",
         "one ZMM per rack", "vpandnd zmm0, zmm0, ZMMWORD PTR [rax]" ];
-  (* Absolute-value objects are assembled independently of Rake's selector.
+  (* Absolute-value objects are assembled independently of Kambr's selector.
      SSE2 needs a packed sequence because PABSD was introduced in SSSE3. *)
   List.iter (fun (profile, valid, wrong_width, width_obligation, memory) ->
     let source = "integer-absolute-verifier-fixture" in
-    let check body = Rake.Native_verify.verify ~profile ~source ~functions:[ "absolute_kernel" ]
+    let check body = Kambr.Native_verify.verify ~profile ~source ~functions:[ "absolute_kernel" ]
       (assemble ~profile ~source
         (".intel_syntax noprefix\n.text\n.globl absolute_kernel\nabsolute_kernel:\n    " ^ body ^ "\n    ret\n")) in
     expect_ok (check valid);
     expect_obligation width_obligation (check wrong_width);
-    expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
+    expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only") (check memory);
     expect_obligation "instruction allow-list" (check "neg eax"))
-    [ Rake.Target.X86_sse2,
+    [ Kambr.Target.X86_sse2,
         "movaps xmm1, xmm0\n    psrad xmm1, 31\n    xorps xmm0, xmm1\n    psubd xmm0, xmm1",
         "pabsd xmm0, xmm1", "instruction allow-list", "psubd xmm0, XMMWORD PTR [rax]";
-      Rake.Target.X86_avx2, "vpabsd ymm0, ymm1", "vpabsd xmm0, xmm1",
+      Kambr.Target.X86_avx2, "vpabsd ymm0, ymm1", "vpabsd xmm0, xmm1",
         "one YMM per rack", "vpabsd ymm0, YMMWORD PTR [rax]";
-      Rake.Target.X86_avx512, "vpabsd zmm0, zmm1", "vpabsd ymm0, ymm1",
+      Kambr.Target.X86_avx512, "vpabsd zmm0, zmm1", "vpabsd ymm0, ymm1",
         "one ZMM per rack", "vpabsd zmm0, ZMMWORD PTR [rax]" ];
   (* These separately assembled bytes check the new shift contract independently
      of selection: full racks, literal counts, no memory and no scalar lanes. *)
   List.iter (fun (profile, prefix, register, wrong_width, width_obligation) ->
     List.iter (fun operation ->
       let source = "integer-shift-verifier-fixture" in
-      let check body = Rake.Native_verify.verify ~profile ~source ~functions:[ "shift_kernel" ]
+      let check body = Kambr.Native_verify.verify ~profile ~source ~functions:[ "shift_kernel" ]
         (assemble ~profile ~source
           (".intel_syntax noprefix\n.text\n.globl shift_kernel\nshift_kernel:\n    " ^ body ^ "\n    ret\n")) in
-      let shift count = if profile = Rake.Target.X86_sse2 then
+      let shift count = if profile = Kambr.Target.X86_sse2 then
           Printf.sprintf "%s%s %s0, %d" prefix operation register count
         else Printf.sprintf "%s%s %s0, %s0, %d" prefix operation register register count in
       List.iter (fun count -> expect_ok (check (shift count))) [ 0; 1; 31 ];
       expect_obligation "full-width literal integer shift" (check (shift 32));
       expect_obligation width_obligation
-        (check (if profile = Rake.Target.X86_sse2 then operation ^ " mm0, 1"
+        (check (if profile = Kambr.Target.X86_sse2 then operation ^ " mm0, 1"
           else Printf.sprintf "%s%s %s0, %s0, 1" prefix operation wrong_width wrong_width));
-      expect_obligation (if profile = Rake.Target.X86_sse2 then "full-width literal integer shift" else width_obligation)
-        (check (if profile = Rake.Target.X86_sse2 then operation ^ " xmm0, xmm1"
+      expect_obligation (if profile = Kambr.Target.X86_sse2 then "full-width literal integer shift" else width_obligation)
+        (check (if profile = Kambr.Target.X86_sse2 then operation ^ " xmm0, xmm1"
           else Printf.sprintf "%s%s %s0, %s0, xmm1" prefix operation register register));
-      expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only")
-        (check (if profile = Rake.Target.X86_sse2 then operation ^ " xmm0, XMMWORD PTR [rax]"
+      expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only")
+        (check (if profile = Kambr.Target.X86_sse2 then operation ^ " xmm0, XMMWORD PTR [rax]"
           else Printf.sprintf "%s%s %s0, %s0, XMMWORD PTR [rax]" prefix operation register register));
       expect_obligation "instruction allow-list" (check "shl eax, 1")) [ "pslld"; "psrld"; "psrad" ])
-    [ Rake.Target.X86_sse2, "", "xmm", "mm", "full-width literal integer shift";
-      Rake.Target.X86_avx2, "v", "ymm", "xmm", "one YMM per rack";
-      Rake.Target.X86_avx512, "v", "zmm", "ymm", "one ZMM per rack" ];
+    [ Kambr.Target.X86_sse2, "", "xmm", "mm", "full-width literal integer shift";
+      Kambr.Target.X86_avx2, "v", "ymm", "xmm", "one YMM per rack";
+      Kambr.Target.X86_avx512, "v", "zmm", "ymm", "one ZMM per rack" ];
   List.iter (fun profile ->
     let register, memory, width = match profile with
-      | Rake.Target.X86_avx2 -> "ymm", "YMMWORD", "one YMM per rack"
-      | Rake.Target.X86_avx512 -> "zmm", "ZMMWORD", "one ZMM per rack"
+      | Kambr.Target.X86_avx2 -> "ymm", "YMMWORD", "one YMM per rack"
+      | Kambr.Target.X86_avx512 -> "zmm", "ZMMWORD", "one ZMM per rack"
       | _ -> assert false in
     List.iter (fun mnemonic ->
       let source = "integer-extrema-verifier-fixture" in
-      let check body = Rake.Native_verify.verify ~profile ~source ~functions:[ "extrema_kernel" ]
+      let check body = Kambr.Native_verify.verify ~profile ~source ~functions:[ "extrema_kernel" ]
         (assemble ~profile ~source
           (".intel_syntax noprefix\n.text\n.globl extrema_kernel\nextrema_kernel:\n    " ^ body ^ "\n    ret\n")) in
       expect_ok (check (Printf.sprintf "%s %s0, %s0, %s1" mnemonic register register register));
       expect_obligation width (check (mnemonic ^ " xmm0, xmm0, xmm1"));
-      expect_obligation (if profile = Rake.Target.X86_avx2 then "no rack memory" else "literal rack loads only")
+      expect_obligation (if profile = Kambr.Target.X86_avx2 then "no rack memory" else "literal rack loads only")
         (check (Printf.sprintf "%s %s0, %s0, %s PTR [rax]" mnemonic register register memory));
       expect_obligation "instruction allow-list" (check "cmovg eax, ecx")) [ "vpminsd"; "vpmaxsd"; "vpminud"; "vpmaxud" ])
-    [ Rake.Target.X86_avx2; Rake.Target.X86_avx512 ];
+    [ Kambr.Target.X86_avx2; Kambr.Target.X86_avx512 ];
   (* Direct 32-bit extrema need SSE4.1 and cannot enter the SSE2 profile. *)
-  let unsigned_profile = Rake.Target.X86_avx512 and unsigned_source = "unsigned-compare-verifier-fixture" in
-  let unsigned_check instruction = Rake.Native_verify.verify ~profile:unsigned_profile ~source:unsigned_source ~functions:["unsigned_kernel"]
+  let unsigned_profile = Kambr.Target.X86_avx512 and unsigned_source = "unsigned-compare-verifier-fixture" in
+  let unsigned_check instruction = Kambr.Native_verify.verify ~profile:unsigned_profile ~source:unsigned_source ~functions:["unsigned_kernel"]
     (assemble ~profile:unsigned_profile ~source:unsigned_source
       (".intel_syntax noprefix\n.text\n.globl unsigned_kernel\nunsigned_kernel:\n    " ^ instruction ^ "\n    ret\n")) in
   List.iter (fun predicate ->
@@ -358,13 +358,13 @@ integer_kernel:
   expect_obligation "reserved opmask register" (unsigned_check "vpcmpud k2, zmm0, zmm1, 1");
   expect_obligation "full-width unsigned integer comparison" (unsigned_check "vpcmpud k1, zmm0, zmm1, 3");
   List.iter (fun mnemonic ->
-    let profile = Rake.Target.X86_sse2 and source = "sse2-extrema-verifier-fixture" in
+    let profile = Kambr.Target.X86_sse2 and source = "sse2-extrema-verifier-fixture" in
     expect_obligation "instruction allow-list"
-      (Rake.Native_verify.verify ~profile ~source ~functions:[ "extrema_kernel" ]
+      (Kambr.Native_verify.verify ~profile ~source ~functions:[ "extrema_kernel" ]
         (assemble ~profile ~source
           (".intel_syntax noprefix\n.text\n.globl extrema_kernel\nextrema_kernel:\n    " ^ mnemonic ^ " xmm0, xmm1\n    ret\n"))))
     [ "pminsd"; "pmaxsd"; "pminud"; "pmaxud" ];
-  let profile = Rake.Target.Aarch64_neon in
+  let profile = Kambr.Target.Aarch64_neon in
   let source = "neon-integer-verifier-fixture" in
   let check instruction =
     let assembly = Printf.sprintf {|
@@ -378,7 +378,7 @@ integer_kernel:
 .size integer_kernel, .-integer_kernel
 .section .note.GNU-stack,"",%%progbits
 |} instruction in
-    Rake.Native_verify.verify ~profile ~source ~functions:[ "integer_kernel" ]
+    Kambr.Native_verify.verify ~profile ~source ~functions:[ "integer_kernel" ]
       (assemble ~profile ~source assembly) in
   expect_ok (check "add v0.4s, v0.4s, v1.4s");
   expect_ok (check "cmgt v0.4s, v0.4s, v1.4s");
@@ -437,7 +437,7 @@ exact_stream:
     .long 0x3f800000
 .size exact_stream, .-exact_stream
 |} in
-  check_selected_traversal ~profile:Rake.Target.X86_avx2 ~traversal
+  check_selected_traversal ~profile:Kambr.Target.X86_avx2 ~traversal
     ~mutations:[ "je .Ldone", "jne .Ldone";
       "[rdi]", "[rdi + 4]";
       "vsqrtps ymm0, ymm0", "vmulps ymm0, ymm0, ymm0";
@@ -460,7 +460,7 @@ exact_stream:
     .long 0x3f800000
 .size exact_stream, .-exact_stream
 |} in
-  check_selected_traversal ~profile:Rake.Target.Aarch64_neon ~traversal:neon_traversal
+  check_selected_traversal ~profile:Kambr.Target.Aarch64_neon ~traversal:neon_traversal
     ~mutations:[ "b.le .Ldone", "b.lt .Ldone";
       "[x0]", "[x0, #16]";
       "fsqrt v0.4s, v0.4s", "fmul v0.4s, v0.4s, v0.4s";
@@ -468,27 +468,27 @@ exact_stream:
     ~kernel:"fsqrt v0.4s, v0.4s" ~helper:"bl opaque_helper";
   let valid = assemble ~source:"valid-verifier-fixture" valid in
   expect_ok
-    (Rake.Native_verify.verify ~source:"valid-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"valid-verifier-fixture"
        ~functions:[ "verified_kernel"; "verified_mul"; "verified_identity" ]
        ~expected_fma_count:1 valid);
   expect_obligation "exact FMA count"
-    (Rake.Native_verify.verify ~source:"valid-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"valid-verifier-fixture"
        ~functions:[ "verified_kernel"; "verified_mul"; "verified_identity" ]
        ~expected_fma_count:2 valid);
   let stack = assemble ~source:"stack-verifier-fixture" stack in
   expect_obligation "no stack use"
-    (Rake.Native_verify.verify ~source:"stack-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"stack-verifier-fixture"
        ~functions:[ "stack_kernel" ] stack);
   let call = assemble ~source:"call-verifier-fixture" call in
   expect_obligation "no calls"
-    (Rake.Native_verify.verify ~source:"call-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"call-verifier-fixture"
        ~functions:[ "call_kernel" ] call);
   let cross_lane = assemble ~source:"cross-lane-verifier-fixture" cross_lane in
   expect_obligation "source-authorized cross-lane operation"
-    (Rake.Native_verify.verify ~source:"cross-lane-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"cross-lane-verifier-fixture"
        ~functions:[ "strict_scan" ] cross_lane);
   expect_ok
-    (Rake.Native_verify.verify ~source:"cross-lane-verifier-fixture"
+    (Kambr.Native_verify.verify ~source:"cross-lane-verifier-fixture"
        ~functions:[ "strict_scan" ] ~cross_lane_functions:[ "strict_scan" ]
        cross_lane);
   (* Independently assembled return transfers may cross the scalar C ABI
@@ -498,7 +498,7 @@ exact_stream:
       "%s\n.text\n.globl mask_result\nmask_result:\n%s\n    ret\n" prefix body in
     let check body =
       let source = "mask-result-verifier-fixture" in
-      Rake.Native_verify.verify ~profile ~source ~functions:[ "mask_result" ]
+      Kambr.Native_verify.verify ~profile ~source ~functions:[ "mask_result" ]
         ~integer_result_functions:[ "mask_result" ]
         (assemble ~profile ~source (fixture body)) in
     expect_ok (check (zero ^ "\n" ^ transfer));
@@ -508,22 +508,22 @@ exact_stream:
       | Error _ -> () | Ok () -> failwith "scalar mask-result path passed verification" in
     expect_rejected (check (transfer ^ "\n" ^ zero ^ "\n" ^ transfer));
     expect_rejected (check (zero ^ "\n" ^ scalar ^ "\n" ^ transfer));
-    expect_rejected (Rake.Native_verify.verify ~profile ~source:"unauthorized-result-transfer"
+    expect_rejected (Kambr.Native_verify.verify ~profile ~source:"unauthorized-result-transfer"
       ~functions:[ "mask_result" ]
       (assemble ~profile ~source:"unauthorized-result-transfer" (fixture (zero ^ "\n" ^ transfer)))))
-    [ Rake.Target.X86_sse2, ".intel_syntax noprefix", "    pxor xmm0, xmm0",
+    [ Kambr.Target.X86_sse2, ".intel_syntax noprefix", "    pxor xmm0, xmm0",
         "    movd eax, xmm0", "    movd eax, xmm1", "    inc eax";
-      Rake.Target.X86_avx2, ".intel_syntax noprefix", "    vpxor ymm0, ymm0, ymm0",
+      Kambr.Target.X86_avx2, ".intel_syntax noprefix", "    vpxor ymm0, ymm0, ymm0",
         "    vmovd eax, xmm0", "    vmovd edx, xmm0", "    inc eax";
-      Rake.Target.X86_avx512, ".intel_syntax noprefix", "    vpxord zmm0, zmm0, zmm0",
+      Kambr.Target.X86_avx512, ".intel_syntax noprefix", "    vpxord zmm0, zmm0, zmm0",
         "    vmovd eax, xmm0", "    vmovd eax, xmm1", "    inc eax";
-      Rake.Target.Aarch64_neon, ".arch armv8-a+simd", "    movi v0.4s, #0",
+      Kambr.Target.Aarch64_neon, ".arch armv8-a+simd", "    movi v0.4s, #0",
         "    umov w0, v0.s[0]", "    umov w0, v0.s[1]", "    add w0, w0, #1" ];
   let mask_fold_source = "neon-mask-fold-fixture" in
-  let mask_fold body = assemble ~profile:Rake.Target.Aarch64_neon ~source:mask_fold_source
+  let mask_fold body = assemble ~profile:Kambr.Target.Aarch64_neon ~source:mask_fold_source
     (".arch armv8-a+simd\n.text\n.globl mask_fold\nmask_fold:\n    " ^ body ^ "\n    ret\n") in
-  let check_fold ?(authorized = true) body = Rake.Native_verify.verify
-    ~profile:Rake.Target.Aarch64_neon ~source:mask_fold_source ~functions:[ "mask_fold" ]
+  let check_fold ?(authorized = true) body = Kambr.Native_verify.verify
+    ~profile:Kambr.Target.Aarch64_neon ~source:mask_fold_source ~functions:[ "mask_fold" ]
     ~cross_lane_functions:(if authorized then [ "mask_fold" ] else []) (mask_fold body) in
   expect_ok (check_fold "ext v1.16b, v0.16b, v0.16b, #8");
   expect_obligation "source-authorized mask fold" (check_fold ~authorized:false "ext v1.16b, v0.16b, v0.16b, #8");
@@ -563,18 +563,18 @@ shuffle_indices:
     let source = "shuffle-verifier-fixture" in
     let object_code = assemble ~profile ~source assembly in
     let check ?(authorized = false) function_name =
-      Rake.Native_verify.verify ~profile ~source ~functions:[ function_name ]
+      Kambr.Native_verify.verify ~profile ~source ~functions:[ function_name ]
         ~cross_lane_functions:(if authorized then [ function_name ] else []) object_code in
     expect_obligation "source-authorized cross-lane operation" (check "shuffle_kernel");
     expect_ok (check ~authorized:true "shuffle_kernel");
-    let memory_obligation = if profile = Rake.Target.X86_avx2
+    let memory_obligation = if profile = Kambr.Target.X86_avx2
       then "no rack memory" else "literal rack loads only" in
     expect_obligation memory_obligation (check "shuffle_literal");
     expect_ok (check ~authorized:true "shuffle_literal");
     expect_obligation memory_obligation (check ~authorized:true "shuffle_store"))
-    [ Rake.Target.X86_avx2, "ymm", "YMMWORD", 32;
-      Rake.Target.X86_avx512, "zmm", "ZMMWORD", 64 ];
-  let neon_profile = Rake.Target.Aarch64_neon in
+    [ Kambr.Target.X86_avx2, "ymm", "YMMWORD", 32;
+      Kambr.Target.X86_avx512, "zmm", "ZMMWORD", 64 ];
+  let neon_profile = Kambr.Target.Aarch64_neon in
   (* Object disassembly annotates a literal address with a symbol. That symbol
      must not count as a register; actual stack and rack-memory operands must. *)
   let check_neon_literal function_name instruction =
@@ -594,7 +594,7 @@ shuffle_indices:
     .long 0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000
 .section .note.GNU-stack,"",%%progbits
 |} function_name function_name function_name instruction function_name function_name in
-    Rake.Native_verify.verify ~profile:neon_profile ~source ~functions:[ function_name ]
+    Kambr.Native_verify.verify ~profile:neon_profile ~source ~functions:[ function_name ]
       (assemble ~profile:neon_profile ~source assembly) in
   List.iter (fun function_name ->
     expect_ok (check_neon_literal function_name "ldr q0, .Lneon_literal"))
@@ -608,11 +608,11 @@ shuffle_indices:
       neon_valid
   in
   expect_ok
-    (Rake.Native_verify.verify ~profile:neon_profile
+    (Kambr.Native_verify.verify ~profile:neon_profile
        ~source:"neon-valid-verifier-fixture" ~functions:[ "neon_verified" ]
        ~expected_fma_count:1 neon_valid);
   expect_obligation "exact FMA count"
-    (Rake.Native_verify.verify ~profile:neon_profile
+    (Kambr.Native_verify.verify ~profile:neon_profile
        ~source:"neon-valid-verifier-fixture" ~functions:[ "neon_verified" ]
        ~expected_fma_count:2 neon_valid);
   let neon_callee_saved =
@@ -620,14 +620,14 @@ shuffle_indices:
       neon_callee_saved
   in
   expect_obligation "AAPCS64 leaf register set"
-    (Rake.Native_verify.verify ~profile:neon_profile
+    (Kambr.Native_verify.verify ~profile:neon_profile
        ~source:"neon-callee-saved-fixture"
        ~functions:[ "neon_bad_register" ] neon_callee_saved);
   let neon_scalar =
     assemble ~profile:neon_profile ~source:"neon-scalar-fixture" neon_scalar
   in
   expect_obligation "no scalar floating arithmetic"
-    (Rake.Native_verify.verify ~profile:neon_profile
+    (Kambr.Native_verify.verify ~profile:neon_profile
        ~source:"neon-scalar-fixture" ~functions:[ "neon_scalar" ] neon_scalar);
   let neon_prefix = assemble ~profile:neon_profile ~source:"neon-prefix-fixture" {|
 .arch armv8-a+simd
@@ -643,10 +643,10 @@ neon_prefix:
 .section .note.GNU-stack,"",%progbits
 |} in
   expect_obligation "no lane extraction"
-    (Rake.Native_verify.verify ~profile:neon_profile ~source:"neon-prefix-fixture"
+    (Kambr.Native_verify.verify ~profile:neon_profile ~source:"neon-prefix-fixture"
       ~functions:[ "neon_prefix" ] neon_prefix);
   expect_ok
-    (Rake.Native_verify.verify ~profile:neon_profile ~source:"neon-prefix-fixture"
+    (Kambr.Native_verify.verify ~profile:neon_profile ~source:"neon-prefix-fixture"
       ~functions:[ "neon_prefix" ] ~cross_lane_functions:[ "neon_prefix" ] neon_prefix);
   let neon_insert = assemble ~profile:neon_profile ~source:"neon-insert-fixture" {|
 .arch armv8-a+simd
@@ -660,10 +660,10 @@ neon_insert:
 .section .note.GNU-stack,"",%progbits
 |} in
   expect_obligation "no lane extraction"
-    (Rake.Native_verify.verify ~profile:neon_profile ~source:"neon-insert-fixture"
+    (Kambr.Native_verify.verify ~profile:neon_profile ~source:"neon-insert-fixture"
       ~functions:[ "neon_insert" ] neon_insert);
   expect_ok
-    (Rake.Native_verify.verify ~profile:neon_profile ~source:"neon-insert-fixture"
+    (Kambr.Native_verify.verify ~profile:neon_profile ~source:"neon-insert-fixture"
       ~functions:[ "neon_insert" ] ~cross_lane_functions:[ "neon_insert" ] neon_insert);
   let neon_unselected_lane = assemble ~profile:neon_profile ~source:"neon-unselected-lane-fixture" {|
 .arch armv8-a+simd
@@ -677,7 +677,7 @@ neon_unselected_lane:
 .section .note.GNU-stack,"",%progbits
 |} in
   expect_obligation "no lane extraction"
-    (Rake.Native_verify.verify ~profile:neon_profile ~source:"neon-unselected-lane-fixture"
+    (Kambr.Native_verify.verify ~profile:neon_profile ~source:"neon-unselected-lane-fixture"
       ~functions:[ "neon_unselected_lane" ] ~cross_lane_functions:[ "neon_unselected_lane" ] neon_unselected_lane);
   check_integer_argument_boundaries ();
   check_conversion_instruction_boundaries ();

@@ -1,5 +1,5 @@
-#ifndef RAKE_DEMO_SOA_PROOF_C_REJECT_REGISTER_PRESSURE_AVX2_H
-#define RAKE_DEMO_SOA_PROOF_C_REJECT_REGISTER_PRESSURE_AVX2_H
+#ifndef KAMBR_DEMO_SOA_PROOF_C_REJECT_REGISTER_PRESSURE_AVX2_H
+#define KAMBR_DEMO_SOA_PROOF_C_REJECT_REGISTER_PRESSURE_AVX2_H
 
 #include <immintrin.h>
 
@@ -7,7 +7,7 @@
 #error "reject_register_pressure_avx2.h requires compilation with AVX2 enabled"
 #endif
 
-/* The same sums as reject_register_pressure.rk. */
+/* The same sums as reject_register_pressure.kambr. */
 __m256 reject_register_pressure_avx2(__m256 a, __m256 b, __m256 c, __m256 d,
                                     __m256 e, __m256 f, __m256 g, __m256 h);
 

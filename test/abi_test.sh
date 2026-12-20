@@ -1,61 +1,61 @@
 #!/usr/bin/env bash
 # The wasm32 C boundary of runs (docs/spec/02_packs_and_run.md): test/abi's
-# harness calls runs.rk's runs from C and returns 0, or the failing check.
+# harness calls runs.kambr's runs from C and returns 0, or the failing check.
 set -euo pipefail
 test_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${test_dir}/.." && pwd)"
-rakec="${RAKEC:-${root}/_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-${root}/_build/default/src/bin/main.exe}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 for addressing in barrier plain; do
-  "${rakec}" --emit-c --target wasm-simd128 --wasm-addressing "${addressing}" -o "${tmp}/runs.c" "${test_dir}/abi/runs.rk"
+  "${kambrc}" --emit-c --target wasm-simd128 --wasm-addressing "${addressing}" -o "${tmp}/runs.c" "${test_dir}/abi/runs.kambr"
   clang --target=wasm32 -msimd128 -O2 -ffreestanding -nostdlib -Wl,--no-entry -Wl,--export=test \
     -o "${tmp}/abi.wasm" "${tmp}/runs.c" "${test_dir}/abi/harness.c"
   result="$(wasmtime run --invoke test "${tmp}/abi.wasm" 2>/dev/null)" \
     || { echo "abi (${addressing}): the harness trapped" >&2; exit 1; }
   test "${result}" = 0 || { echo "abi (${addressing}): check ${result} failed" >&2; exit 1; }
 done
-# Slow code calling C (interop.rk): its main returns 0, or the failing check.
-"${rakec}" --emit-c --target wasm-simd128 -o "${tmp}/interop.c" "${test_dir}/abi/interop.rk"
+# Slow code calling C (interop.kambr): its main returns 0, or the failing check.
+"${kambrc}" --emit-c --target wasm-simd128 -o "${tmp}/interop.c" "${test_dir}/abi/interop.kambr"
 clang --target=wasm32 -msimd128 -O2 -ffreestanding -nostdlib -Wl,--no-entry -Wl,--export=__main_void \
   -I"${test_dir}/abi" -o "${tmp}/interop.wasm" "${tmp}/interop.c" "${test_dir}/abi/interop.c"
 result="$(wasmtime run --invoke __main_void "${tmp}/interop.wasm" 2>/dev/null)" \
   || { echo "interop: the program trapped" >&2; exit 1; }
 test "${result}" = 0 || { echo "interop: check ${result} failed" >&2; exit 1; }
-"${rakec}" --verify-native --target wasm-simd128 -o "${tmp}/runs.o" "${test_dir}/abi/runs.rk"
-"${rakec}" --verify-native --target wasm-simd128 -o "${tmp}/interop.o" "${test_dir}/abi/interop.rk"
+"${kambrc}" --verify-native --target wasm-simd128 -o "${tmp}/runs.o" "${test_dir}/abi/runs.kambr"
+"${kambrc}" --verify-native --target wasm-simd128 -o "${tmp}/interop.o" "${test_dir}/abi/interop.kambr"
 
 # Typed function pointers cross the independent C header in both directions.
-"${rakec}" --emit-c --target wasm-simd128 -o "${tmp}/callbacks.c" "${test_dir}/abi/callbacks.rk"
+"${kambrc}" --emit-c --target wasm-simd128 -o "${tmp}/callbacks.c" "${test_dir}/abi/callbacks.kambr"
 clang --target=wasm32 -msimd128 -O2 -Wall -Wextra -Werror -ffreestanding -nostdlib \
   -Wl,--no-entry -Wl,--export=__main_void -I"${test_dir}/abi" \
   -o "${tmp}/callbacks.wasm" "${tmp}/callbacks.c" "${test_dir}/abi/callbacks.c"
 test "$(wasmtime run --invoke __main_void "${tmp}/callbacks.wasm" 2>/dev/null)" = 0
-"${rakec}" --verify-native --target wasm-simd128 -o "${tmp}/callbacks.o" "${test_dir}/abi/callbacks.rk"
+"${kambrc}" --verify-native --target wasm-simd128 -o "${tmp}/callbacks.o" "${test_dir}/abi/callbacks.kambr"
 
-"${rakec}" --emit-c --target wasm-simd128 -o "${tmp}/opaque.c" "${test_dir}/abi/opaque.rk"
+"${kambrc}" --emit-c --target wasm-simd128 -o "${tmp}/opaque.c" "${test_dir}/abi/opaque.kambr"
 clang --target=wasm32 -msimd128 -O2 -Wall -Wextra -Werror -ffreestanding -nostdlib \
   -Wl,--no-entry -Wl,--export=__main_void -I"${test_dir}/abi" \
   -o "${tmp}/opaque.wasm" "${tmp}/opaque.c" "${test_dir}/abi/opaque.c"
 test "$(wasmtime run --invoke __main_void "${tmp}/opaque.wasm" 2>/dev/null)" = 0
 
-"${rakec}" --emit-c --target wasm-simd128 -o "${tmp}/unions.c" "${test_dir}/abi/unions.rk"
+"${kambrc}" --emit-c --target wasm-simd128 -o "${tmp}/unions.c" "${test_dir}/abi/unions.kambr"
 clang --target=wasm32 -msimd128 -O2 -Wall -Wextra -Werror -ffreestanding -nostdlib \
   -Wl,--no-entry -Wl,--export=__main_void -I"${test_dir}/abi" \
   -o "${tmp}/unions.wasm" "${tmp}/unions.c" "${test_dir}/abi/unions.c"
 test "$(wasmtime run --invoke __main_void "${tmp}/unions.wasm" 2>/dev/null)" = 0
-"${rakec}" --verify-native --target wasm-simd128 -o "${tmp}/unions.o" "${test_dir}/abi/unions.rk"
+"${kambrc}" --verify-native --target wasm-simd128 -o "${tmp}/unions.o" "${test_dir}/abi/unions.kambr"
 
 # Process arguments use WASI's real command startup, including argv[argc].
-: "${RAKE_WASI_LIBC:?process startup checks need WASI libc from the development shell}"
-: "${RAKE_WASI_LIBC_DEV:?process startup checks need WASI headers from the development shell}"
-"${rakec}" --emit-c --target wasm-simd128 -o "${tmp}/arguments.c" "${test_dir}/abi/process_arguments.rk"
+: "${KAMBR_WASI_LIBC:?process startup checks need WASI libc from the development shell}"
+: "${KAMBR_WASI_LIBC_DEV:?process startup checks need WASI headers from the development shell}"
+"${kambrc}" --emit-c --target wasm-simd128 -o "${tmp}/arguments.c" "${test_dir}/abi/process_arguments.kambr"
 for source in arguments argument-oracle; do
   input="${tmp}/arguments.c"
   if [[ "${source}" = argument-oracle ]]; then input="${test_dir}/abi/process_arguments.c"; fi
   clang --target=wasm32-wasi -msimd128 -O2 -nostdlib \
-    -isystem "${RAKE_WASI_LIBC_DEV}/include" -L"${RAKE_WASI_LIBC}/lib" \
-    "${RAKE_WASI_LIBC}/lib/crt1-command.o" "${input}" -lc -o "${tmp}/${source}.wasm"
+    -isystem "${KAMBR_WASI_LIBC_DEV}/include" -L"${KAMBR_WASI_LIBC}/lib" \
+    "${KAMBR_WASI_LIBC}/lib/crt1-command.o" "${input}" -lc -o "${tmp}/${source}.wasm"
 done
 for case in empty words bytes; do
   case "${case}" in
@@ -63,7 +63,7 @@ for case in empty words bytes; do
     words) args=(alpha '' --flag) ;;
     bytes) args=('λ' '雪' 'a b') ;;
   esac
-  expected="$("${rakec}" --interpret "${test_dir}/abi/process_arguments.rk" -- "${args[@]}")"
+  expected="$("${kambrc}" --interpret "${test_dir}/abi/process_arguments.kambr" -- "${args[@]}")"
   actual=0; wasmtime run "${tmp}/arguments.wasm" "${args[@]}" || actual=$?
   oracle=0; wasmtime run "${tmp}/argument-oracle.wasm" "${args[@]}" || oracle=$?
   test "${actual}" = "${expected}" && test "${actual}" = "${oracle}" || {
