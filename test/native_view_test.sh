@@ -24,7 +24,7 @@ for profile in x86-sse2 x86-avx2 x86-avx512; do
     "${runner[@]}" "$tmp/run"
   done
 done
-"$root/demo/hashr/run.sh" --check
+"$root/demo/haeshr/run.sh" --check
 
 # Exercise both halves of a 16-bit shuffle using the edit
 # distance loop. Compare the whole band with the interpreter.
