@@ -282,7 +282,7 @@ let emit_x86_run ~profile program buffer (run : run) =
   let pool = X86_simd_asm.create_pool () in
   pool.next_label <- 0;
   let emit format = Printf.bprintf buffer ("    " ^^ format ^^ "\n") in
-  let label suffix = ".Lrake_stream_" ^ run.run_name ^ "_" ^ suffix in
+  let label suffix = ".Lkambr_stream_" ^ run.run_name ^ "_" ^ suffix in
   let descriptor name = List.find_map (function Stack_argument (n, slot) when n = name -> Some x86_argument_registers.(slot) | _ -> None) arguments |> Option.get in
   let descriptors = List.filter_map (function Stack_argument (_, slot) -> Some x86_argument_registers.(slot) | _ -> None) arguments in
   let result_descriptor = descriptor traverse.t_stack in
@@ -664,7 +664,7 @@ let emit_neon_run program buffer (run : run) =
   let compacting = List.exists (fun (o, _) -> o = Selection) full.outputs in
   let pool = Aarch64_neon_asm.create_pool () in
   let emit format = Printf.bprintf buffer ("    " ^^ format ^^ "\n") in
-  let label suffix = ".Lrake_stream_" ^ run.run_name ^ "_" ^ suffix in
+  let label suffix = ".Lkambr_stream_" ^ run.run_name ^ "_" ^ suffix in
   let descriptor name = List.find_map (function Stack_argument (n, slot) when n = name -> Some (Printf.sprintf "x%d" slot) | _ -> None) arguments |> Option.get in
   let descriptors = List.filter_map (function Stack_argument (_, slot) -> Some (Printf.sprintf "x%d" slot) | _ -> None) arguments in
   let result_descriptor = descriptor traverse.t_stack in
@@ -845,20 +845,20 @@ let compile ~profile ~features ~order program =
     let buffer = Buffer.create 2048 in
     let facts, constant_prefix = if profile = Target.Aarch64_neon then (
       let facts = emit_neon_run program buffer run in
-      (facts, ".Lrake_neon_const_"))
+      (facts, ".Lkambr_neon_const_"))
     else if List.exists (function Run_view _ -> true | _ -> false)
         run.run_params then (
       let facts = try
         X86_view_asm.compile ~profile ~features ~order buffer run
       with X86_view.Unsupported (loc, message) ->
         reject loc "%s" message in
-      (facts, ".Lrake_const_"))
+      (facts, ".Lkambr_const_"))
     else (
       let facts = emit_x86_run ~profile program buffer run in
-      (facts, ".Lrake_const_")) in
+      (facts, ".Lkambr_const_")) in
     (run.run_name, facts),
     Str.global_replace (Str.regexp_string constant_prefix)
-      (".Lrake_stream_" ^ run.run_name ^ "_const_") (Buffer.contents buffer)) program.runs in
+      (".Lkambr_stream_" ^ run.run_name ^ "_const_") (Buffer.contents buffer)) program.runs in
   let progbits = if profile = Target.Aarch64_neon then "%progbits" else "@progbits" in
   { assembly = String.concat "\n" (List.map snd parts) ^ ".section .note.GNU-stack,\"\"," ^ progbits ^ "\n";
     functions = List.map (fun run -> run.run_name) program.runs;

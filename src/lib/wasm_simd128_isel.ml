@@ -96,7 +96,7 @@ let comparison_instruction element comparison =
       prefix ^ (match comparison with
                 | N.Eq -> ".eq" | N.Ne -> ".ne" | N.Lt -> ".lt_s" | N.Le -> ".le_s" | N.Gt -> ".gt_s" | N.Ge -> ".ge_s")
   | N.F32, N.Ne ->
-      (* f32x4.ne is true for NaN lanes; Rake's ordered comparison is false there. *)
+      (* f32x4.ne is true for NaN lanes; Kambr's ordered comparison is false there. *)
       reject "f32 != needs an ordered comparison that the wasm-simd128 slice does not select yet"
   | element, _ ->
       reject "comparisons of %s racks are not part of the wasm-simd128 slice"
@@ -167,7 +167,7 @@ let select_function ?(mask_parameter = fun _ _ -> None) (func : N.func) =
   in
   (* One strict combine of two f32 racks given as instruction lists. Minimum and
      maximum take IEEE 754 minimum and maximum, then the canonical NaN 0x7fc00000
-     wherever either lane is NaN, as Rake's strict reductions require. *)
+     wherever either lane is NaN, as Kambr's strict reductions require. *)
   let strict_step name acc operand =
     match name with
     | "min" | "max" ->
@@ -246,7 +246,7 @@ let select_function ?(mask_parameter = fun _ _ -> None) (func : N.func) =
         emit operand @ [ Operation (if type_of operand = N.Rack N.U32
           then "f32x4.convert_i32x4_u" else "f32x4.convert_i32x4_s") ]
     | N.Convert { operand; element = (N.I32 | N.U32) as element }, N.Rack (N.I32 | N.U32) ->
-        (* trunc_sat alone rounds toward zero; nearest first gives Rake's round to nearest, ties to even. *)
+        (* trunc_sat alone rounds toward zero; nearest first gives Kambr's round to nearest, ties to even. *)
         emit operand @ [ Operation "f32x4.nearest"; Operation
           (if element = N.U32 then "i32x4.trunc_sat_f32x4_u" else "i32x4.trunc_sat_f32x4_s") ]
     | N.Binary (((N.Add | N.Sub | N.Mul | N.Div) as operation), left, right), N.Rack N.F32 ->
@@ -261,7 +261,7 @@ let select_function ?(mask_parameter = fun _ _ -> None) (func : N.func) =
     | N.Unary (N.Neg, operand), N.Rack N.F32 -> emit operand @ [ Operation "f32x4.neg" ]
     | N.Unary (N.Sqrt, operand), N.Rack N.F32 -> emit operand @ [ Operation "f32x4.sqrt" ]
     | N.Compare (N.Ne, left, right), N.Mask when type_of left = N.Rack N.F32 ->
-        (* Rake's != is ordered, false where either lane is NaN: less or greater. *)
+        (* Kambr's != is ordered, false where either lane is NaN: less or greater. *)
         let a = scratch_local V128 and b = scratch_local V128 in
         emit left @ [ Local_set a ] @ emit right @ [ Local_set b ]
         @ [ Local_get a; Local_get b; Operation "f32x4.lt"; Local_get a; Local_get b; Operation "f32x4.gt"; Operation "v128.or" ]
@@ -346,7 +346,7 @@ let select_function ?(mask_parameter = fun _ _ -> None) (func : N.func) =
     | N.Reinterpret { operand; _ }, N.Rack _ -> emit operand
     | N.Relaxed { name; operands }, N.Rack N.F32 -> emit_in_order operands @ [ Operation ("f32x4." ^ name) ]
     | N.Compare (N.Ne, left, right), N.Scalar N.I1 when type_of left = N.Scalar N.F32 ->
-        (* Rake's != is ordered, for uniforms as for racks: less or greater. *)
+        (* Kambr's != is ordered, for uniforms as for racks: less or greater. *)
         let a = scratch_local F32 and b = scratch_local F32 in
         emit left @ [ Local_set a ] @ emit right @ [ Local_set b ]
         @ [ Local_get a; Local_get b; Operation "f32.lt"; Local_get a; Local_get b; Operation "f32.gt"; Operation "i32.or" ]

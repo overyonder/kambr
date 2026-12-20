@@ -3,8 +3,8 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tree_sitter_root="${TREE_SITTER_RAKE_DIR:-$(cd "${project_root}/../tree-sitter-rake" 2>/dev/null && pwd)}"
-rakec="${RAKEC:-${project_root}/_build/default/src/bin/main.exe}"
+tree_sitter_root="${TREE_SITTER_KAMBR_DIR:-$(cd "${project_root}/../tree-sitter-kambr" 2>/dev/null && pwd)}"
+kambrc="${KAMBRC:-${project_root}/_build/default/src/bin/main.exe}"
 tree_sitter="${TREE_SITTER_BIN:-tree-sitter}"
 main_manifest="${project_root}/test/manifest.tsv"
 parser_manifest="${project_root}/test/parser/manifest.tsv"
@@ -16,14 +16,14 @@ fail() {
   exit 1
 }
 
-test -x "${rakec}" || fail "compiler not found at ${rakec}; run dune build"
+test -x "${kambrc}" || fail "compiler not found at ${kambrc}; run dune build"
 test -f "${tree_sitter_root}/grammar.js" \
   || fail "Tree-sitter grammar not found at ${tree_sitter_root}"
 command -v "${tree_sitter}" >/dev/null \
   || fail "${tree_sitter} is unavailable; enter the Tree-sitter Nix shell"
 
 compiler_parse() {
-  "${rakec}" --emit-ast "$1"
+  "${kambrc}" --emit-ast "$1"
 }
 
 tree_sitter_parse() {
@@ -84,7 +84,7 @@ if test "$(wc -l <"${tmp}/parser-manifest-paths")" -ne \
     "$(sort -u "${tmp}/parser-manifest-paths" | wc -l)"; then
   fail "parser manifest contains duplicate fixture paths"
 fi
-(cd "${project_root}" && find test/parser/malformed -type f -name '*.rk.invalid' -print | sort) \
+(cd "${project_root}" && find test/parser/malformed -type f -name '*.kambr.invalid' -print | sort) \
   >"${tmp}/malformed-paths"
 diff -u "${tmp}/parser-manifest-paths" "${tmp}/malformed-paths" \
   || fail "parser manifest and malformed fixture tree differ"

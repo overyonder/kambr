@@ -26,8 +26,8 @@ Nothing converts an operand to fit. `extract(x, lane)` in [primitives, operation
 
 A scratch can produce the scalar from a reduction, and a run can bind that as a uniform with `let <x: T> = ...`. This WebAssembly run computes the spread once, and then broadcasts it to all lanes of the output rack:
 
-<!-- rake-check: run 103 -->
-```rake
+<!-- kambr-check: run 103 -->
+```kambr
 scratch top(values: f32s) -> f32:
   maximum(values)
 
@@ -49,8 +49,8 @@ slow main() -> i32:
 
 Register kernels can also perform arithmetic on uniform results, so you can produce a single `f32` value by subtracting the minimum value in a rack from its maximum:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch spread(values: f32s) -> f32:
   maximum(values) - minimum(values)
 
@@ -79,8 +79,8 @@ For mask reductions, the associative bitwise operations allow a tree combination
 
 For integer add and mult, wrapping is modulo 2³² (even for signed values), and extrema preserve the ordering of the input (signed or unsigned). These operations are also associative, allowing tree combination of lane groups in an implementation without changing the result. A reduction will include all lanes (values from divisions in an AVX register). For `[2, 3, 1, 4]`, `scan_sum` will give `[2, 5, 6, 10]`. Each invocation begins a new prefix from lane 0; carrying forward the running prefix is separate work (in a general run's loop).
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch total_counts(counts: u32s) -> u32:
   sum(counts)
 
@@ -110,8 +110,8 @@ All lanes of a scan or reduction are dependent and therefore can't be executed u
 
 All profiles implement scans, reductions and mask reductions on `f32s`, `i32s`, `u32s` and float masks. Other integer widths for scans and reductions are WIP.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch running_total(values: f32s) -> f32s:
   scan_sum(values)
 ```

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 304" width="1000" height="304" role="img" aria-labelledby="title desc">
+  <title id="title">Kambr</title>
+  <desc id="desc">Eight lanes in a single rack. The comb takes square roots in the five nonnegative lanes and returns zero in the other three.</desc>
+  <defs><pattern id="grid" width="100" height="76" patternUnits="userSpaceOnUse"><path d="M100 0H0V76" fill="none" stroke="#29231e" stroke-width="1.5"/></pattern></defs>
+  <rect width="1000" height="304" rx="15" fill="#100e0d"/>
+  <rect width="1000" height="304" rx="15" fill="url(#grid)"/>
+  <g transform="translate(43 104)"><path fill="#ff9000" fill-rule="evenodd" d="M0 0h100v96H91V48h-4v48h-9V48h-4v48h-9V48h-4v48h-9V48h-4v48h-9V48h-4v48h-9V48h-4v48h-9V48H9v48H0Z M9 10h4v28h-4Z M22 10h4v28h-4Z M35 10h4v28h-4Z M48 10h4v28h-4Z M61 10h4v28h-4Z M74 10h4v28h-4Z M87 10h4v28h-4Z"/></g>
+  <g fill="#fff5e8" transform="translate(166 113)">
+    <path d="M0 0h16v35L46 0h20L34 36l33 43H47L22 47l-6 7v25H0Z"/>
+    <path fill-rule="evenodd" d="M74 62c0-12 9-18 24-19l14-1v-3c0-6-4-9-11-9-6 0-11 2-13 8l-13-3c3-11 12-17 27-17 16 0 25 7 25 21v40h-14v-8c-4 6-10 9-19 9C82 80 74 73 74 62Zm38-10-12 1c-7 1-11 3-11 8 0 4 3 7 10 7 7 0 13-5 13-12Z"/>
+    <path d="M139 20h14v9c3-7 10-11 18-11 9 0 15 4 18 11 4-7 11-11 20-11 13 0 21 8 21 23v38h-15V44c0-9-4-13-11-13s-12 5-12 14v34h-15V44c0-9-4-13-11-13s-12 5-12 14v34h-15Z"/>
+    <path fill-rule="evenodd" d="M242 0h15v28c4-7 11-10 19-10 15 0 25 12 25 31s-10 31-25 31c-9 0-15-4-19-10v9h-15ZM257 49c0 11 5 18 14 18s14-7 14-18-5-18-14-18-14 7-14 18Z"/>
+    <g transform="translate(46 0)"><path d="M265 20h14v10c3-7 10-11 18-11h4v15h-6c-10 0-15 6-15 16v29h-15Z"/></g>
+  </g>
+    <g transform="translate(560 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">16</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="M-14 153h6l6 11 7-25h10" stroke="#ff9000" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#ff9000"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#100e0d">4</text>
+    </g>
+    <g transform="translate(615 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">−9</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#856b54" stroke-width="2" stroke-dasharray="4 4"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#856b54" stroke-width="2"/>
+      <path d="M-9 152H9" stroke="#856b54" stroke-width="3"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#382718"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">0</text>
+    </g>
+    <g transform="translate(670 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">25</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="M-14 153h6l6 11 7-25h10" stroke="#ff9000" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#ff9000"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#100e0d">5</text>
+    </g>
+    <g transform="translate(725 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">0</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="M-14 153h6l6 11 7-25h10" stroke="#ff9000" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#ff9000"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#100e0d">0</text>
+    </g>
+    <g transform="translate(780 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">−4</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#856b54" stroke-width="2" stroke-dasharray="4 4"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#856b54" stroke-width="2"/>
+      <path d="M-9 152H9" stroke="#856b54" stroke-width="3"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#382718"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">0</text>
+    </g>
+    <g transform="translate(835 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">36</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="M-14 153h6l6 11 7-25h10" stroke="#ff9000" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#ff9000"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#100e0d">6</text>
+    </g>
+    <g transform="translate(890 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">−1</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#856b54" stroke-width="2" stroke-dasharray="4 4"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#856b54" stroke-width="2"/>
+      <path d="M-9 152H9" stroke="#856b54" stroke-width="3"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#382718"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">0</text>
+    </g>
+    <g transform="translate(945 0)">
+      <rect x="-23" y="46" width="46" height="44" rx="4" fill="#251f1b" stroke="#493a2c"/>
+      <text x="0" y="76" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#fff5e8">49</text>
+      <path d="M0 90v40m0 44v40" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="m-5 207 5 6 5-6" fill="none" stroke="#ff9000" stroke-width="2"/>
+      <path d="M-14 153h6l6 11 7-25h10" stroke="#ff9000" stroke-width="3.5" stroke-linejoin="round" fill="none"/>
+      <rect x="-23" y="214" width="46" height="44" rx="4" fill="#ff9000"/>
+      <text x="0" y="244" text-anchor="middle" font-family="DejaVu Sans Mono,monospace" font-size="23" font-weight="600" fill="#100e0d">7</text>
+    </g>
+</svg>

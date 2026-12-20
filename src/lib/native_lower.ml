@@ -1,7 +1,7 @@
-(** Direct lowering from checked Rake AST to native, rack-preserving SSA.
+(** Direct lowering from checked Kambr AST to native, rack-preserving SSA.
 
     The executable slice covers straight-line [scratch] definitions and
-    predicated [rake] definitions. Unsupported forms fail here rather than
+    predicated [comb] definitions. Unsupported forms fail here rather than
     leaking into target legalization. *)
 
 open Ast
@@ -28,7 +28,7 @@ type binding = Ir.value * Ir.typ
 
 type state = {
   profile : Target.profile;
-  callees : def StringMap.t;  (** scratches and rakes, inlined at their calls *)
+  callees : def StringMap.t;  (** scratches and combs, inlined at their calls *)
   global_tines : def list;
   mutable inline_depth : int;
   mutable next_value : int;
@@ -49,7 +49,7 @@ let callee_table definitions =
   List.fold_left
     (fun table (definition : def) ->
       match definition.v with
-      | DScratch (name, _, _, _) | DRake (name, _, _, _, _, _, _) -> StringMap.add name definition table
+      | DScratch (name, _, _, _) | DComb (name, _, _, _, _, _, _) -> StringMap.add name definition table
       | _ -> table)
     StringMap.empty definitions
 
@@ -292,8 +292,8 @@ let uniform_negation state provenance loc operand =
     Ok (emit state loc provenance (Ir.Scalar element)
       (Ir.Extract { rack = fst negated; lane = fst lane }))
 
-(** Rake's exp, log, log2 and tanh on an f32 rack: the binary32 operations
-    of {!Rake_math}, lane by lane, special cases chosen by vector select. *)
+(** Kambr's exp, log, log2 and tanh on an f32 rack: the binary32 operations
+    of {!Kambr_math}, lane by lane, special cases chosen by vector select. *)
 let expand_math state loc name x =
   let f32_rack = Ir.Rack Ir.F32 and i32_rack = Ir.Rack Ir.I32 in
   let e typ op = fst (emit state loc Ir.source typ op) in
@@ -314,11 +314,11 @@ let expand_math state loc name x =
     List.fold_left (fun y c -> fop Ir.Add (fop Ir.Mul y v) (k c)) (k (List.hd coefficients)) (List.tl coefficients)
   in
   let exp_core v =
-    let n = e f32_rack (Ir.Unary (Ir.Floor, fop Ir.Add (fop Ir.Mul v (k Rake_math.log2e)) (k 0.5))) in
-    let r = fop Ir.Sub v (fop Ir.Mul n (k Rake_math.ln2_high)) in
-    let r = fop Ir.Sub r (fop Ir.Mul n (k Rake_math.ln2_low)) in
+    let n = e f32_rack (Ir.Unary (Ir.Floor, fop Ir.Add (fop Ir.Mul v (k Kambr_math.log2e)) (k 0.5))) in
+    let r = fop Ir.Sub v (fop Ir.Mul n (k Kambr_math.ln2_high)) in
+    let r = fop Ir.Sub r (fop Ir.Mul n (k Kambr_math.ln2_low)) in
     let z = fop Ir.Mul r r in
-    let y = poly Rake_math.exp_poly r in
+    let y = poly Kambr_math.exp_poly r in
     let y = fop Ir.Add (fop Ir.Mul y z) r in
     let y = fop Ir.Add y (k 1.0) in
     let kk = e i32_rack (Ir.Convert { operand = n; element = Ir.I32 }) in
@@ -326,35 +326,35 @@ let expand_math state loc name x =
     let k2 = iop Ir.Sub kk k1 in
     let pow2 v = as_f32 (shift Ir.Shift_left (iop Ir.Add v (ik 127l)) 23l) in
     let result = fop Ir.Mul (fop Ir.Mul y (pow2 k1)) (pow2 k2) in
-    let result = sel f32_rack (cmp Ir.Gt v (k Rake_math.exp_high)) (k Float.infinity) result in
-    let result = sel f32_rack (cmp Ir.Lt v (k Rake_math.exp_low)) (k 0.0) result in
+    let result = sel f32_rack (cmp Ir.Gt v (k Kambr_math.exp_high)) (k Float.infinity) result in
+    let result = sel f32_rack (cmp Ir.Lt v (k Kambr_math.exp_low)) (k 0.0) result in
     sel f32_rack (nan_lanes v) v result
   in
   let log_core two =
-    let small = cmp Ir.Lt x (k Rake_math.min_normal) in
-    let xs = sel f32_rack small (fop Ir.Mul x (k Rake_math.two_23)) x in
+    let small = cmp Ir.Lt x (k Kambr_math.min_normal) in
+    let xs = sel f32_rack small (fop Ir.Mul x (k Kambr_math.two_23)) x in
     let adjust = sel i32_rack small (ik (-23l)) (ik 0l) in
     let b = as_i32 xs in
     let exponent = iop Ir.Add (iop Ir.Sub (iop Ir.And (shift Ir.Shift_right b 23l) (ik 0xffl)) (ik 126l)) adjust in
     let m = as_f32 (iop Ir.Or (iop Ir.And b (ik 0x807fffffl)) (ik 0x3f000000l)) in
-    let low = cmp Ir.Lt m (k Rake_math.sqrt_half) in
+    let low = cmp Ir.Lt m (k Kambr_math.sqrt_half) in
     let exponent = iop Ir.Sub exponent (sel i32_rack low (ik 1l) (ik 0l)) in
     let m = sel f32_rack low (fop Ir.Sub (fop Ir.Add m m) (k 1.0)) (fop Ir.Sub m (k 1.0)) in
     let z = fop Ir.Mul m m in
-    let y = fop Ir.Mul (fop Ir.Mul (poly Rake_math.log_poly m) m) z in
+    let y = fop Ir.Mul (fop Ir.Mul (poly Kambr_math.log_poly m) m) z in
     let fe = e f32_rack (Ir.Convert { operand = exponent; element = Ir.F32 }) in
     let result =
       if two then
         let y = fop Ir.Sub y (fop Ir.Mul (k 0.5) z) in
-        fop Ir.Add (fop Ir.Mul (fop Ir.Add m y) (k Rake_math.log2e)) fe
+        fop Ir.Add (fop Ir.Mul (fop Ir.Add m y) (k Kambr_math.log2e)) fe
       else
-        let y = fop Ir.Add y (fop Ir.Mul fe (k Rake_math.ln2_low)) in
+        let y = fop Ir.Add y (fop Ir.Mul fe (k Kambr_math.ln2_low)) in
         let y = fop Ir.Sub y (fop Ir.Mul (k 0.5) z) in
-        fop Ir.Add (fop Ir.Add m y) (fop Ir.Mul fe (k Rake_math.ln2_high))
+        fop Ir.Add (fop Ir.Add m y) (fop Ir.Mul fe (k Kambr_math.ln2_high))
     in
     let result = sel f32_rack (cmp Ir.Eq x (k Float.infinity)) x result in
     let result = sel f32_rack (cmp Ir.Eq x (k 0.0)) (k Float.neg_infinity) result in
-    let result = sel f32_rack (cmp Ir.Lt x (k 0.0)) (k Rake_math.canonical_nan) result in
+    let result = sel f32_rack (cmp Ir.Lt x (k 0.0)) (k Kambr_math.canonical_nan) result in
     sel f32_rack (nan_lanes x) x result
   in
   let value =
@@ -370,17 +370,17 @@ let expand_math state loc name x =
           sel f32_rack (cmp Ir.Lt x (k 0.0)) (e f32_rack (Ir.Unary (Ir.Neg, r))) r
         in
         let z = fop Ir.Mul x x in
-        let small = fop Ir.Add (fop Ir.Mul (fop Ir.Mul (poly Rake_math.tanh_poly z) z) x) x in
+        let small = fop Ir.Add (fop Ir.Mul (fop Ir.Mul (poly Kambr_math.tanh_poly z) z) x) x in
         let result = sel f32_rack (cmp Ir.Eq x (k 0.0)) x small in
-        let result = sel f32_rack (cmp Ir.Ge a (k Rake_math.tanh_switch)) big result in
+        let result = sel f32_rack (cmp Ir.Ge a (k Kambr_math.tanh_switch)) big result in
         let result =
-          sel f32_rack (cmp Ir.Gt a (k Rake_math.tanh_limit)) (sel f32_rack (cmp Ir.Gt x (k 0.0)) (k 1.0) (k (-1.0))) result
+          sel f32_rack (cmp Ir.Gt a (k Kambr_math.tanh_limit)) (sel f32_rack (cmp Ir.Gt x (k 0.0)) (k 1.0) (k (-1.0))) result
         in
         sel f32_rack (nan_lanes x) x result
   in
   (value, f32_rack)
 
-(* Inlining of user scratches and rakes: set by the lowering entry points,
+(* Inlining of user scratches and combs: set by the lowering entry points,
    implemented once the statement lowering below exists. *)
 let inline_call :
     (state -> Ir.provenance -> loc -> def -> binding list -> (binding, error) result) ref =
@@ -505,7 +505,7 @@ let rec lower_expr state provenance (expr : expr) =
       let callee = StringMap.find name state.callees in
       let parameters =
         match callee.v with
-        | DScratch (_, parameters, _, _) | DRake (_, parameters, _, _, _, _, _) -> parameters
+        | DScratch (_, parameters, _, _) | DComb (_, parameters, _, _, _, _, _) -> parameters
         | _ -> []
       in
       if List.length parameters <> List.length arguments then
@@ -1009,7 +1009,7 @@ let lower_binding state provenance loc name annotation expression =
   let* () = bind state loc name value in
   Ok value
 
-(** A statement of a scratch body, or of a scratch or rake inlined under the
+(** A statement of a scratch body, or of a scratch or comb inlined under the
     caller's predication [through]. Mutable locations are SSA rebindings, and
     [repeat] unrolls: a scratch stays straight-line code. *)
 let rec lower_statement_in state ~through active_fused (statement : stmt) =
@@ -1384,7 +1384,7 @@ let lower_sweep ?outer state definition_loc (sweep : sweep) =
   let* () = bind state definition_loc sweep.sweep_binding result in
   Ok result
 
-let lower_rake ~profile ~definitions definition_loc name parameters result setup tines throughs sweep =
+let lower_comb ~profile ~definitions definition_loc name parameters result setup tines throughs sweep =
   let state = new_state ~profile ~definitions ~parameter_count:(List.length parameters) in
   let rec add_parameters index reversed = function
     | [] -> Ok (List.rev reversed)
@@ -1425,16 +1425,16 @@ let lower_rake ~profile ~definitions definition_loc name parameters result setup
     | None when result.result_name = sweep.sweep_binding -> Ok sweep_value
     | None ->
         errorf definition_loc
-          "rake result '%s' must name the total sweep binding '%s'"
+          "comb result '%s' must name the total sweep binding '%s'"
           result.result_name sweep.sweep_binding
   in
   let* () =
     match result.result_type with
-    | None -> expect_type definition_loc "implicit rake result" (Ir.Rack Ir.F32) return_value
+    | None -> expect_type definition_loc "implicit comb result" (Ir.Rack Ir.F32) return_value
     | Some annotation ->
         if List.mem (snd return_value) native_racks then
           check_annotation (Some annotation) (snd return_value)
-        else error annotation.loc "a rake result must be a rack"
+        else error annotation.loc "a comb result must be a rack"
   in
   let func =
     {
@@ -1452,10 +1452,10 @@ let lower_rake ~profile ~definitions definition_loc name parameters result setup
   match Ir.verify_function ~floating_point_exceptions:(floating_point_exceptions state) func with
   | Ok () -> Ok func
   | Error errors ->
-      errorf definition_loc "generated invalid native rake IR: %s"
+      errorf definition_loc "generated invalid native comb IR: %s"
         (String.concat "; " (List.map Ir.format_error errors))
 
-(** Inlining a call to a user scratch or rake: the callee's body is lowered
+(** Inlining a call to a user scratch or comb: the callee's body is lowered
     in the caller's function, with its parameters bound to the arguments and
     its operations under the caller's predication. Vector code calls no
     function at run time. *)
@@ -1494,7 +1494,7 @@ let inline_definition state (provenance : Ir.provenance) loc (callee : def) valu
           let* value = find_binding state loc result.result_name in
           let* () = check_annotation result.result_type (snd value) in
           Ok value
-      | DRake (_, parameters, result, setup, tines, throughs, sweep) ->
+      | DComb (_, parameters, result, setup, tines, throughs, sweep) ->
           let* () = bind_parameters parameters in
           let* () = lower_statements_in state ~through setup in
           let rec lower_tines = function
@@ -1515,7 +1515,7 @@ let inline_definition state (provenance : Ir.provenance) loc (callee : def) valu
           let* value = lower_sweep ?outer:through state loc sweep in
           let* () = check_annotation result.result_type (snd value) in
           Ok value
-      | _ -> error loc "only scratches and rakes are inlined"
+      | _ -> error loc "only scratches and combs are inlined"
     in
     state.inline_depth <- state.inline_depth - 1;
     state.bindings <- saved_bindings;
@@ -1598,9 +1598,9 @@ let lower_definition ?(profile = Target.Wasm_simd128) ?(definitions = []) (defin
   | DPack _ -> error definition.loc "pack definitions are not supported by native lowering"
   | DSingle _ -> error definition.loc "single definitions are not supported by native lowering"
   | DType _ -> error definition.loc "type aliases are not supported by native lowering"
-  | DTine _ -> error definition.loc "a global tine is instantiated in a rake, not emitted as a function"
-  | DRake (name, parameters, result, setup, tines, throughs, sweep) ->
-      lower_rake ~profile ~definitions definition.loc name parameters result setup tines throughs sweep
+  | DTine _ -> error definition.loc "a global tine is instantiated in a comb, not emitted as a function"
+  | DComb (name, parameters, result, setup, tines, throughs, sweep) ->
+      lower_comb ~profile ~definitions definition.loc name parameters result setup tines throughs sweep
   | DRun _ -> error definition.loc "run definitions are not supported by native lowering"
   | DRecord _ | DUnion _ | DSlow _ | DExtern _ | DState _ | DEmbed _ | DConst _ ->
       errorf definition.loc "%s is lowered by the slow tier, not native scratch lowering"

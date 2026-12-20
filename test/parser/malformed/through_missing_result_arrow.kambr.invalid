@@ -1,0 +1,9 @@
+comb malformed_through(values: f32s) -> f32s:
+  tine #active means values >= <0.0>
+
+  through #active else <0.0> active_value:
+    values
+
+  sweep:
+    | #active => active_value
+    | _       => values

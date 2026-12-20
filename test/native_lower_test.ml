@@ -1,7 +1,7 @@
-open Rake
+open Kambr
 open Ast
 
-let loc line = { file = "native_lower_test.rk"; line; col = 3; offset = line * 10 }
+let loc line = { file = "native_lower_test.kambr"; line; col = 3; offset = line * 10 }
 let expr line value = node value (loc line)
 let stmt line value = node value (loc line)
 let var line name = expr line (EVar name)
@@ -65,10 +65,10 @@ let () =
   (match Native_ir.verify_function ~floating_point_exceptions:false lowered with
   | Ok () -> ()
   | Error errors -> failwith (String.concat "\n" (List.map Native_ir.format_error errors)));
-  if lowered.loc.file <> "native_lower_test.rk" || lowered.loc.line <> 1 then
+  if lowered.loc.file <> "native_lower_test.kambr" || lowered.loc.line <> 1 then
     failwith "function source location was not retained";
   (match lowered.body.instructions with
-  | first :: _ when first.loc.file = "native_lower_test.rk" && first.loc.line = 2 -> ()
+  | first :: _ when first.loc.file = "native_lower_test.kambr" && first.loc.line = 2 -> ()
   | _ -> failwith "instruction source location was not retained");
   let dump = Native_ir.dump [ lowered ] in
   List.iter

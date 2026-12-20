@@ -1,16 +1,16 @@
 /**
- * Rake Unified Raytracer Benchmark
+ * Kambr Unified Raytracer Benchmark
  *
  * Tests all available implementations:
  *   CPU:
  *     - C scalar (baseline)
  *     - C SSE (width 4)
  *     - C AVX2 (width 8)
- *     - Rake SSE (width 4)      [if linked]
- *     - Rake AVX2 (width 8)     [if linked]
+ *     - Kambr SSE (width 4)      [if linked]
+ *     - Kambr AVX2 (width 8)     [if linked]
  *   GPU:
  *     - C + GLSL shader         [stub - use demo-gpu]
- *     - Rake GPU (width 1)      [stub - not yet implemented]
+ *     - Kambr GPU (width 1)      [stub - not yet implemented]
  *
  * Build: make bench
  */
@@ -54,25 +54,25 @@ typedef struct {
 } BenchResult;
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * External Rake Functions (conditionally linked)
+ * External Kambr Functions (conditionally linked)
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-#ifdef RAKE_SSE
+#ifdef KAMBR_SSE
 extern __m128 intersect_flat(__m128 ox, __m128 oy, __m128 oz,
                              __m128 dx, __m128 dy, __m128 dz,
                              float cx, float cy, float cz, float r);
-#define RAKE_SSE_AVAILABLE 1
+#define KAMBR_SSE_AVAILABLE 1
 #else
-#define RAKE_SSE_AVAILABLE 0
+#define KAMBR_SSE_AVAILABLE 0
 #endif
 
-#ifdef RAKE_AVX
+#ifdef KAMBR_AVX
 extern __m256 intersect_flat(__m256 ox, __m256 oy, __m256 oz,
                              __m256 dx, __m256 dy, __m256 dz,
                              float cx, float cy, float cz, float r);
-#define RAKE_AVX_AVAILABLE 1
+#define KAMBR_AVX_AVAILABLE 1
 #else
-#define RAKE_AVX_AVAILABLE 0
+#define KAMBR_AVX_AVAILABLE 0
 #endif
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -231,11 +231,11 @@ void trace_c_avx(RayPack *rays, Sphere *spheres, int num_spheres, float *result)
 #endif
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Rake SSE Implementation (width 4)
+ * Kambr SSE Implementation (width 4)
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-#if RAKE_SSE_AVAILABLE
-void trace_rake_sse(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
+#if KAMBR_SSE_AVAILABLE
+void trace_comb_sse(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
     for (int i = 0; i < NUM_RAYS; i++) result[i] = 1e30f;
 
     for (int s = 0; s < num_spheres; s++) {
@@ -263,11 +263,11 @@ void trace_rake_sse(RayPack *rays, Sphere *spheres, int num_spheres, float *resu
 #endif
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * Rake AVX2 Implementation (width 8)
+ * Kambr AVX2 Implementation (width 8)
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-#if RAKE_AVX_AVAILABLE
-void trace_rake_avx(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
+#if KAMBR_AVX_AVAILABLE
+void trace_comb_avx(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
     for (int i = 0; i < NUM_RAYS; i++) result[i] = 1e30f;
 
     for (int s = 0; s < num_spheres; s++) {
@@ -376,7 +376,7 @@ void print_result(BenchResult r, double baseline_time) {
 int main(void) {
     printf("\n");
     printf("══════════════════════════════════════════════════════════════════\n");
-    printf("  Rake Raytracer Benchmark\n");
+    printf("  Kambr Raytracer Benchmark\n");
     printf("══════════════════════════════════════════════════════════════════\n");
     printf("  Resolution: %d x %d (%d rays)\n", WIDTH, HEIGHT, NUM_RAYS);
     printf("  Spheres: %d\n", NUM_SPHERES);
@@ -415,21 +415,21 @@ int main(void) {
     BenchResult r_c_avx = { .name = "C AVX2 (width 8)", .available = false };
 #endif
 
-#if RAKE_SSE_AVAILABLE
-    BenchResult r_rake_sse = run_benchmark("Rake SSE (width 4)", trace_rake_sse, &rays, spheres, NUM_SPHERES, result);
+#if KAMBR_SSE_AVAILABLE
+    BenchResult r_kambr_sse = run_benchmark("Kambr SSE (width 4)", trace_comb_sse, &rays, spheres, NUM_SPHERES, result);
 #else
-    BenchResult r_rake_sse = { .name = "Rake SSE (width 4)", .available = false };
+    BenchResult r_kambr_sse = { .name = "Kambr SSE (width 4)", .available = false };
 #endif
 
-#if RAKE_AVX_AVAILABLE
-    BenchResult r_rake_avx = run_benchmark("Rake AVX2 (width 8)", trace_rake_avx, &rays, spheres, NUM_SPHERES, result);
+#if KAMBR_AVX_AVAILABLE
+    BenchResult r_kambr_avx = run_benchmark("Kambr AVX2 (width 8)", trace_comb_avx, &rays, spheres, NUM_SPHERES, result);
 #else
-    BenchResult r_rake_avx = { .name = "Rake AVX2 (width 8)", .available = false };
+    BenchResult r_kambr_avx = { .name = "Kambr AVX2 (width 8)", .available = false };
 #endif
 
     /* GPU stubs */
     BenchResult r_glsl = { .name = "C + GLSL (GPU)", .available = false };
-    BenchResult r_rake_gpu = { .name = "Rake GPU (width 1)", .available = false };
+    BenchResult r_kambr_gpu = { .name = "Kambr GPU (width 1)", .available = false };
 
     /* Results */
     printf("══════════════════════════════════════════════════════════════════\n");
@@ -439,12 +439,12 @@ int main(void) {
     print_result(r_scalar, r_scalar.time_ms);
     print_result(r_c_sse, r_scalar.time_ms);
     print_result(r_c_avx, r_scalar.time_ms);
-    print_result(r_rake_sse, r_scalar.time_ms);
-    print_result(r_rake_avx, r_scalar.time_ms);
+    print_result(r_kambr_sse, r_scalar.time_ms);
+    print_result(r_kambr_avx, r_scalar.time_ms);
 
     printf("\n  GPU Implementations:\n");
     print_result(r_glsl, r_scalar.time_ms);
-    print_result(r_rake_gpu, r_scalar.time_ms);
+    print_result(r_kambr_gpu, r_scalar.time_ms);
 
     printf("\n══════════════════════════════════════════════════════════════════\n");
 
@@ -453,8 +453,8 @@ int main(void) {
     int ref_hits = r_scalar.hits;
     if (r_c_sse.available && r_c_sse.hits != ref_hits) all_match = false;
     if (r_c_avx.available && r_c_avx.hits != ref_hits) all_match = false;
-    if (r_rake_sse.available && r_rake_sse.hits != ref_hits) all_match = false;
-    if (r_rake_avx.available && r_rake_avx.hits != ref_hits) all_match = false;
+    if (r_kambr_sse.available && r_kambr_sse.hits != ref_hits) all_match = false;
+    if (r_kambr_avx.available && r_kambr_avx.hits != ref_hits) all_match = false;
 
     if (all_match) {
         printf("  All implementations produce identical results (%d hits)\n", ref_hits);

@@ -1,4 +1,4 @@
-open Rake
+open Kambr
 open Ast
 open Native_reference
 
@@ -183,7 +183,7 @@ let test_strict_reductions_and_scans () =
     minimum
   |> get |> expect_scalar (Int32.float_of_bits 0x7fc00000l)
 
-let test_rake_priority_and_inactive_lanes () =
+let test_kambr_priority_and_inactive_lanes () =
   let predicate operation =
     node (PCmp (var "values", operation, expression (EBroadcast (float 0.0)))) loc
   in
@@ -207,7 +207,7 @@ let test_rake_priority_and_inactive_lanes () =
   in
   let definition =
     node
-      (DRake
+      (DComb
          ( "priority",
            [ PRack ("values", None) ],
            { result_name = "result"; result_type = None },
@@ -219,7 +219,7 @@ let test_rake_priority_and_inactive_lanes () =
            sweep ))
       loc
   in
-  eval_rake ~lanes:4 definition [ rack [| -1.0; 0.0; 1.0; nan |] ]
+  eval_comb ~lanes:4 definition [ rack [| -1.0; 0.0; 1.0; nan |] ]
   |> get |> expect_rack [| 2.0; 1.0; 1.0; 3.0 |]
 
 let test_integer_folds () =
@@ -510,5 +510,5 @@ let () =
   test_strict_reductions_and_scans ();
   test_integer_folds ();
   test_uniform_arithmetic ();
-  test_rake_priority_and_inactive_lanes ();
+  test_kambr_priority_and_inactive_lanes ();
   print_endline "native executable semantics tests passed"

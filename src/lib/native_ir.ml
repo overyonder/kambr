@@ -1,4 +1,4 @@
-(** Target-independent, rack-preserving SSA for Rake's native backend.
+(** Target-independent, rack-preserving SSA for Kambr's native backend.
 
     This IR deliberately stops before legalization.  A target profile decides
     lane counts, legal operations, register classes, and instruction forms. *)

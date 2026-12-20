@@ -2,7 +2,7 @@
 
     This module is deliberately independent of code generation.  Every
     arithmetic result is rounded back to IEEE-754 binary32 so that an OCaml
-    host's binary64 arithmetic does not accidentally define Rake arithmetic. *)
+    host's binary64 arithmetic does not accidentally define Kambr arithmetic. *)
 
 open Ast
 
@@ -437,13 +437,13 @@ let shuffle_racks loc racks indices =
 
 (* ─── Integer racks of every width, bit reinterpretation and literals ── *)
 
-(** The callable scratches and rakes, for inlined calls. *)
+(** The callable scratches and combs, for inlined calls. *)
 let definitions : def list ref = ref []
 
 let eval_scratch_ref : (lanes:int -> def -> value list -> (value, error) result) ref =
   ref (fun ~lanes:_ (d : def) _ -> error d.loc (Unsupported_definition "inline call"))
 
-let eval_rake_ref : (lanes:int -> def -> value list -> (value, error) result) ref =
+let eval_comb_ref : (lanes:int -> def -> value list -> (value, error) result) ref =
   ref (fun ~lanes:_ (d : def) _ -> error d.loc (Unsupported_definition "inline call"))
 
 let int_lanes = function
@@ -702,8 +702,8 @@ let rec eval_expr ~lanes env (expr : expr) =
         let f =
           match name with
           | "abs" -> Float.abs | "floor" -> Float.floor | "ceil" -> Float.ceil | "trunc" -> Float.trunc
-          | "nearest" -> round_half_even | "exp" -> Rake_math.exp | "log" -> Rake_math.log
-          | "log2" -> Rake_math.log2 | _ -> Rake_math.tanh
+          | "nearest" -> round_half_even | "exp" -> Kambr_math.exp | "log" -> Kambr_math.log
+          | "log2" -> Kambr_math.log2 | _ -> Kambr_math.tanh
         in
         unary_f32 expr.loc lanes name f value
     | ECall ("select", [ condition; if_true; if_false ])
@@ -774,9 +774,9 @@ let rec eval_expr ~lanes env (expr : expr) =
             let all = Array.for_all Fun.id ms and any = Array.exists Fun.id ms in
             Ok (Int_scalar (Types.SBool, if (if operation = RAnd then all else any) then 1L else 0L))
         | value -> error expr.loc (Operand_kind_mismatch { operation = "mask reduction"; left = value_kind value; right = None }))
-    | ECall (name, arguments) when List.exists (fun (d : def) -> match d.v with DScratch (n, _, _, _) | DRake (n, _, _, _, _, _, _) -> n = name | _ -> false) !definitions ->
-        let definition = List.find (fun (d : def) -> match d.v with DScratch (n, _, _, _) | DRake (n, _, _, _, _, _, _) -> n = name | _ -> false) !definitions in
-        let parameters = match definition.v with DScratch (_, ps, _, _) | DRake (_, ps, _, _, _, _, _) -> ps | _ -> [] in
+    | ECall (name, arguments) when List.exists (fun (d : def) -> match d.v with DScratch (n, _, _, _) | DComb (n, _, _, _, _, _, _) -> n = name | _ -> false) !definitions ->
+        let definition = List.find (fun (d : def) -> match d.v with DScratch (n, _, _, _) | DComb (n, _, _, _, _, _, _) -> n = name | _ -> false) !definitions in
+        let parameters = match definition.v with DScratch (_, ps, _, _) | DComb (_, ps, _, _, _, _, _) -> ps | _ -> [] in
         if List.length parameters <> List.length arguments then
           error expr.loc (Argument_count_mismatch { expected = List.length parameters; actual = List.length arguments })
         else
@@ -809,7 +809,7 @@ let rec eval_expr ~lanes env (expr : expr) =
         in
         (match definition.v with
          | DScratch _ -> !eval_scratch_ref ~lanes definition values
-         | _ -> !eval_rake_ref ~lanes definition values)
+         | _ -> !eval_comb_ref ~lanes definition values)
     | EFloat value -> Ok (splat lanes value)
     | EBool value -> Ok (Mask (Array.make lanes value))
     | EVar name ->
@@ -1392,9 +1392,9 @@ let rec eval_predicate ~lanes env tines (predicate : predicate) =
       (try eval_predicate ~lanes env tines (Tines.expand_calls !definitions predicate)
        with Tines.Error (loc, message) -> error loc (Unsupported_definition message))
 
-let eval_rake ~lanes definition arguments =
+let eval_comb ~lanes definition arguments =
   match definition.v with
-  | DRake (_, parameters, result, setup, tine_defs, throughs, sweep) ->
+  | DComb (_, parameters, result, setup, tine_defs, throughs, sweep) ->
       if List.length parameters <> List.length arguments then
         error definition.loc
           (Argument_count_mismatch {
@@ -1502,4 +1502,4 @@ let eval_rake ~lanes definition arguments =
 
 let () =
   eval_scratch_ref := eval_scratch;
-  eval_rake_ref := eval_rake
+  eval_comb_ref := eval_comb

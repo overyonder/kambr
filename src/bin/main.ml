@@ -1,23 +1,23 @@
-(** Command-line interface for the Rake compiler. *)
+(** Command-line interface for the Kambr compiler. *)
 
 let usage =
   {|
-rakec - compiler for the Rake vector-first CPU kernel language
+kambrc - compiler for the Kambr vector-first CPU kernel language
 
 Usage:
-  rakec <file.rk>                     Parse and type-check
-  rakec --emit-tokens <file.rk>       Emit tokens (for debugging)
-  rakec --emit-ast <file.rk>          Emit AST (for debugging)
-  rakec --emit-native-ir <file.rk>    Emit rack-preserving native SSA
-  rakec --emit-c <file.rk>            Emit a C translation unit
-  rakec --emit-asm <file.rk>          Emit physical-target kernel assembly
-  rakec --emit-obj <file.rk>          Assemble Rake-owned code to an object
-  rakec --verify-native <file.rk>     Verify and emit a Rake-owned object
-  rakec --interpret <file.rk> [-- args...]  Run main in Rake's executable semantics
-  rakec --print-capabilities          Print what the frontend checks and each profile compiles
-  rakec --print-targets               Print available native profiles
-  rakec --version                     Show version
-  rakec --help                        Show this help
+  kambrc <file.kambr>                           Parse and type-check
+  kambrc --emit-tokens <file.kambr>             Emit tokens (for debugging)
+  kambrc --emit-ast <file.kambr>                Emit AST (for debugging)
+  kambrc --emit-native-ir <file.kambr>          Emit rack-preserving native SSA
+  kambrc --emit-c <file.kambr>                  Emit a C translation unit
+  kambrc --emit-asm <file.kambr>                Emit physical-target kernel assembly
+  kambrc --emit-obj <file.kambr>                Assemble Kambr-owned code to an object
+  kambrc --verify-native <file.kambr>           Verify and emit a Kambr-owned object
+  kambrc --interpret <file.kambr> [-- args...]  Run main in Kambr's executable semantics
+  kambrc --print-capabilities                   Print what the frontend checks and each profile compiles
+  kambrc --print-targets                        Print available native profiles
+  kambrc --version                              Show version
+  kambrc --help                                 Show this help
 
 Options:
   --target <p>   Select native, scalar, x86-sse2, x86-avx2, x86-avx512,
@@ -36,9 +36,9 @@ Options:
                  runs prints on standard error.
 
 The production kernel backends are x86-sse2, x86-avx2, x86-avx512,
-aarch64-neon and wasm-simd128. Rake owns
+aarch64-neon and wasm-simd128. Kambr owns
 native SSA, instruction selection, no-spill allocation and assembly emission.
---emit-c writes C for WebAssembly or a native C unit embedding Rake-selected
+--emit-c writes C for WebAssembly or a native C unit embedding Kambr-selected
 assembly. The platform C compiler lowers slow code and implements its C ABI.
 On wasm-simd128 each selected vector instruction is a wasm_simd128.h intrinsic.
 --emit-asm writes only physical-target register-kernel assembly. Use --emit-c
@@ -70,17 +70,17 @@ let read_source filename =
       in
       read ())
 
-let parse_file filename = Rake.Source.parse_file filename
+let parse_file filename = Kambr.Source.parse_file filename
 
 let emit_tokens filename =
   let source = read_source filename in
-  match Rake.Layout.validate ~filename source with
+  match Kambr.Layout.validate ~filename source with
   | Error message -> fail message
   | Ok () ->
       let lexbuf = Lexing.from_string source in
       lexbuf.Lexing.lex_curr_p <-
         { lexbuf.Lexing.lex_curr_p with Lexing.pos_fname = filename };
-      Rake.Lexer.emit lexbuf
+      Kambr.Lexer.emit lexbuf
 
 type emit_mode =
   | Check
@@ -95,19 +95,19 @@ type emit_mode =
 
 type opts = {
   mutable emit_mode : emit_mode;
-  mutable target_selection : Rake.Target.selection option;
+  mutable target_selection : Kambr.Target.selection option;
   mutable width : int option;
   mutable output : string option;
   mutable filename : string option;
   mutable program_arguments : string list option;
-  mutable addressing : Rake.Tier_c.addressing;
-  mutable features : Rake.Target.x86_feature list;
-  mutable order : Rake.X86_schedule.order option;
+  mutable addressing : Kambr.Tier_c.addressing;
+  mutable features : Kambr.Target.x86_feature list;
+  mutable order : Kambr.X86_schedule.order option;
   mutable report : bool;
 }
 
 let source_stem filename =
-  if Filename.check_suffix filename ".rk" then Filename.chop_suffix filename ".rk"
+  if Filename.check_suffix filename ".kambr" then Filename.chop_suffix filename ".kambr"
   else filename
 
 let write_output contents = function
@@ -122,10 +122,10 @@ let write_output contents = function
 
 let resolve_target_config opts =
   let selection =
-    Option.value opts.target_selection ~default:Rake.Target.Native
+    Option.value opts.target_selection ~default:Kambr.Target.Native
   in
-  match Rake.Target.make ?width:opts.width ~selection Rake.Target.Cpu with
-  | Ok config when not (Rake.Target.is_x86 config.profile)
+  match Kambr.Target.make ?width:opts.width ~selection Kambr.Target.Cpu with
+  | Ok config when not (Kambr.Target.is_x86 config.profile)
       && (opts.features <> [] || opts.order <> None) ->
       fail "Error: --x86-features and --schedule require an x86 profile"
   | Ok config -> config
@@ -137,16 +137,16 @@ let parse_program filename =
   match parse_file filename with Ok program -> program | Error message -> fail message
 
 let typecheck ?target program =
-  match Rake.Typecheck.check ?target program with
+  match Kambr.Typecheck.check ?target program with
   | Ok environment -> environment
   | Error message -> fail message
 
 (** Slow code, runs and module definitions use the whole-program C emitter. *)
-let is_whole_program (program : Rake.Ast.program) =
+let is_whole_program (program : Kambr.Ast.program) =
   List.exists
-    (fun (m : Rake.Ast.module_) ->
+    (fun (m : Kambr.Ast.module_) ->
       List.exists
-        (fun (d : Rake.Ast.def) ->
+        (fun (d : Kambr.Ast.def) ->
           match d.v with
           | DSlow _ | DRun _ | DRecord _ | DUnion _ | DState _ | DEmbed _ | DConst _ | DExtern _ -> true
           | _ -> false)
@@ -154,29 +154,29 @@ let is_whole_program (program : Rake.Ast.program) =
     program
 
 let tier_check ?target filename program =
-  match Rake.Tier_check.check ~base_dir:(Filename.dirname filename) ?target program with
+  match Kambr.Tier_check.check ~base_dir:(Filename.dirname filename) ?target program with
   | Ok checked -> checked
   | Error message -> fail message
 
 let whole_program_c opts ~profile filename program =
-  let checked = tier_check ~target:(Rake.Capabilities.Profile profile) filename program in
-  let execution_target = Rake.Tier_c.execution_target profile in
-  match Rake.Tier_c.emit ~addressing:opts.addressing ~execution_target
+  let checked = tier_check ~target:(Kambr.Capabilities.Profile profile) filename program in
+  let execution_target = Kambr.Tier_c.execution_target profile in
+  match Kambr.Tier_c.emit ~addressing:opts.addressing ~execution_target
     ~features:opts.features ?order:opts.order ~source:filename checked with
   | text, facts, native_kernels, report -> (checked, text, facts, native_kernels, report)
-  | exception Rake.Tier_c.Emission_error (loc, message) ->
+  | exception Kambr.Tier_c.Emission_error (loc, message) ->
       fail (Printf.sprintf "%s:%d:%d: %s emission: %s" loc.file loc.line loc.col
-              (Rake.Target.profile_name profile) message)
+              (Kambr.Target.profile_name profile) message)
 
 let whole_program_object filename c_source =
-  match Rake.Wasm_simd128_toolchain.assemble_program ~include_dir:(Filename.dirname filename) c_source with
+  match Kambr.Wasm_simd128_toolchain.assemble_program ~include_dir:(Filename.dirname filename) c_source with
   | Ok bytes -> bytes
-  | Error error -> fail ("native object assembly failed: " ^ Rake.Wasm_simd128_toolchain.format_error error)
+  | Error error -> fail ("native object assembly failed: " ^ Kambr.Wasm_simd128_toolchain.format_error error)
 
-let verify_whole_program ~profile (checked : Rake.Tier_ir.program) facts object_bytes =
+let verify_whole_program ~profile (checked : Kambr.Tier_ir.program) facts object_bytes =
   let scratches =
     List.filter_map
-      (fun (d : Rake.Ast.def) -> match d.v with DScratch (name, _, _, _) | DRake (name, _, _, _, _, _, _) -> Some name | _ -> None)
+      (fun (d : Kambr.Ast.def) -> match d.v with DScratch (name, _, _, _) | DComb (name, _, _, _, _, _, _) -> Some name | _ -> None)
       checked.vector_defs
   in
   let runs =
@@ -184,22 +184,22 @@ let verify_whole_program ~profile (checked : Rake.Tier_ir.program) facts object_
       (fun name facts acc -> (name, facts) :: acc)
       facts []
   in
-  match Rake.Wasm_simd128_toolchain.verify_program
-          ~relaxed:(profile = Rake.Target.Wasm_simd128_relaxed) ~scratches ~runs object_bytes with
+  match Kambr.Wasm_simd128_toolchain.verify_program
+          ~relaxed:(profile = Kambr.Target.Wasm_simd128_relaxed) ~scratches ~runs object_bytes with
   | Ok () -> ()
-  | Error error -> fail ("native object verification failed: " ^ Rake.Wasm_simd128_toolchain.format_error error)
+  | Error error -> fail ("native object verification failed: " ^ Kambr.Wasm_simd128_toolchain.format_error error)
 
 let report_backend = function
   | Ok product -> product
-  | Error error -> fail (Rake.Native_backend.format_error error)
+  | Error error -> fail (Kambr.Native_backend.format_error error)
 
 let () =
   let arguments = Array.to_list Sys.argv |> List.tl in
   match arguments with
   | [] | [ "--help" ] | [ "-h" ] -> print_endline usage
-  | [ "--version" ] -> print_endline Rake.Version.display
-  | [ "--print-capabilities" ] -> Rake.Capabilities.print stdout
-  | [ "--print-targets" ] -> print_endline (Rake.Target.profile_list ())
+  | [ "--version" ] -> print_endline Kambr.Version.display
+  | [ "--print-capabilities" ] -> Kambr.Capabilities.print stdout
+  | [ "--print-targets" ] -> print_endline (Kambr.Target.profile_list ())
   | _ ->
       let opts =
         {
@@ -209,7 +209,7 @@ let () =
           output = None;
           filename = None;
           program_arguments = None;
-          addressing = Rake.Tier_c.Barrier;
+          addressing = Kambr.Tier_c.Barrier;
           features = [];
           order = None;
           report = true;
@@ -251,14 +251,14 @@ let () =
             (match opts.target_selection with
             | Some _ -> fail "Error: --target may be specified only once"
             | None -> (
-                match Rake.Target.selection_of_string value with
+                match Kambr.Target.selection_of_string value with
                 | Ok selection -> opts.target_selection <- Some selection
                 | Error message -> fail ("Error: " ^ message)));
             parse rest
         | [ "--target" ] -> fail "Error: --target requires a profile"
         | "--x86-features" :: value :: rest ->
             let feature name =
-              match List.assoc_opt name Rake.Target.x86_features with
+              match List.assoc_opt name Kambr.Target.x86_features with
               | Some f -> f
               | None -> fail ("Error: unknown x86 feature " ^ name) in
             opts.features <- List.map feature
@@ -268,8 +268,8 @@ let () =
             fail "Error: --x86-features requires a list"
         | "--schedule" :: value :: rest ->
             opts.order <- Some (match value with
-              | "balanced" -> Rake.X86_schedule.Balanced
-              | "source" -> Rake.X86_schedule.Source
+              | "balanced" -> Kambr.X86_schedule.Balanced
+              | "source" -> Kambr.X86_schedule.Source
               | _ -> fail "Error: --schedule expects balanced or source");
             parse rest
         | [ "--schedule" ] ->
@@ -279,8 +279,8 @@ let () =
             parse rest
         | "--wasm-addressing" :: value :: rest ->
             (match value with
-            | "barrier" -> opts.addressing <- Rake.Tier_c.Barrier
-            | "plain" -> opts.addressing <- Rake.Tier_c.Plain
+            | "barrier" -> opts.addressing <- Kambr.Tier_c.Barrier
+            | "plain" -> opts.addressing <- Kambr.Tier_c.Plain
             | _ -> fail "Error: --wasm-addressing is barrier or plain");
             parse rest
         | "--width" :: value :: rest ->
@@ -322,26 +322,26 @@ let () =
       | Tokens -> print_string (emit_tokens filename)
       | Ast ->
           let program = parse_program filename in
-          print_endline (Rake.Ast.show_program program)
+          print_endline (Kambr.Ast.show_program program)
       | Interpret -> (
           let program = parse_program filename in
           let _ = typecheck program in
           let checked = tier_check filename program in
           let profile = match opts.target_selection, opts.width with
-            | None, None -> Rake.Target.Wasm_simd128
+            | None, None -> Kambr.Target.Wasm_simd128
             | _ -> (resolve_target_config opts).profile in
-          match Rake.Tier_interp.run_main ~profile ~program_name:filename
+          match Kambr.Tier_interp.run_main ~profile ~program_name:filename
             ~arguments:(Option.value opts.program_arguments ~default:[]) checked with
           | Ok value -> Printf.printf "%Ld\n" value
           | Error message -> fail message)
       | Check ->
-          if not (Filename.check_suffix filename ".rk") then
-            fail (Printf.sprintf "Unknown file type: %s (expected .rk)" filename);
+          if not (Filename.check_suffix filename ".kambr") then
+            fail (Printf.sprintf "Unknown file type: %s (expected .kambr)" filename);
           let program = parse_program filename in
           let target =
             match (opts.target_selection, opts.width) with
-            | None, None -> Rake.Capabilities.Frontend
-            | _ -> Rake.Capabilities.Profile (resolve_target_config opts).profile
+            | None, None -> Kambr.Capabilities.Frontend
+            | _ -> Kambr.Capabilities.Profile (resolve_target_config opts).profile
           in
           let _ = typecheck ~target program in
           if is_whole_program program then ignore (tier_check ~target filename program);
@@ -349,19 +349,19 @@ let () =
       | (Native_ir | C_source | Assembly | Object | Verify_native) as mode ->
           let program = parse_program filename in
           let config = resolve_target_config opts in
-          report_backend (Rake.Native_backend.require_backend config);
-          let _ = typecheck ~target:(Rake.Capabilities.Profile config.profile) program in
+          report_backend (Kambr.Native_backend.require_backend config);
+          let _ = typecheck ~target:(Kambr.Capabilities.Profile config.profile) program in
           let whole_program = is_whole_program program in
-          if mode = Assembly && (whole_program || Rake.Target.is_wasm config.profile) then
+          if mode = Assembly && (whole_program || Kambr.Target.is_wasm config.profile) then
             fail "Error: --emit-asm requires physical-target register kernels; use --emit-c for whole programs or WebAssembly";
-          if whole_program || (mode = C_source && not (Rake.Target.is_wasm config.profile)) then (
+          if whole_program || (mode = C_source && not (Kambr.Target.is_wasm config.profile)) then (
             let checked, c_source, facts, native_kernels, report =
               whole_program_c opts ~profile:config.profile filename program in
             (* A successful build ends with the facts the compiler used. *)
             let write_output contents path =
               write_output contents path;
               if opts.report && report <> [] && mode <> Native_ir then (
-                Printf.eprintf "rakec: kernel report for %s\n" (Rake.Target.profile_name config.profile);
+                Printf.eprintf "kambrc: kernel report for %s\n" (Kambr.Target.profile_name config.profile);
                 List.iter (fun (run, facts) ->
                   Printf.eprintf "  run %s: %s\n" run (List.hd facts);
                   List.iter (Printf.eprintf "    %s\n") (List.tl facts)) report)
@@ -369,26 +369,26 @@ let () =
             let default extension = Some (match opts.output with Some path -> path | None -> source_stem filename ^ extension) in
             match mode with
             | Native_ir ->
-                let native = report_backend (Rake.Native_backend.lower ~config [ { Rake.Ast.mod_name = "main"; mod_defs = checked.vector_defs } ]) in
-                write_output (Rake.Native_ir.dump native ^ Rake.Tier_ir.dump checked) opts.output
+                let native = report_backend (Kambr.Native_backend.lower ~config [ { Kambr.Ast.mod_name = "main"; mod_defs = checked.vector_defs } ]) in
+                write_output (Kambr.Native_ir.dump native ^ Kambr.Tier_ir.dump checked) opts.output
             | C_source -> write_output c_source (default ".c")
-            | (Object | Verify_native) when not (Rake.Target.is_wasm config.profile) ->
+            | (Object | Verify_native) when not (Kambr.Target.is_wasm config.profile) ->
                 if mode = Verify_native && native_kernels = None then
                   fail "Error: native slow-only code has no vector functions to verify; use --emit-obj for its platform C compilation";
-                let bytes = match Rake.Native_toolchain.compile_program ~profile:config.profile
+                let bytes = match Kambr.Native_toolchain.compile_program ~profile:config.profile
                          ~source:filename ~include_dir:(Filename.dirname filename) c_source with
                   | Ok bytes -> bytes
-                  | Error error -> fail (Rake.Native_toolchain.format_error error) in
+                  | Error error -> fail (Kambr.Native_toolchain.format_error error) in
                 Option.iter (fun selection ->
                   Option.iter (fun allocated -> ignore (report_backend
-                    (Rake.Native_backend.verify_allocated_object ~source:filename ~config allocated bytes))) selection.Rake.Tier_c.registers;
+                    (Kambr.Native_backend.verify_allocated_object ~source:filename ~config allocated bytes))) selection.Kambr.Tier_c.registers;
                   Option.iter (fun traversals ->
-                    let expected = match Rake.Native_toolchain.assemble ~profile:config.profile
-                      ~source:filename traversals.Rake.Native_traversal.assembly with
-                      | Ok bytes -> bytes | Error e -> fail (Rake.Native_toolchain.format_error e) in
-                    match Rake.Native_verify.fixed_native_functions ~profile:config.profile ~source:filename
+                    let expected = match Kambr.Native_toolchain.assemble ~profile:config.profile
+                      ~source:filename traversals.Kambr.Native_traversal.assembly with
+                      | Ok bytes -> bytes | Error e -> fail (Kambr.Native_toolchain.format_error e) in
+                    match Kambr.Native_verify.fixed_native_functions ~profile:config.profile ~source:filename
                       ~functions:traversals.functions ~expected bytes with
-                    | Ok () -> () | Error e -> fail (Rake.Native_verify.format_error e)) selection.traversals) native_kernels;
+                    | Ok () -> () | Error e -> fail (Kambr.Native_verify.format_error e)) selection.traversals) native_kernels;
                 write_output bytes (default ".o")
             | Object -> write_output (whole_program_object filename c_source) (default ".o")
             | _ ->
@@ -398,11 +398,11 @@ let () =
           else
           (match mode with
           | Native_ir ->
-              let native_ir = report_backend (Rake.Native_backend.lower ~config program) in
-              write_output (Rake.Native_ir.dump native_ir) opts.output
+              let native_ir = report_backend (Kambr.Native_backend.lower ~config program) in
+              write_output (Kambr.Native_ir.dump native_ir) opts.output
           | C_source | Assembly ->
               let assembly =
-                report_backend (Rake.Native_backend.emit_assembly ~source:filename ~config program)
+                report_backend (Kambr.Native_backend.emit_assembly ~source:filename ~config program)
               in
               let extension = if mode = C_source then ".c" else ".s" in
               let output =
@@ -415,7 +415,7 @@ let () =
           | Object ->
               let object_bytes =
                 report_backend
-                  (Rake.Native_backend.emit_object ~source:filename ~config program)
+                  (Kambr.Native_backend.emit_object ~source:filename ~config program)
               in
               let output =
                 Some
@@ -427,7 +427,7 @@ let () =
           | Verify_native ->
               let object_bytes =
                 report_backend
-                  (Rake.Native_backend.emit_verified_object ~source:filename
+                  (Kambr.Native_backend.emit_verified_object ~source:filename
                      ~config program)
               in
               let output =

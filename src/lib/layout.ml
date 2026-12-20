@@ -1,4 +1,4 @@
-(** Lightweight validation for Rake's indentation-sensitive source layout.
+(** Lightweight validation for Kambr's indentation-sensitive source layout.
 
     Menhir can delimit canonical bodies from their leading and terminating
     keywords, so indentation does not need to become part of the semantic AST.

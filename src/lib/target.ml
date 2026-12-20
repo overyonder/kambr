@@ -1,7 +1,7 @@
 (** Whole-program native code-generation target configuration.
 
     A rack has the fixed lane count and physical register class of its selected
-    profile.  Profiles describe Rake's own backend contracts; they are not
+    profile.  Profiles describe Kambr's own backend contracts; they are not
     command-line settings for an external code generator. *)
 
 type t = Cpu

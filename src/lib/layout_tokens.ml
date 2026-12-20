@@ -1,4 +1,4 @@
-(** Rake's layout tokens.
+(** Kambr's layout tokens.
 
     Indentation is structural: a line ending in [:] opens an indented body.
     This filter sits between the lexer and the parser and turns the source's

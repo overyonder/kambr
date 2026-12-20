@@ -1,21 +1,21 @@
 # Release checklist
 
 A release is one compiler, Tree-sitter grammar, documentation set and
-website, from sibling checkouts of `rake`, `tree-sitter-rake` and
-`rake-lang.org`.
+website, from sibling checkouts of `kambr`, `tree-sitter-kambr` and
+`kambr-site`.
 
 1. Set the version in `src/lib/version.ml`, then copy it to every place
-   `tools/check_release_identity.sh` reads: `dune-project`, `rake.opam`, the
+   `tools/check_release_identity.sh` reads: `dune-project`, `kambr.opam`, the
    README, the grammar's `package.json` and `tree-sitter.json`, and the
    changelog's heading.
-2. Build `rakec`, and review `rakec --version`, `rakec --print-capabilities`
-   and `rakec --print-targets`.
-3. Rebuild the website with `tools/build.sh` in `rake-lang.org`, so its pages
+2. Build `kambrc`, and review `kambrc --version`, `kambrc --print-capabilities`
+   and `kambrc --print-targets`.
+3. Rebuild the website with `tools/build.sh` in `kambr-site`, so its pages
    show the new version and the current documentation.
 4. Run `tools/release_gate.sh` in the development shell, with Tree-sitter
    available for the parser differential. It runs every test suite, the
    documentation examples, the release identity and the website check.
-5. Run `tree-sitter generate && tree-sitter test` in `tree-sitter-rake`.
+5. Run `tree-sitter generate && tree-sitter test` in `tree-sitter-kambr`.
 6. Look at the website's pages at desktop and phone widths, served on
    127.0.0.1. Review every `must`, `claim`, `promise` and `not` hit in
    GPT-written public prose, in both the owning sources and generated pages,
@@ -24,7 +24,7 @@ website, from sibling checkouts of `rake`, `tree-sitter-rake` and
    before publication.
 7. Build the release archives from the exact source commits. In a clean opam
    switch outside the development shell, install the compiler archive with
-   `opam install . --with-test --with-doc` and run the installed `rakec`.
+   `opam install . --with-test --with-doc` and run the installed `kambrc`.
    Enable opam's build, install and removal sandbox hooks. Repeat the archive
    installation in a fresh switch using the
    [opam repository's lower-bound solver](https://github.com/ocaml/opam-repository/wiki/Lower-bound-check---DYI):

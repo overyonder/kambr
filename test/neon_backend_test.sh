@@ -4,17 +4,17 @@ set -euo pipefail
 
 test_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${test_dir}/.." && pwd)"
-rakec="${root}/_build/default/src/bin/main.exe"
+kambrc="${root}/_build/default/src/bin/main.exe"
 cross="aarch64-unknown-linux-gnu"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
 compile() {
   local name="$1"
-  "${rakec}" --emit-asm --target aarch64-neon -o "${tmp}/${name}.s" \
-    "${test_dir}/native/${name}.rk"
-  "${rakec}" --verify-native --target aarch64-neon -o "${tmp}/${name}.o" \
-    "${test_dir}/native/${name}.rk"
+  "${kambrc}" --emit-asm --target aarch64-neon -o "${tmp}/${name}.s" \
+    "${test_dir}/native/${name}.kambr"
+  "${kambrc}" --verify-native --target aarch64-neon -o "${tmp}/${name}.o" \
+    "${test_dir}/native/${name}.kambr"
 }
 
 compile add

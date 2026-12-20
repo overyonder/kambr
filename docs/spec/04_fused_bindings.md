@@ -1,14 +1,14 @@
 # Fused bindings
 
-Rake's `let name = expression` gives an expression's value a name. A fused
+Kambr's `let name = expression` gives an expression's value a name. A fused
 binding, `| name <| expression`, binds one stage of a fused vector
 calculation, and fusion lets the compiler combine those stages so they execute
 together. Read a stage from right to left: the expression flows into `name`.
 Consecutive stages line up on their leading bars, so the calculation reads
 down the page:
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch advance(positions: f32s, velocities: f32s) -> f32s:
   | scaled: f32s <| velocities * <0.5>
   | moved: f32s  <| positions + scaled
@@ -40,14 +40,14 @@ bit_and bit_or bit_xor bit_andnot shift_bits_left shift_bits_right shift_bits_ri
 relaxed_madd relaxed_nmadd relaxed_min relaxed_max
 ```
 
-It can't contain a call to a scratch, rake or other function, a reduction, a
+It can't contain a call to a scratch, comb or other function, a reduction, a
 scan, `extract`, `insert`, `bitmask`, indexing or another memory access, a
 conversion such as `bitcast`, or a record or array. The compiler doesn't infer
 a function's effects yet, so a user-defined call can't enter a fused region
 even when it's pure. A rejection gives the binding and the reason:
 
-<!-- rake-check: reject "Fused binding contract for 'total' rejected: reduction is not an inlineable expression shape" -->
-```rake
+<!-- kambr-check: reject "Fused binding contract for 'total' rejected: reduction is not an inlineable expression shape" -->
+```kambr
 scratch spread(values: f32s) -> f32:
   | total: f32 <| sum(values)
   total
@@ -77,7 +77,7 @@ them.
 `fma(a, b, c)` computes `a * b + c` with a single rounding. On AVX2, AVX-512
 and NEON it's one fused instruction, and `--verify-native` checks that the
 object's fused multiply-adds, both contracted and explicit, match the
-compiler's selection exactly. SSE2 and `wasm-simd128` reject `fma`. Rake has
+compiler's selection exactly. SSE2 and `wasm-simd128` reject `fma`. Kambr has
 no slower, stricter arithmetic mode, so a program that depends on an exact
 operation specifies it explicitly.
 

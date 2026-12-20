@@ -86,7 +86,7 @@ let trace_of_interpreter (trace : Tier_interp.trace) =
 
 let checked_program source =
   let ( let* ) = Result.bind in
-  let* program = Source.parse_string ~filename:"playground.rk" source in
+  let* program = Source.parse_string ~filename:"playground.kambr" source in
   let* _ = Typecheck.check program in
   Ok program
 
@@ -113,7 +113,7 @@ let whole_program_code target program =
           ~base_dir:"." program with
   | Error message -> Error message
   | Ok checked -> (
-      match Tier_c.emit ~addressing:Barrier ~execution_target ~source:"playground.rk" checked with
+      match Tier_c.emit ~addressing:Barrier ~execution_target ~source:"playground.kambr" checked with
       | code, _, selection, _ ->
           Ok (checked, code, schedules profile checked selection)
       | exception Tier_c.Emission_error (loc, message) ->
@@ -124,7 +124,7 @@ let whole_program_code target program =
 let vector_code target program =
   let ( let* ) = Result.bind in
   let* config = target_config target in
-  Native_backend.emit_assembly ~source:"playground.rk" ~config program
+  Native_backend.emit_assembly ~source:"playground.kambr" ~config program
   |> Result.map_error Native_backend.format_error
 
 let compile ~source ~target =

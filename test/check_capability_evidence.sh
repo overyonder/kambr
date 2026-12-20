@@ -4,7 +4,7 @@ set -euo pipefail
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 evidence="${project_root}/test/capability_evidence.tsv"
-rakec="${RAKEC:-${project_root}/_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-${project_root}/_build/default/src/bin/main.exe}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
@@ -13,14 +13,14 @@ fail() {
   exit 1
 }
 
-test -x "${rakec}" || fail "compiler not found at ${rakec}; run dune build"
+test -x "${kambrc}" || fail "compiler not found at ${kambrc}; run dune build"
 test -f "${evidence}" || fail "missing ${evidence}"
 
 expected_header=$'feature\tcompiler_status\trelease_state\tfrontend_evidence\tsemantic_evidence\tnative_ir_evidence\ttarget_evidence\tallocation_evidence\tobject_evidence\truntime_evidence'
 test "$(head -n 1 "${evidence}")" = "${expected_header}" \
   || fail "unexpected evidence-table header"
 
-"${rakec}" --print-capabilities >"${tmp}/capabilities.tsv"
+"${kambrc}" --print-capabilities >"${tmp}/capabilities.tsv"
 awk -F '\t' 'NR > 2 && $1 == "frontend" { print $3 "\t" $2 }' "${tmp}/capabilities.tsv" \
   | sort >"${tmp}/compiler"
 awk -F '\t' 'NR > 1 { print $1 "\t" $2 }' "${evidence}" \
@@ -62,11 +62,11 @@ valid_evidence_id() {
     docs:*) test -f "${project_root}/${value}" ;;
     # The wasm-simd128 whole-program slice: the interpreter-to-wasmtime
     # differential (test/program_test.sh), the C boundary and interop test
-    # (test/abi_test.sh), and rakec --verify-native on the fixture, which both
+    # (test/abi_test.sh), and kambrc --verify-native on the fixture, which both
     # run and which rejects any C stack traffic in a run.
-    program:test/program/*.rk) test -f "${project_root}/${value}" ;;
-    abi:test/abi/*.rk) test -f "${project_root}/${value}" ;;
-    wasm-verify:test/program/*.rk|wasm-verify:test/abi/*.rk) test -f "${project_root}/${value}" ;;
+    program:test/program/*.kambr) test -f "${project_root}/${value}" ;;
+    abi:test/abi/*.kambr) test -f "${project_root}/${value}" ;;
+    wasm-verify:test/program/*.kambr|wasm-verify:test/abi/*.kambr) test -f "${project_root}/${value}" ;;
     *) return 1 ;;
   esac
 }

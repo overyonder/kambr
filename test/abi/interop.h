@@ -1,4 +1,4 @@
-/* C functions and a C struct for interop.rk; interop.c defines the functions. */
+/* C functions and a C struct for interop.kambr; interop.c defines the functions. */
 #include <stdint.h>
 
 typedef struct Point { int32_t x; int32_t y; } Point;

@@ -21,7 +21,7 @@ Accesses are checked, so an access traps before touching memory unless all of
 its elements are in bounds. `view[unchecked <i>]` and
 `view[unchecked indices]` drop the check, which makes the caller responsible
 for keeping the access in bounds. An unchecked access out of bounds is outside
-Rake's semantics. Slow code uses the same `[unchecked i]` spelling for its
+Kambr's semantics. Slow code uses the same `[unchecked i]` spelling for its
 elements.
 
 Inside a mask, only the active lanes take part. A memory access's mask is
@@ -35,8 +35,8 @@ rule, because it touches the inactive lanes' memory.
 A gather indexes a view with an `i32s` or `u32s` rack of element indices. The
 view's elements are 32 bits wide: `f32`, `i32` or `u32`.
 
-<!-- rake-check: run 102 -->
-```rake
+<!-- kambr-check: run 102 -->
+```kambr
 run lookup(table: []f32, places: []i32, out: mut []f32):
   out[<0>] <- table[places[<0>]] * <2.0>
 
@@ -51,8 +51,8 @@ slow main() -> i32:
 The checked gather traps unless every active index `i` satisfies
 `0 <= i < count`, and it checks all the lanes before the first load:
 
-<!-- rake-check: trap "gather index 6 outside 6 elements" -->
-```rake
+<!-- kambr-check: trap "gather index 6 outside 6 elements" -->
+```kambr
 run lookup(table: []f32, places: []i32, out: mut []f32):
   out[<0>] <- table[places[<0>]]
 
@@ -82,13 +82,13 @@ isn't allowed in a fused binding, because it reads memory.
 A store's index is uniform, so a run has no scatter, and `wasm-simd128`
 rejects a store indexed by a rack:
 
-<!-- rake-check: reject "wasm-simd128 has no scatter: a store takes a uniform index" -->
-```rake
+<!-- kambr-check: reject "wasm-simd128 has no scatter: a store takes a uniform index" -->
+```kambr
 run spread(x: []f32, places: []i32, out: mut []f32):
   out[places[<0>]] <- x[<0>]
 ```
 
-Rake rules out hidden scalar loops, so it won't store the lanes one at a
+Kambr rules out hidden scalar loops, so it won't store the lanes one at a
 time. The rest of this section is a design for profiles with a scatter
 instruction.
 
@@ -104,7 +104,7 @@ suppress every inactive store.
 
 ## Compression and expansion
 
-This section is a design. Rake has no syntax for these operations yet.
+This section is a design. Kambr has no syntax for these operations yet.
 
 Compression would move a rack's selected lanes to its low lanes, in order.
 For a rack `values` and a mask `selected` with `K` true lanes, where

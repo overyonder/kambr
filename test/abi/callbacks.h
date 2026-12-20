@@ -1,5 +1,5 @@
-#ifndef RAKE_TEST_CALLBACKS_H
-#define RAKE_TEST_CALLBACKS_H
+#ifndef KAMBR_TEST_CALLBACKS_H
+#define KAMBR_TEST_CALLBACKS_H
 
 #include <stdint.h>
 
@@ -26,13 +26,13 @@ Inspector callback_inspector(void);
 const CallbackContext *callback_readonly(CallbackContext *);
 int64_t callback_from_c(void *, int64_t, double);
 
-int64_t rake_callback(void *, int64_t, double);
-void rake_observe(void *, int32_t);
-int64_t rake_callback_use(CallbackPacket *);
-CallbackPacket rake_callback_packet(CallbackContext *);
-int64_t rake_callback_round_trip(CallbackContext *);
-int64_t rake_inspect(const void *, int32_t);
-int64_t rake_inspect_round_trip(CallbackContext *);
+int64_t kambr_callback(void *, int64_t, double);
+void kambr_observe(void *, int32_t);
+int64_t kambr_callback_use(CallbackPacket *);
+CallbackPacket kambr_callback_packet(CallbackContext *);
+int64_t kambr_callback_round_trip(CallbackContext *);
+int64_t kambr_inspect(const void *, int32_t);
+int64_t kambr_inspect_round_trip(CallbackContext *);
 int32_t callback_abi_test(void);
 
 #endif

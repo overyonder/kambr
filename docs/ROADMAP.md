@@ -12,11 +12,11 @@ runs and scalar kernel boundaries. General view runs continue to rely on explici
 
 ### C interoperation
 
-Rake-owned union layout and interpreted union storage is ongoing work. We'll check layout, alignment, field offsets and calls in both directions against independently-compiled C headers on x86-64 and AArch64, and we'll expand the checks to new foreign types and platforms as they come. Scalar work inside slow may be lowered by the platform C compiler, but rack work outside the block will not be.
+Kambr-owned union layout and interpreted union storage is ongoing work. We'll check layout, alignment, field offsets and calls in both directions against independently-compiled C headers on x86-64 and AArch64, and we'll expand the checks to new foreign types and platforms as they come. Scalar work inside slow may be lowered by the platform C compiler, but rack work outside the block will not be.
 
 ### WebAssembly
 
-On WebAssembly, Rake will continue to select vector instructions and will leave physical register allocation to the WebAssembly runtime. Rack work outside a slow block either compiles to vector instructions or it does not, and a general run's explicit loop requires uniform address, bounds and loop work.
+On WebAssembly, Kambr will continue to select vector instructions and will leave physical register allocation to the WebAssembly runtime. Rack work outside a slow block either compiles to vector instructions or it does not, and a general run's explicit loop requires uniform address, bounds and loop work.
 
 We'll extend WebAssembly's source-derived substitution proofs to cover immutable bindings. Clang currently transforms a compound unsigned shift pair to a mask and AND, and repeated integer additions to a multiplication. These programs are correct, but their objects are rejected by the run verifier. This requires proofs of identity and wrapping arithmetic to prevent the verifier's instruction allow-list from being expanded to unrelated expressions.
 
@@ -31,7 +31,7 @@ Once CPU coverage and native C interoperation are done, we'll implement
 ahead of time with pinned CUDA 12.8.1 tools. It puts matrix products on the
 tensor cores in their declared formats and compiles each fused region to one
 kernel. NVIDIA allocates registers and
-schedules instructions on that profile, so Rake's verifier checks the final
+schedules instructions on that profile, so Kambr's verifier checks the final
 cubin's lane mapping, control and data flow, memory effects and resources,
 and the runtime loads only that exact verified artifact. Portable
 SPIR-V/Vulkan subgroup profiles and a direct physical profile for a
@@ -90,7 +90,7 @@ Each internal representation of the AST will have semantics and source syntax or
 
 ### Modules and separate compilation
 
-We will have a unified concept of modules, packages, namespaces, imports and separate compilation that retains the explicit target rules from Rake and provides a stable interface for native and WebAssembly callers to work with. This will include a syntax for importing modules.
+We will have a unified concept of modules, packages, namespaces, imports and separate compilation that retains the explicit target rules from Kambr and provides a stable interface for native and WebAssembly callers to work with. This will include a syntax for importing modules.
 
 ### Teaching the vector notation
 
@@ -102,13 +102,13 @@ A programming font with ligatures enabled can display a negative uniform as an a
 
 ### Layout and delimiters
 
-Rake currently mixes curly braces for records and packs with block syntax. We will evaluate this approach in the context of larger programs, formatter design and editor support. Only if we determine it's still the most readable single set of rules will we keep it. Any change in syntax will be made consistently in one release across the grammar, documentation, examples and compiler.
+Kambr currently mixes curly braces for records and packs with block syntax. We will evaluate this approach in the context of larger programs, formatter design and editor support. Only if we determine it's still the most readable single set of rules will we keep it. Any change in syntax will be made consistently in one release across the grammar, documentation, examples and compiler.
 
 ## Tooling
 
 ### Language server
 
-We will provide a language server with live diagnostics, completion, hover, rename and semantic navigation, based on the compiler's own parser, types and source locations, rather than an additional model of Rake.
+We will provide a language server with live diagnostics, completion, hover, rename and semantic navigation, based on the compiler's own parser, types and source locations, rather than an additional model of Kambr.
 
 ### Formatter
 
@@ -120,11 +120,11 @@ We will provide editor extensions that combine Tree-sitter highlighting, the for
 
 ### Debugging and profiling
 
-We will provide a mapping from compiled instructions to Rake source, and from runtime costs to Rake source. The debugger will provide a view into uniforms, racks, masks and slow-code state, but not pretend that WebAssembly virtual registers are physical registers. The profiler will provide a view into vector work, slow work, loads, stores and rejected scalarisation opportunities.
+We will provide a mapping from compiled instructions to Kambr source, and from runtime costs to Kambr source. The debugger will provide a view into uniforms, racks, masks and slow-code state, but not pretend that WebAssembly virtual registers are physical registers. The profiler will provide a view into vector work, slow work, loads, stores and rejected scalarisation opportunities.
 
 ### Toolchain bundles
 
-We will publish reproducible `rakec` bundles for all supported host platforms, with checksums, version information and the matching grammar and documentation, so that there's no need for an OCaml or Nix development environment to compile Rake.
+We will publish reproducible `kambrc` bundles for all supported host platforms, with checksums, version information and the matching grammar and documentation, so that there's no need for an OCaml or Nix development environment to compile Kambr.
 
 ### Playground projects
 
@@ -143,6 +143,6 @@ The transition from "capability is unsupported" to "capability is supported" occ
 - the interpreter handles typical, boundary and exceptional cases of the capability and rejects storage that is not described by the model (e.g., C unions) and is sent to a separately compiled C ABI oracle instead
 - the interpreter and compiled code are equivalent
 - the object verifier validates the rules of the profile that apply to the capability
-- all of these facts are consistent with `rakec --print-capabilities`, the tests, the changelog, and the documentation
+- all of these facts are consistent with `kambrc --print-capabilities`, the tests, the changelog, and the documentation
 
 The benchmark describes its source, compiler version, profile, command line, input size, machine, and baseline.

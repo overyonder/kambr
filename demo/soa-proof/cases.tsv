@@ -12,7 +12,7 @@ rust-avx2	advance-x	rust	rust/src/lib.rs	advance_x_avx2	intrinsics	avx2	pass
 rust-sin	strict-sine	rust	rust/src/lib.rs	sin_array_scalar	scalar-library	sse2,avx2,avx512	pass			
 rust-pressure-same	pressure-same-dag	rust	rust/src/lib.rs	reject_register_pressure_avx2	intrinsics	avx2	pass			
 rust-pressure-stress	pressure-stress	rust	rust/src/lib.rs	pressure20_avx2	intrinsics	avx2	pass			
-rake-rack-avx2	advance-x-rack	rake	rake/advance_rack.rk	advance_x	native	avx2	pass		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	
-rake-rack-x86-planned	advance-x-rack	rake	rake/advance_rack.rk	advance_x	native	sse2,avx512	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-{profile} -o {object} {source}	
-rake-sin	strict-sine	rake	rake/reject_sin.rk	reject_sin	native	avx2	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	
-rake-pressure-same	pressure-same-dag	rake	rake/reject_register_pressure.rk	reject_register_pressure	native	avx2	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	
+kambr-rack-avx2	advance-x-rack	kambr	kambr/advance_rack.kambr	advance_x	native	avx2	pass		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	""
+kambr-rack-x86-planned	advance-x-rack	kambr	kambr/advance_rack.kambr	advance_x	native	sse2,avx512	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-{profile} -o {object} {source}	""
+kambr-sin	strict-sine	kambr	kambr/reject_sin.kambr	reject_sin	native	avx2	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	""
+kambr-pressure-same	pressure-same-dag	kambr	kambr/reject_register_pressure.kambr	reject_register_pressure	native	avx2	reject		../../_build/default/src/bin/main.exe --verify-native --target x86-avx2 -o {object} {source}	""

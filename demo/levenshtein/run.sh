@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-rakec="${RAKEC:-$here/../../_build/default/src/bin/main.exe}"
+kambrc="${KAMBRC:-$here/../../_build/default/src/bin/main.exe}"
 all=false
 if [[ ${1:-} == --all ]]; then
   all=true
@@ -15,7 +15,7 @@ src="$(realpath "$1")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp:?}"' EXIT
 
-"$rakec" --target x86-avx2 --verify-native "$here/distance.rk" \
+"$kambrc" --target x86-avx2 --verify-native "$here/distance.kambr" \
   -o "$tmp/distance.o"
 flags=(-std=gnu11 -O3 -march=native -Wall -Wextra -Werror)
 gcc "${flags[@]}" -Dmain=legacy_main -c "$src/c/legacy/code.c" \
@@ -26,9 +26,9 @@ link_driver() {
   gcc "${flags[@]}" "$here/compare.c" "$tmp/c.o" "$@" \
     -o "$tmp/$impl"
 }
-link_driver rake "$tmp/distance.o"
+link_driver kambr "$tmp/distance.o"
 
-variants=(c rake)
+variants=(c kambr)
 if [[ -n ${2:-} ]]; then
   {
     echo 'import std.time'
@@ -41,7 +41,7 @@ if [[ -n ${2:-} ]]; then
 fi
 if "$all"; then
   # Use each project's distance routine with the same two pair
-  # orders as the C and Rake programs.
+  # orders as the C and Kambr programs.
   mkdir "$tmp/odin-src"
   sed '/^main :: proc/,$d' "$src/odin/code.odin" > "$tmp/odin-src/pair.odin"
   cp "$here/driver.odin" "$tmp/odin-src/"
@@ -72,7 +72,7 @@ TOML
   RUSTFLAGS='-C target-cpu=native' cargo build --release \
     --target-dir "$tmp/target" --manifest-path "$tmp/Cargo.toml"
   link_driver rust "$tmp/target/release/libpair_driver.a" -ldl -lm -pthread
-  variants=(c rake simd rust zig scalar odin)
+  variants=(c kambr simd rust zig scalar odin)
 fi
 for set in current legacy; do
   if [[ $set == current ]]; then
@@ -86,7 +86,7 @@ for set in current legacy; do
       index=$(((i+round)%${#variants[@]}))
       impl="${variants[index]}"
       case "$impl" in
-        c|rake) program="$tmp/rake" ;;
+        c|kambr) program="$tmp/kambr" ;;
         simd|scalar) program="$tmp/mkbench" ;;
         *) program="$tmp/$impl" ;;
       esac

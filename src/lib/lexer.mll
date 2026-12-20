@@ -1,6 +1,6 @@
-(** Rake lexer
+(** Kambr lexer
 
-    Tokenizes rake source with:
+    Tokenizes kambr source with:
     - Tine references: #name (grid-line evokes SIMD lanes)
     - Tine declarations: tine #name means predicate
     - Through blocks: through #tine else <value> into binding:
@@ -8,7 +8,7 @@
     - Named reductions, scans, shuffles, shifts, and rotations
     - Lane access: @
     - Scalar markers: <name> or <expr.field>
-    - Comments: ~~ (evokes rake marks in sand)
+    - Comments: ~~ (evokes comb marks in sand)
 *)
 
 {
@@ -34,7 +34,7 @@ let () = List.iter (fun (k, v) -> Hashtbl.add keywords k v) [
   ("stack", STACK); ("pack", PACK);
 
   (* Functions *)
-  ("scratch", SCRATCH); ("rake", RAKE); ("run", RUN);
+  ("scratch", SCRATCH); ("comb", COMB); ("run", RUN);
 
   (* Tines and control *)
   ("tine", TINE); ("means", MEANS); ("gaps", GAPS);
@@ -111,7 +111,7 @@ rule token = parse
   | whitespace { token lexbuf }
   | newline { newline lexbuf; token lexbuf }
 
-  (* Comments: ~~ rake marks in sand *)
+  (* Comments: ~~ comb marks in sand *)
   | "~~" { line_comment lexbuf }
   | "(*" { block_comment 1 lexbuf }
 
@@ -213,7 +213,7 @@ and string_literal buffer = parse
   | newline | eof { raise (LexError ("Unterminated string literal", get_pos lexbuf)) }
   | _ as c { Buffer.add_char buffer c; string_literal buffer lexbuf }
 
-(* Line comments: ~~ rake marks in sand *)
+(* Line comments: ~~ comb marks in sand *)
 and line_comment = parse
   | newline { newline lexbuf; token lexbuf }
   | eof { EOF }
@@ -228,7 +228,7 @@ let show_token = function
   | I16S -> "I16S" | I64S -> "I64S" | U32S -> "U32S" | U8S -> "U8S"
   | U16S -> "U16S" | U64S -> "U64S" | BOOLS -> "BOOLS"
   | MASK -> "MASK" | STACK -> "STACK" | PACK -> "PACK"
-  | SCRATCH -> "SCRATCH" | RAKE -> "RAKE" | RUN -> "RUN"
+  | SCRATCH -> "SCRATCH" | COMB -> "COMB" | RUN -> "RUN"
   | TINE_REF s -> Printf.sprintf "TINE_REF(%s)" s
   | TINE -> "TINE" | MEANS -> "MEANS" | GAPS -> "GAPS"
   | THROUGH -> "THROUGH" | SWEEP -> "SWEEP" | ELSE -> "ELSE" | INTO -> "INTO"

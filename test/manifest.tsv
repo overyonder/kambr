@@ -1,109 +1,109 @@
 path	category	targets	widths	stage	outcome	diagnostic
-test/frontend/byte_domain.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/predicated_select.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/masked_partial_ops.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/mixed_storage_widen.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/stack_runs.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/rake_with_tines.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/sweep_overlap_priority.rk	frontend	x86-avx2	8	frontend	pass	-
-test/frontend/nested_comments.rk	frontend	x86-avx2	8	frontend	pass	-
-test/native/capability_fused.rk	native	x86-avx2	8	native-object	pass	-
-test/native/contracted_fma.rk	native	x86-avx2	8	native-object	pass	-
-test/native/fused_contract.rk	native	x86-avx2	8	native-object	pass	-
-test/native/fused_fma.rk	native	x86-avx2	8	native-object	pass	-
-test/native/identity.rk	native	x86-avx2	8	native-object	pass	-
-test/native/add.rk	native	x86-avx2	8	native-object	pass	-
-test/native/bitcast.rk	native	x86-avx2	8	native-object	pass	-
-test/native/simple_scratch.rk	native	x86-avx2	8	native-object	pass	-
-test/native/select.rk	native	x86-avx2	8	native-object	pass	-
-test/native/shuffle_4.rk	native	x86-sse2	4	native-object	pass	-
-test/native/shuffle_8.rk	native	x86-avx2	8	native-object	pass	-
-test/native/shuffle_16.rk	native	x86-avx512	16	native-object	pass	-
-test/native/scalar_parameter.rk	native	x86-avx2	8	native-object	pass	-
-test/native/absolute.rk	native	x86-avx2	8	native-object	pass	-
-test/native/extrema.rk	native	x86-avx2	8	native-object	pass	-
-test/native/rounding.rk	native	x86-avx2	8	native-object	pass	-
-test/native/predication.rk	native	x86-avx2	8	native-object	pass	-
-test/native/supported_float_rack.rk	native	x86-avx2	8	native-object	pass	-
-test/native/reductions_scans.rk	native	x86-avx2	8	native-object	pass	-
-test/native/integer_folds.rk	native	x86-avx2	8	native-object	pass	-
-test/native/uniform_arithmetic.rk	native	x86-avx2	8	native-object	pass	-
-test/native/multiple_through.rk	native	x86-avx2	8	native-object	pass	-
-test/reject/fused_user_call.rk	reject	x86-avx2	8	frontend	reject	Fused binding contract for 'result' rejected: call to 'helper' is not a compiler-known pure built-in
-test/reject/fused_annotation_mismatch.rk	reject	x86-avx2	8	frontend	reject	Fused binding 'result' type mismatch: expected i32s, got f32s
-test/reject/fma_requires_float_racks.rk	reject	x86-avx2	8	frontend	reject	fma requires exactly three equal float rack operands
-test/reject/masked_modulo.rk	reject	x86-avx2	8	frontend	reject	feature 'masked.modulo'
-test/reject/masked_user_call.rk	reject	x86-avx2	8	frontend	reject	feature 'masked.user-call'
-test/reject/masked_cross_lane.rk	reject	x86-avx2	8	frontend	reject	feature 'masked.cross-lane'
-test/reject/narrow_column_requires_widen.rk	reject	x86-avx2	8	frontend	reject	call widen(column) explicitly
-test/reject/sweep_arm_after_catchall.rk	reject	x86-avx2	8	frontend	reject	Unreachable sweep arm
-test/reject/sweep_duplicate_tine.rk	reject	x86-avx2	8	frontend	reject	Unreachable sweep arm
-test/reject/sweep_missing_catchall.rk	reject	x86-avx2	8	frontend	reject	Sweep does not provably cover every lane
-test/reject/tine_forward_reference.rk	reject	x86-avx2	8	frontend	reject	Reference to undefined tine: #later
-test/reject/tine_duplicate.rk	reject	x86-avx2	8	frontend	reject	Duplicate tine declaration: #active
-test/reject/reduction_requires_arithmetic_rack.rk	reject	x86-avx2	8	frontend	reject	Arithmetic reduction requires f32s, i32s or u32s
-test/reject/fused_reduction.rk	reject	x86-avx2	8	frontend	reject	Fused binding contract for 'result' rejected: reduction is not an inlineable expression shape
-examples/future/demo.rk	future	-	-	design	excluded	Uses unavailable single definitions
-examples/future/broadcasting.rk	future	-	-	design	excluded	Uses proposed angle-bracket literal syntax and implicit results
-examples/future/field_access.rk	future	-	-	design	excluded	Uses unavailable single definitions
-examples/future/reductions.rk	future	-	-	design	excluded	Uses unavailable reductions and scans
-examples/future/rearrangements.rk	future	-	-	design	excluded	Uses unavailable static lane rearrangements
-test/program/math.rk	program	wasm-simd128	4	program	differential	-
-test/program/stack_and_dense.rk	program	wasm-simd128	4	program	differential	-
-test/program/trap/add_overflow.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/convert_range.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/divide_zero.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/float_convert.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/gather_bounds.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/index_bounds.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/rack_load_bounds.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/slice_bounds.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/column_count.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/stack_counts.rk	trap	wasm-simd128	4	program	trap	-
-test/program/trap/overlap.rk	trap	wasm-simd128	4	program	trap	-
-test/program/network.rk	program	wasm-simd128	4	program	differential	-
-test/program/speck.rk	program	wasm-simd128	4	program	differential	-
-test/abi/runs.rk	abi	wasm-simd128	4	program	boundary	-
-test/program/slow_tier.rk	program	wasm-simd128	4	program	differential	-
-test/program/const_pointers.rk	program	wasm-simd128	4	program	differential	-
-test/program/trap/addr_bounds.rk	trap	wasm-simd128	4	program	trap	-
-test/program/vector_tier.rk	program	wasm-simd128	4	program	differential	-
-test/program/unsigned_comparisons.rk	program	wasm-simd128	4	program	differential	-
-test/program/frames.rk	program	wasm-simd128	4	program	differential	-
-test/abi/interop.rk	abi	wasm-simd128	4	program	c-interop	-
-test/abi/native_slow.rk	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/process_arguments.rk	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/native_mixed.rk	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/native_mixed_x86.rk	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/native_views.rk	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/native_streams.rk	abi	x86-avx2	8	program	native-c-interop	-
-test/abi/opaque.rk	abi	wasm-simd128	4	program	c-interop	-
-test/reject/slow_rack_parameter.rk	reject	wasm-simd128	4	frontend	reject	slow code can't take f32s values
-test/reject/slow_unmarked_uniform.rk	reject	wasm-simd128	4	frontend	reject	a scalar passed to vector code becomes a rack there: mark it <...> at the call
-test/reject/slow_marked_scalar.rk	reject	wasm-simd128	4	frontend	reject	marks a uniform scalar for vector code; every slow value is scalar
-test/reject/run_reads_state.rk	reject	wasm-simd128	4	frontend	reject	vector code can't read module state 'scale'; pass it as a parameter
-test/reject/run_calls_slow.rk	reject	wasm-simd128	4	frontend	reject	vector code can't call 'twice' as a uniform scalar function
-test/reject/run_branch_read.rk	reject	wasm-simd128	4	frontend	reject	an if's branches compute on values: read memory before the if
-test/reject/run_scatter.rk	reject	wasm-simd128	4	frontend	reject	wasm-simd128 has no scatter: a store takes a uniform index
-test/reject/run_while.rk	reject	wasm-simd128	4	frontend	reject	vector code loops are counted
-test/program/slow_blocks.rk	program	wasm-simd128	4	program	differential	-
-test/program/callbacks.rk	program	wasm-simd128	4	program	differential	-
-test/program/trap/null_callback.rk	trap	wasm-simd128	4	program	trap	-
-test/abi/callbacks.rk	abi	wasm-simd128	4	program	c-interop	-
-test/abi/unions.rk	abi	wasm-simd128	4	program	c-interop	-
-test/native/global_tines.rk	native	x86-avx2	8	native-object	pass	-
-test/program/global_tines.rk	program	wasm-simd128	4	program	differential	-
-test/reject/partial_through_leak.rk	reject	x86-avx2	8	frontend	reject	undefined outside its through mask
-test/reject/partial_through_shuffle.rk	reject	x86-avx2	8	frontend	reject	undefined outside its through mask
-test/reject/global_tine_recursive.rk	reject	x86-avx2	8	frontend	reject	Recursive global tine
-test/reject/global_tine_capture.rk	reject	x86-avx2	8	frontend	reject	Undefined scalar variable
-test/reject/global_tine_argument_type.rk	reject	x86-avx2	8	frontend	reject	argument type mismatch
-test/reject/global_tine_unmarked_uniform.rk	reject	x86-avx2	8	frontend	reject	uniform argument must use angle brackets
-test/reject/sweep_numeric_coverage.rk	reject	x86-avx2	8	frontend	reject	Sweep does not provably cover every lane
-test/abi/native_conversions.rk	abi	wasm-simd128	4	program	boundary	-
-test/program/signed_conversions.rk	program	wasm-simd128	4	program	differential	-
-test/reject/stack_used_after_move.rk	reject	wasm-simd128	4	frontend	reject	was moved into a run
-test/reject/stack_moved_in_loop.rk	reject	wasm-simd128	4	frontend	reject	was moved into a run
-test/reject/stack_mut.rk	reject	wasm-simd128	4	frontend	reject	drop mut
-test/reject/stack_run_without_result.rk	reject	wasm-simd128	4	frontend	reject	a stack run ends with its result
-test/reject/stack_narrow_replacement.rk	reject	wasm-simd128	4	frontend	reject	replacing u8 field age
+test/frontend/byte_domain.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/predicated_select.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/masked_partial_ops.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/mixed_storage_widen.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/stack_runs.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/comb_with_tines.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/sweep_overlap_priority.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/frontend/nested_comments.kambr	frontend	x86-avx2	8	frontend	pass	-
+test/native/capability_fused.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/contracted_fma.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/fused_contract.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/fused_fma.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/identity.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/add.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/bitcast.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/simple_scratch.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/select.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/shuffle_4.kambr	native	x86-sse2	4	native-object	pass	-
+test/native/shuffle_8.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/shuffle_16.kambr	native	x86-avx512	16	native-object	pass	-
+test/native/scalar_parameter.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/absolute.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/extrema.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/rounding.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/predication.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/supported_float_rack.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/reductions_scans.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/integer_folds.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/uniform_arithmetic.kambr	native	x86-avx2	8	native-object	pass	-
+test/native/multiple_through.kambr	native	x86-avx2	8	native-object	pass	-
+test/reject/fused_user_call.kambr	reject	x86-avx2	8	frontend	reject	Fused binding contract for 'result' rejected: call to 'helper' is not a compiler-known pure built-in
+test/reject/fused_annotation_mismatch.kambr	reject	x86-avx2	8	frontend	reject	Fused binding 'result' type mismatch: expected i32s, got f32s
+test/reject/fma_requires_float_racks.kambr	reject	x86-avx2	8	frontend	reject	fma requires exactly three equal float rack operands
+test/reject/masked_modulo.kambr	reject	x86-avx2	8	frontend	reject	feature 'masked.modulo'
+test/reject/masked_user_call.kambr	reject	x86-avx2	8	frontend	reject	feature 'masked.user-call'
+test/reject/masked_cross_lane.kambr	reject	x86-avx2	8	frontend	reject	feature 'masked.cross-lane'
+test/reject/narrow_column_requires_widen.kambr	reject	x86-avx2	8	frontend	reject	call widen(column) explicitly
+test/reject/sweep_arm_after_catchall.kambr	reject	x86-avx2	8	frontend	reject	Unreachable sweep arm
+test/reject/sweep_duplicate_tine.kambr	reject	x86-avx2	8	frontend	reject	Unreachable sweep arm
+test/reject/sweep_missing_catchall.kambr	reject	x86-avx2	8	frontend	reject	Sweep does not provably cover every lane
+test/reject/tine_forward_reference.kambr	reject	x86-avx2	8	frontend	reject	Reference to undefined tine: #later
+test/reject/tine_duplicate.kambr	reject	x86-avx2	8	frontend	reject	Duplicate tine declaration: #active
+test/reject/reduction_requires_arithmetic_rack.kambr	reject	x86-avx2	8	frontend	reject	Arithmetic reduction requires f32s, i32s or u32s
+test/reject/fused_reduction.kambr	reject	x86-avx2	8	frontend	reject	Fused binding contract for 'result' rejected: reduction is not an inlineable expression shape
+examples/future/demo.kambr	future	-	-	design	excluded	Uses unavailable single definitions
+examples/future/broadcasting.kambr	future	-	-	design	excluded	Uses proposed angle-bracket literal syntax and implicit results
+examples/future/field_access.kambr	future	-	-	design	excluded	Uses unavailable single definitions
+examples/future/reductions.kambr	future	-	-	design	excluded	Uses unavailable reductions and scans
+examples/future/rearrangements.kambr	future	-	-	design	excluded	Uses unavailable static lane rearrangements
+test/program/math.kambr	program	wasm-simd128	4	program	differential	-
+test/program/stack_and_dense.kambr	program	wasm-simd128	4	program	differential	-
+test/program/trap/add_overflow.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/convert_range.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/divide_zero.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/float_convert.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/gather_bounds.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/index_bounds.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/rack_load_bounds.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/slice_bounds.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/column_count.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/stack_counts.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/trap/overlap.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/network.kambr	program	wasm-simd128	4	program	differential	-
+test/program/speck.kambr	program	wasm-simd128	4	program	differential	-
+test/abi/runs.kambr	abi	wasm-simd128	4	program	boundary	-
+test/program/slow_tier.kambr	program	wasm-simd128	4	program	differential	-
+test/program/const_pointers.kambr	program	wasm-simd128	4	program	differential	-
+test/program/trap/addr_bounds.kambr	trap	wasm-simd128	4	program	trap	-
+test/program/vector_tier.kambr	program	wasm-simd128	4	program	differential	-
+test/program/unsigned_comparisons.kambr	program	wasm-simd128	4	program	differential	-
+test/program/frames.kambr	program	wasm-simd128	4	program	differential	-
+test/abi/interop.kambr	abi	wasm-simd128	4	program	c-interop	-
+test/abi/native_slow.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/process_arguments.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/native_mixed.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/native_mixed_x86.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/native_views.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/native_streams.kambr	abi	x86-avx2	8	program	native-c-interop	-
+test/abi/opaque.kambr	abi	wasm-simd128	4	program	c-interop	-
+test/reject/slow_rack_parameter.kambr	reject	wasm-simd128	4	frontend	reject	slow code can't take f32s values
+test/reject/slow_unmarked_uniform.kambr	reject	wasm-simd128	4	frontend	reject	a scalar passed to vector code becomes a rack there: mark it <...> at the call
+test/reject/slow_marked_scalar.kambr	reject	wasm-simd128	4	frontend	reject	marks a uniform scalar for vector code; every slow value is scalar
+test/reject/run_reads_state.kambr	reject	wasm-simd128	4	frontend	reject	vector code can't read module state 'scale'; pass it as a parameter
+test/reject/run_calls_slow.kambr	reject	wasm-simd128	4	frontend	reject	vector code can't call 'twice' as a uniform scalar function
+test/reject/run_branch_read.kambr	reject	wasm-simd128	4	frontend	reject	an if's branches compute on values: read memory before the if
+test/reject/run_scatter.kambr	reject	wasm-simd128	4	frontend	reject	wasm-simd128 has no scatter: a store takes a uniform index
+test/reject/run_while.kambr	reject	wasm-simd128	4	frontend	reject	vector code loops are counted
+test/program/slow_blocks.kambr	program	wasm-simd128	4	program	differential	-
+test/program/callbacks.kambr	program	wasm-simd128	4	program	differential	-
+test/program/trap/null_callback.kambr	trap	wasm-simd128	4	program	trap	-
+test/abi/callbacks.kambr	abi	wasm-simd128	4	program	c-interop	-
+test/abi/unions.kambr	abi	wasm-simd128	4	program	c-interop	-
+test/native/global_tines.kambr	native	x86-avx2	8	native-object	pass	-
+test/program/global_tines.kambr	program	wasm-simd128	4	program	differential	-
+test/reject/partial_through_leak.kambr	reject	x86-avx2	8	frontend	reject	undefined outside its through mask
+test/reject/partial_through_shuffle.kambr	reject	x86-avx2	8	frontend	reject	undefined outside its through mask
+test/reject/global_tine_recursive.kambr	reject	x86-avx2	8	frontend	reject	Recursive global tine
+test/reject/global_tine_capture.kambr	reject	x86-avx2	8	frontend	reject	Undefined scalar variable
+test/reject/global_tine_argument_type.kambr	reject	x86-avx2	8	frontend	reject	argument type mismatch
+test/reject/global_tine_unmarked_uniform.kambr	reject	x86-avx2	8	frontend	reject	uniform argument must use angle brackets
+test/reject/sweep_numeric_coverage.kambr	reject	x86-avx2	8	frontend	reject	Sweep does not provably cover every lane
+test/abi/native_conversions.kambr	abi	wasm-simd128	4	program	boundary	-
+test/program/signed_conversions.kambr	program	wasm-simd128	4	program	differential	-
+test/reject/stack_used_after_move.kambr	reject	wasm-simd128	4	frontend	reject	was moved into a run
+test/reject/stack_moved_in_loop.kambr	reject	wasm-simd128	4	frontend	reject	was moved into a run
+test/reject/stack_mut.kambr	reject	wasm-simd128	4	frontend	reject	drop mut
+test/reject/stack_run_without_result.kambr	reject	wasm-simd128	4	frontend	reject	a stack run ends with its result
+test/reject/stack_narrow_replacement.kambr	reject	wasm-simd128	4	frontend	reject	replacing u8 field age

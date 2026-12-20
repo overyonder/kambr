@@ -1,11 +1,11 @@
 /**
- * Rake Raytracer SDL Demo
+ * Kambr Raytracer SDL Demo
  *
- * Visual comparison of C Scalar, C SIMD (AVX2), and Rake SIMD
+ * Visual comparison of C Scalar, C SIMD (AVX2), and Kambr SIMD
  * with interactive real-time rendering.
  *
  * Build:
- *   cc -O3 -flto -mavx2 sdl_demo.c raytracer_rake_lto.o -o sdl_demo -lSDL2 -lm
+ *   cc -O3 -flto -mavx2 sdl_demo.c raytracer_kambr_lto.o -o sdl_demo -lSDL2 -lm
  */
 
 #include <stdio.h>
@@ -35,7 +35,7 @@ typedef struct {
     uint8_t color_r, color_g, color_b;
 } Sphere;
 
-/* External Rake functions */
+/* External Kambr functions */
 extern __m256 intersect_flat(__m256 ray_ox, __m256 ray_oy, __m256 ray_oz,
                              __m256 ray_dx, __m256 ray_dy, __m256 ray_dz,
                              float sphere_cx, float sphere_cy, float sphere_cz,
@@ -161,8 +161,8 @@ void trace_simd(RayPack *rays, Sphere *spheres, int num_spheres,
     }
 }
 
-/* Rake SIMD wrapper */
-void trace_rake(RayPack *rays, Sphere *spheres, int num_spheres,
+/* Kambr SIMD wrapper */
+void trace_comb(RayPack *rays, Sphere *spheres, int num_spheres,
                 float *result, int *sphere_ids) {
     for (int i = 0; i < NUM_RAYS; i++) {
         result[i] = 1e30f;
@@ -178,7 +178,7 @@ void trace_rake(RayPack *rays, Sphere *spheres, int num_spheres,
             __m256 dy = _mm256_loadu_ps(&rays->dy[i]);
             __m256 dz = _mm256_loadu_ps(&rays->dz[i]);
 
-            /* Use Rake-compiled intersection */
+            /* Use Kambr-compiled intersection */
             __m256 t = intersect_flat(ox, oy, oz, dx, dy, dz,
                                       spheres[s].cx, spheres[s].cy,
                                       spheres[s].cz, spheres[s].r);
@@ -277,7 +277,7 @@ void render_to_surface(SDL_Surface *surface, float *result, int *sphere_ids,
 
 /* Draw text (simple bitmap approximation) */
 void draw_mode_indicator(SDL_Surface *surface, int mode, double fps) {
-    const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Rake SIMD" };
+    const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Kambr SIMD" };
     uint32_t colors[] = { 0xA04040, 0x40A040, 0x4080C0 };
 
     /* Draw background bar */
@@ -297,7 +297,7 @@ int main(int argc, char *argv[]) {
 
     printf("\n");
     printf("================================================================\n");
-    printf("        Rake Raytracer - Interactive SIMD Demo\n");
+    printf("        Kambr Raytracer - Interactive SIMD Demo\n");
     printf("================================================================\n\n");
 
     /* Initialize SDL */
@@ -306,7 +306,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("Rake Raytracer Demo",
+    SDL_Window *window = SDL_CreateWindow("Kambr Raytracer Demo",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         WIDTH, HEIGHT, SDL_WINDOW_SHOWN);
     if (!window) {
@@ -345,9 +345,9 @@ int main(int argc, char *argv[]) {
     /* Warmup */
     trace_scalar(&rays, spheres, NUM_SPHERES, result, sphere_ids);
     trace_simd(&rays, spheres, NUM_SPHERES, result, sphere_ids);
-    trace_rake(&rays, spheres, NUM_SPHERES, result, sphere_ids);
+    trace_comb(&rays, spheres, NUM_SPHERES, result, sphere_ids);
 
-    double scalar_time, simd_time, rake_time;
+    double scalar_time, simd_time, kambr_time;
 
     double start = get_time_ms();
     for (int i = 0; i < BENCH_ITERS; i++) {
@@ -363,9 +363,9 @@ int main(int argc, char *argv[]) {
 
     start = get_time_ms();
     for (int i = 0; i < BENCH_ITERS; i++) {
-        trace_rake(&rays, spheres, NUM_SPHERES, result, sphere_ids);
+        trace_comb(&rays, spheres, NUM_SPHERES, result, sphere_ids);
     }
-    rake_time = (get_time_ms() - start) / BENCH_ITERS;
+    kambr_time = (get_time_ms() - start) / BENCH_ITERS;
 
     printf("\n");
     printf("================================================================\n");
@@ -375,15 +375,15 @@ int main(int argc, char *argv[]) {
            scalar_time, 1000.0/scalar_time);
     printf("  C SIMD:      %6.2f ms  (%5.1f FPS)  %.2fx speedup\n",
            simd_time, 1000.0/simd_time, scalar_time/simd_time);
-    printf("  Rake SIMD:   %6.2f ms  (%5.1f FPS)  %.2fx speedup\n",
-           rake_time, 1000.0/rake_time, scalar_time/rake_time);
+    printf("  Kambr SIMD:   %6.2f ms  (%5.1f FPS)  %.2fx speedup\n",
+           kambr_time, 1000.0/kambr_time, scalar_time/kambr_time);
     printf("================================================================\n");
     printf("\n");
     printf("Controls:\n");
-    printf("  1 = C Scalar    2 = C SIMD (AVX2)    3 = Rake SIMD\n");
+    printf("  1 = C Scalar    2 = C SIMD (AVX2)    3 = Kambr SIMD\n");
     printf("  Q/Escape = Quit\n\n");
 
-    int mode = 2;  /* Start with Rake */
+    int mode = 2;  /* Start with Kambr */
     bool running = true;
     float time_offset = 0.0f;
 
@@ -421,7 +421,7 @@ int main(int argc, char *argv[]) {
         switch (mode) {
             case 0: trace_scalar(&rays, animated, NUM_SPHERES, result, sphere_ids); break;
             case 1: trace_simd(&rays, animated, NUM_SPHERES, result, sphere_ids); break;
-            case 2: trace_rake(&rays, animated, NUM_SPHERES, result, sphere_ids); break;
+            case 2: trace_comb(&rays, animated, NUM_SPHERES, result, sphere_ids); break;
         }
         double frame_time = get_time_ms() - frame_start;
 
@@ -441,8 +441,8 @@ int main(int argc, char *argv[]) {
 
         /* Update title with FPS */
         char title[128];
-        const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Rake SIMD" };
-        snprintf(title, sizeof(title), "Rake Raytracer - %s - %.1f FPS (%.2f ms)",
+        const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Kambr SIMD" };
+        snprintf(title, sizeof(title), "Kambr Raytracer - %s - %.1f FPS (%.2f ms)",
                  mode_names[mode], current_fps, frame_time);
         SDL_SetWindowTitle(window, title);
     }

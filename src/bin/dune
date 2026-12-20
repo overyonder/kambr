@@ -1,4 +1,4 @@
 (executable
  (name main)
- (public_name rakec)
- (libraries rake))
+ (public_name kambrc)
+ (libraries kambr))

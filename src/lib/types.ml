@@ -1,4 +1,4 @@
-(** Rake type system
+(** Kambr type system
 
     Runtime type representation and operations.
 *)

@@ -1,12 +1,12 @@
 (* Prints each source's path and the capability features the type checkers
    admitted for it, comma-separated in catalogue order:
 
-     capability_features SOURCE.rk...
+     capability_features SOURCE.kambr...
 
    test/capability_profile_test.sh compares these with what each profile
    compiles. *)
 
-open Rake
+open Kambr
 
 let () =
   Array.to_list Sys.argv |> List.tl

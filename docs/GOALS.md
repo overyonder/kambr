@@ -1,10 +1,10 @@
 # Goals
 
-Rake is a language for SIMD programs. It lets a programmer state the vector
+Kambr is a language for SIMD programs. It lets a programmer state the vector
 structure of an algorithm, its registers, masks and data layout, without
 writing intrinsics or assembly. This page defines the language's compilation
 rules. When a program can't be compiled under them, the compiler rejects it,
-and it never keeps a program by weakening a rack, a fused region or a rake
+and it never keeps a program by weakening a rack, a fused region or a comb
 into scalar code. Each section ends with what the compiler does today.
 
 ## Racks are vector values
@@ -37,7 +37,7 @@ operands, and never turns them into branches for each lane. An inactive lane
 raises no floating-point exception, touches no memory and has no other
 effect.
 
-Today: rakes compile on `x86-sse2`, `x86-avx2`, `x86-avx512`,
+Today: combs compile on `x86-sse2`, `x86-avx2`, `x86-avx512`,
 `aarch64-neon` and `wasm-simd128`.
 
 ## Fused regions are pure data flow
@@ -55,7 +55,7 @@ bindings](spec/04_fused_bindings.md) describes the planned rewrites.
 
 ## A complete vector vocabulary
 
-Rake's vector operations will cover:
+Kambr's vector operations will cover:
 
 - arithmetic, comparisons, masks and mathematical functions,
 - the lane count and lane indices, and extracting and inserting lanes,
@@ -104,7 +104,7 @@ receiving uniform `f32`, `bool`, `i32` and `u32` values.
 
 On physical CPU profiles the compiler owns rack instruction selection,
 register allocation, instruction sequencing and assembly, and the assembler
-only encodes what it's given. On WebAssembly, Rake selects the virtual
+only encodes what it's given. On WebAssembly, Kambr selects the virtual
 machine instructions and the shape of its `v128` values, while the runtime
 chooses physical registers. Every compiler stage can be inspected. When the
 compiler can't prove a profile's properties for a program, it fails with the

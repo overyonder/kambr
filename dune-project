@@ -1,21 +1,21 @@
 (lang dune 3.20)
 (using menhir 3.0)
-(name rake)
-(version 0.7.0)
+(name kambr)
+(version 0.8.0)
 (generate_opam_files true)
 
 (package
- (name rake)
+ (name kambr)
  (maintainers "Kieran Hannigan")
  (authors "Kieran Hannigan")
  (license LicenseRef-MIT-SLOP)
- (homepage "https://rake-lang.org")
- (bug_reports "https://github.com/rakelang/rake/issues")
- (source (github rakelang/rake))
- (synopsis "Rake: A vector-first language for predictable SIMD")
- (description "Rake makes predicated SIMD execution a first-class language construct.
-Data rakes through tine declarations (mask patterns), enabling divergent parallel
-computations on physical vector targets and the WebAssembly SIMD virtual machine.")
+ (homepage "https://kambr.over-yonder.tech")
+ (bug_reports "https://github.com/rakelang/kambr/issues")
+ (source (github rakelang/kambr))
+ (synopsis "Kambr: A vector-first language for predictable SIMD")
+ (description "Kambr makes predicated SIMD execution a first-class language construct.
+Tines mark the lanes that take part in each calculation. A sweep selects the result
+for each lane on native CPUs and the WebAssembly SIMD virtual machine.")
  (depends
   (ocaml (>= 5.1.0))
   base-unix

@@ -1,6 +1,6 @@
 # Packs, stacks and runs
 
-A run applies rakes and scratches to whole stacks. The source chooses the
+A run applies combs and scratches to whole stacks. The source chooses the
 columns and the calculations, and the compiler splits the columns into racks,
 handles the final partial rack, fuses the calculations and stores the results.
 Stack runs compile for SSE2, AVX2, AVX-512, NEON and WebAssembly.
@@ -28,8 +28,8 @@ on its racks, whose plural types such as `f32s` have the target's lane count.
 
 ## Stack runs
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack Particle {
   f32: posx, posy, velx, vely;
   u8: kill;
@@ -53,14 +53,14 @@ For a stack run, `particles.posx` is the whole `posx` column. Expressions on col
 | --- | --- |
 | `let x = e`, `\| x <\| e` | a value for every record, typed as in a scratch |
 | `let <x: T> = e` | a uniform: arithmetic of uniforms, `bool` only on native targets |
-| `tine #name means p` | a predicate on every record, as in a rake |
+| `tine #name means p` | a predicate on every record, as in a comb |
 | `x := e`, `x <- e`, `repeat <i: T> from <a> up to <b>:` | rack locations and unrolled loops, as in a [general run](#general-runs) |
 | `s with { field: e, ... }` | the run's result: `s` with those fields replaced |
 | `s with { ... } where p` | replace them only in the records where `p` holds |
 | `compact s where p` | keep only the records where `p` holds |
 | `compact s with { ... } where p` | replace the fields, then keep those records |
 
-The last form names a stack parameter, `s`, with pack the same as the declared result, and any omitted fields are unchanged. The replacement type is the working rack type for the field, so for an `f32` field the replacement would be `f32s`. Replacement for byte or 16-bit fields is still a work in progress. `p` may be any predicate on a rake sweep, including local tines, `#alive(kill)` or `(#alive and #near) gaps`.
+The last form names a stack parameter, `s`, with pack the same as the declared result, and any omitted fields are unchanged. The replacement type is the working rack type for the field, so for an `f32` field the replacement would be `f32s`. Replacement for byte or 16-bit fields is still a work in progress. `p` may be any predicate on a comb sweep, including local tines, `#alive(kill)` or `(#alive and #near) gaps`.
 
 ### Masking and compaction
 
@@ -74,8 +74,8 @@ Compaction is roughly the same cost per record, but masking drags along all the 
 
 A run can also read other stacks in addition to the result, in the same counts as the result stack:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack Samples {
   f32: value;
 }
@@ -85,7 +85,7 @@ pack Roots {
 
 tine #valid(values: f32s) means values >= <0.0>
 
-rake safe_root(values: f32s) -> f32s:
+comb safe_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
   sweep:
@@ -104,8 +104,8 @@ A stack is a value, and calling a run moves the result's stack into it. The
 call returns the updated stack, so the source reads as a function from stack to
 stack while the compiler updates the columns in place:
 
-<!-- rake-check: run 17 -->
-```rake
+<!-- kambr-check: run 17 -->
+```kambr
 pack Samples {
   f32: value;
 }
@@ -130,7 +130,7 @@ needs to be assigned again before the next iteration.
 `copy(samples)` creates a stack with its own columns and the same records,
 and leaves `samples` usable. The copy's columns come from the slow function's
 frame arena, so they last until that function returns, and a copy larger than
-the arena's `RAKE_FRAME_BYTES` (4 MiB unless defined) traps. A copy is the
+the arena's `KAMBR_FRAME_BYTES` (4 MiB unless defined) traps. A copy is the
 only way to keep a stack after passing it to a run, because the compiler
 never copies one implicitly.
 
@@ -171,8 +171,8 @@ implements the domains above.*
 The unsigned fields of this pack fit in a signed 32-bit lane, so their
 bitcasts preserve their values:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack CompactReadings {
   i8: adjustment;
   i16: offset;
@@ -209,7 +209,7 @@ and writes, in-place updates, selection method and memory transfers
 in the tail. Here is the AVX2 report for the first example.
 
 ```text
-rakec: kernel report for x86-avx2
+kambrc: kernel report for x86-avx2
   run advance: 32-bit domain, 8 lanes
     reads kill, posx, velx, posy, vely; replaces posx, posy in place
     selection: masked by #alive
@@ -245,14 +245,14 @@ Every view access is checked, and a rack access traps unless all its
 elements are in bounds. `view[unchecked <i>]` drops the check. A store's index
 is uniform, so a run has no scatter.
 
-Rack expressions in a run mean what they mean in a scratch. A scratch or rake
+Rack expressions in a run mean what they mean in a scratch. A scratch or comb
 called from a run is inlined, and its tines combine with any mask around the
 call. `repeat` is unrolled while its trips times its body's statements stay
 within 4096, and otherwise stays a loop. A rack location or rack array stays
 in registers across a loop.
 
-<!-- rake-check: run 14 -->
-```rake
+<!-- kambr-check: run 14 -->
+```kambr
 run running_sum(x: []f32, out: mut []f32, <n: i32>):
   total := <0.0>
   for <i: i32> from <0> up to <n> by <4>:
@@ -314,10 +314,10 @@ In clang, constant offsets are only folded into webassembly loads if the address
 A run is an external C function named as in the source and returning `void`.
 Its C parameters follow the source order:
 
-| Rake parameter | C parameters |
+| Kambr parameter | C parameters |
 | --- | --- |
-| the result's stack, `s: stack S` | `struct rake_stack_S_v2 *s` |
-| another stack, `s: stack S` | `const struct rake_stack_S_v2 *s` |
+| the result's stack, `s: stack S` | `struct kambr_stack_S_v2 *s` |
+| another stack, `s: stack S` | `const struct kambr_stack_S_v2 *s` |
 | `x: []T` | `const T *p_x, int32_t p_x_count` |
 | `x: mut []T` | `T *p_x, int32_t p_x_count` |
 | `<n: T>` | the C type of `T` |
@@ -328,17 +328,17 @@ declaration order. The runs in this page's first two examples have these
 declarations:
 
 ```c
-struct rake_stack_Particle_v2 {
+struct kambr_stack_Particle_v2 {
     int64_t count;
     float *posx; float *posy; float *velx; float *vely;
     uint8_t *kill;
 };
-void advance(struct rake_stack_Particle_v2 *particles, float dt);
+void advance(struct kambr_stack_Particle_v2 *particles, float dt);
 
-struct rake_stack_Samples_v2 { int64_t count; float *value; };
-struct rake_stack_Roots_v2 { int64_t count; float *root; };
-void roots(const struct rake_stack_Samples_v2 *input,
-    struct rake_stack_Roots_v2 *output);
+struct kambr_stack_Samples_v2 { int64_t count; float *value; };
+struct kambr_stack_Roots_v2 { int64_t count; float *root; };
+void roots(const struct kambr_stack_Samples_v2 *input,
+    struct kambr_stack_Roots_v2 *output);
 ```
 
 The caller owns all the storage, and a run never allocates, keeps or frees

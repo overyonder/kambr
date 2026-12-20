@@ -9,7 +9,7 @@ let js_option_string = function
   | Some value -> js_string value
   | None -> Js.Unsafe.inject Js.null
 
-let js_lane_trace (trace : Rake.Playground.lane_trace) =
+let js_lane_trace (trace : Kambr.Playground.lane_trace) =
   Js.Unsafe.obj
     [|
       ("name", js_string trace.name);
@@ -26,7 +26,7 @@ let js_lane_trace (trace : Rake.Playground.lane_trace) =
     |]
 
 let target = function
-  | "wasm-simd128" -> Ok Rake.Playground.Wasm_simd128
+  | "wasm-simd128" -> Ok Kambr.Playground.Wasm_simd128
   | "x86-sse2" -> Ok X86_sse2
   | "x86-avx2" -> Ok X86_avx2
   | "x86-avx512" -> Ok X86_avx512
@@ -38,7 +38,7 @@ let compile source target_name =
     match target (Js.to_string target_name) with
     | Error message -> Error message
     | Ok target ->
-        Rake.Playground.compile ~source:(Js.to_string source) ~target
+        Kambr.Playground.compile ~source:(Js.to_string source) ~target
   in
   match result with
   | Error message ->
@@ -66,4 +66,4 @@ let compile source target_name =
                  (Array.of_list (List.map js_lane_trace output.traces))) );
         |]
 
-let () = Js.export "rakePlaygroundCompile" (Js.wrap_callback compile)
+let () = Js.export "kambrPlaygroundCompile" (Js.wrap_callback compile)

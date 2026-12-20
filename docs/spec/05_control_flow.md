@@ -1,6 +1,6 @@
 # Control flow
 
-Rake has two kinds of choice: a uniform condition chooses the same branch
+Kambr has two kinds of choice: a uniform condition chooses the same branch
 for every lane, while a mask chooses independently in each lane. Vector code
 makes both choices by vector selection, whereas slow code can branch around
 statements. Tines, through blocks and sweeps are the named form of mask
@@ -20,8 +20,8 @@ values. A mask conditional compiles on every production profile, and on
 WebAssembly the expression below is two subtractions, a comparison and one
 `v128.bitselect`:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch distance(v: f32s, w: f32s) -> f32s:
   if v > w then v - w else w - v
 ```
@@ -34,8 +34,8 @@ participating lane, with benign operands in untaken work that could raise
 floating-point exceptions. A surrounding `through` or a stack run's tail also
 limits participation.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch pick(near: f32s, far: f32s, <distance: f32>, <limit: f32>) -> f32s:
   if <distance> <= <limit> then near else far
 ```
@@ -48,8 +48,8 @@ WebAssembly keeps one scalar condition and a whole-rack selection, computing
 both pure branches before selecting. These integer conditions work on every
 production profile:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch pick_late(near: f32s, far: f32s, <late: i32>) -> f32s:
   if <late> > <0> then near else far
 
@@ -64,8 +64,8 @@ The condition can come from a parameter, a marked Boolean literal such as
 `<true>`, or a mask reduction. Below, `any` makes every lane choose `near`
 when at least one lane is positive:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch pick_enabled(near: f32s, far: f32s, <enabled: bool>) -> f32s:
   if <enabled> then near else far
 
@@ -85,8 +85,8 @@ In slow code, only the chosen branch is evaluated.
 In vector code, a branch can't read memory. A load, gather or element read is
 bound with `let` before the conditional, so it visibly happens either way:
 
-<!-- rake-check: reject "an if's branches compute on values" -->
-```rake
+<!-- kambr-check: reject "an if's branches compute on values" -->
+```kambr
 run choose(x: []f32, out: mut []f32, <late: i32>):
   out[<0>] <- if <late> > <0> then x[<0>] else x[<4>]
 ```
@@ -99,12 +99,12 @@ constants, and the brackets mark the index as uniform. Inside the body the
 index is a constant, so it can index an array of rack locations and take part
 in address arithmetic.
 
-In a scratch or rake, `repeat` unrolls completely, and the body may update
+In a scratch or comb, `repeat` unrolls completely, and the body may update
 mutable rack locations, so a scratch stays straight-line code. This compiles on
 every production profile:
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 scratch cube(a: f32s) -> f32s:
   power := a
   repeat <i: i32> from <0> up to <2>:
@@ -119,8 +119,8 @@ accept only unrolled repeats, including nested ones that update local rack
 locations or arrays of racks. Each rack of records starts with fresh
 locations, and earlier immutable bindings keep their values.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 pack Samples {
   f32: value;
 }
@@ -141,8 +141,8 @@ traps, and the last iteration stops at the bound instead of stepping past it.
 A statement `if <c>:`, with `else if` and `else` arms, takes a uniform
 condition and branches around whole statements:
 
-<!-- rake-check: run 20 -->
-```rake
+<!-- kambr-check: run 20 -->
+```kambr
 run clip_rows(x: []f32, out: mut []f32, <n: i32>, <limit: i32>):
   for <i: i32> from <0> up to <n> by <4>:
     let row = x[<i>]

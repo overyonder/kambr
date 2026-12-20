@@ -1,5 +1,5 @@
 {
-  description = "Rake - a vector-first programming language";
+  description = "Kambr - a vector-first programming language";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -40,11 +40,11 @@
             dune_3
             findlib
 
-            # Rake compiler deps
+            # Kambr compiler deps
             menhir
             ppx_deriving
 
-            # Browser build of the compiler used by rake-lang.org/playground.
+            # Browser build of the compiler used by kambr.over-yonder.tech/playground.
             js_of_ocaml
             js_of_ocaml-compiler
             js_of_ocaml-ppx
@@ -90,13 +90,13 @@
             aarch64Cross.buildPackages.binutils
             aarch64Cross.stdenv.cc
           ];
-        RAKE_SDE = pkgs.lib.optionalString (system == "x86_64-linux") "${intelSde}/sde64";
-        RAKE_AARCH64_LIBC = "${aarch64Cross.glibc}";
-        RAKE_AARCH64_LIBC_DEV = "${aarch64Cross.glibc.dev}";
-        RAKE_AARCH64_LIBC_STATIC = "${aarch64Cross.glibc.static}";
-        RAKE_WASI_LIBC = "${wasiCross.wasilibc}";
-        RAKE_WASI_LIBC_DEV = "${wasiCross.wasilibc.dev}";
-        RAKE_WASM_CFLAGS = "-isystem ${wasiCross.wasilibc.dev}/include";
+        KAMBR_SDE = pkgs.lib.optionalString (system == "x86_64-linux") "${intelSde}/sde64";
+        KAMBR_AARCH64_LIBC = "${aarch64Cross.glibc}";
+        KAMBR_AARCH64_LIBC_DEV = "${aarch64Cross.glibc.dev}";
+        KAMBR_AARCH64_LIBC_STATIC = "${aarch64Cross.glibc.static}";
+        KAMBR_WASI_LIBC = "${wasiCross.wasilibc}";
+        KAMBR_WASI_LIBC_DEV = "${wasiCross.wasilibc.dev}";
+        KAMBR_WASM_CFLAGS = "-isystem ${wasiCross.wasilibc.dev}/include";
       };
     });
 }

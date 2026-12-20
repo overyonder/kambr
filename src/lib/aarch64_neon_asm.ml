@@ -20,7 +20,7 @@ let intern pool bits =
   match List.assoc_opt bits pool.entries with
   | Some label -> label
   | None ->
-      let label = Printf.sprintf ".Lrake_neon_const_%d" pool.next_label in
+      let label = Printf.sprintf ".Lkambr_neon_const_%d" pool.next_label in
       pool.next_label <- pool.next_label + 1;
       pool.entries <- pool.entries @ [ (bits, label) ];
       label

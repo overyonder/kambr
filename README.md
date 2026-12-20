@@ -1,29 +1,29 @@
-<p align="center">
-  <img src="docs/wallpaper.png" alt="Rake" width="400">
-</p>
+# [![Kambr · Eight lanes computing square roots](.github/kambr.svg)](https://kambr.over-yonder.tech/)
 
-# Rake
-
-Rake is a programming language for SIMD kernels. Its values are racks, one
+Kambr is a programming language for SIMD kernels. Its values are racks, one
 vector register each on a physical CPU target and one `v128` value in the
 WebAssembly virtual machine. Outside `slow` code, the compiler uses vector
 instructions wherever the selected profile supports the source operation, or
 it refuses the program. It never replaces rack work with hidden scalar loops
 or helper calls. The language and its documentation are at
-[rake-lang.org](https://rake-lang.org).
+[kambr.over-yonder.tech](https://kambr.over-yonder.tech/).
 
-What Rust does for safety with `unsafe {}`, Rake does for speed with
+What Rust does for safety with `unsafe {}`, Kambr does for speed with
 `slow {}`. Mark the scalar part of a calculation with a
 [slow block](docs/spec/08_slow_tier.md#slow-blocks). In a counted x86
-loop, Rake can interleave the scalar instructions with independent
+loop, Kambr can interleave the scalar instructions with independent
 rack work. Try changing the order in
-[lesson 13](https://rake-lang.org/docs/playground/#lesson-13) or
+[lesson 13](https://kambr.over-yonder.tech/docs/playground/#lesson-13) or
 [run the four-checksum benchmark](demo/hashr/README.md).
 
-Release: 0.7.0.
+Release: 0.8.0. Upgrading from Rake 0.7? Rename `.rk` files to `.kambr`,
+change `rake` declarations to `comb` and invoke `kambrc`.
+See [what changed](CHANGELOG.md) for build and editor settings.
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
-```rake
+We built Kambr alongside [Skjár and Hashr](https://archivist.over-yonder.tech/tools?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) while optimising Archivist.
+
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch advance(positions: f32s, velocities: f32s) -> f32s:
   | scaled <| velocities * <0.5>
   | moved  <| positions + scaled
@@ -31,7 +31,7 @@ scratch advance(positions: f32s, velocities: f32s) -> f32s:
 
 tine #valid(values: f32s) means values >= <0.0>
 
-rake safe_root(values: f32s) -> f32s:
+comb safe_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
 
@@ -55,13 +55,13 @@ multiply-add.
 | `x86-avx2` | one 256-bit YMM register, 8 32-bit lanes | float racks, stack runs and integer view runs |
 | `x86-avx512` | one 512-bit ZMM register, 16 32-bit lanes | float racks, stack runs and integer view runs |
 | `aarch64-neon` | one 128-bit vector register, 4 32-bit lanes | float racks, a 32-bit integer subset and stack runs, as assembly |
-| `wasm-simd128` | one `v128`, 4 `f32` lanes | scratches and rakes over float and integer racks, runs over memory, and whole programs with scalar `slow` code, as C |
+| `wasm-simd128` | one `v128`, 4 `f32` lanes | scratches and combs over float and integer racks, runs over memory, and whole programs with scalar `slow` code, as C |
 | `wasm-simd128-relaxed` | as `wasm-simd128` | adds the relaxed SIMD operations, by opt-in |
 
 The scalar fallback remains WIP (work in progress), and the compiler rejects
-code for it. Rake 0.7.0
+code for it. Kambr 0.8.0
 compiles slow orchestration with register kernels as native C and
-objects. It embeds Rake's selected assembly, checks the kernels in the final
+objects. It embeds Kambr's selected assembly, checks the kernels in the final
 object, and supports uniform `f32`, `i32`, `u32` and `bool` parameters and `f32`,
 `bool`, `i32` or `u32` results at the boundary from slow code. Other native
 scalar kernel boundaries remain WIP. Platform C
@@ -85,7 +85,7 @@ and mask reductions. `sum`, `product`, `minimum` and `maximum` reduce an
 The corresponding `scan_` operations keep every inclusive prefix in a rack.
 The [operation reference](docs/spec/01_primitives_operations_and_targets.md#integer-racks)
 lists the implemented subset and remaining work.
-The 32-bit integer and C ABI additions are included in 0.7.0, and the current
+The 32-bit integer and C ABI additions are included in 0.8.0, and the current
 development branch adds stack runs and
 [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs). On
 `wasm-simd128`, a whole program becomes one C file
@@ -95,8 +95,8 @@ with a C entry point, and every selected instruction is written as one
 A whole program has vector runs and scalar slow code. Slow code never holds a
 rack, and a scalar becomes a rack only where it is marked:
 
-<!-- rake-check: run 33 -->
-```rake
+<!-- kambr-check: run 33 -->
+```kambr
 pack Samples {
   f32: value;
   u8: quality;
@@ -126,19 +126,22 @@ slow main() -> i32:
 
 ## Using the compiler
 
-The opam package is pending review and the package tests are portable compiler tests which don't require a toolchain for each possible output. The target toolchains mentioned in the [compiler reference](docs/RAKEC.md#tools-and-environment) are required for creation and verification of objects.
+With [opam](https://opam.ocaml.org/) installed, run `opam install .` from the
+compiler checkout. The portable tests run without cross-compilers. To create and
+verify objects, install the tools for your target listed in the
+[compiler reference](docs/KAMBRC.md#tools-and-environment).
 
-The compiler is `rakec`, an OCaml program. It is self-contained in the Nix development shell:
+The compiler is `kambrc`, an OCaml program. It is self-contained in the Nix development shell:
 
 ```sh
 nix develop --command dune build
-nix develop --command dune exec rakec -- --interpret program.rk
-nix develop --command dune exec rakec -- --emit-c --target x86-avx2 -o program.c program.rk
-nix develop --command dune exec rakec -- --emit-asm --target x86-avx2 -o kernels.s kernels.rk
-nix develop --command dune exec rakec -- --verify-native --target wasm-simd128 -o program.o program.rk
+nix develop --command dune exec kambrc -- --interpret program.kambr
+nix develop --command dune exec kambrc -- --emit-c --target x86-avx2 -o program.c program.kambr
+nix develop --command dune exec kambrc -- --emit-asm --target x86-avx2 -o kernels.s kernels.kambr
+nix develop --command dune exec kambrc -- --verify-native --target wasm-simd128 -o program.o program.kambr
 ```
 
-`--interpret` runs main in the semantics of the Rake executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit includes Rake's assembly for kernels and runs. The platform C compiler lowers ordinary slow functions. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a rake contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Rake adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `rakec --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
+`--interpret` runs main in the semantics of the Kambr executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit includes Kambr's assembly for kernels and runs. The platform C compiler lowers ordinary slow functions. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a comb contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Kambr adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `kambrc --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
 
 ## Documentation
 
@@ -147,8 +150,8 @@ to its definition. [Goals](docs/GOALS.md) states the
 language's promises, [the backend](docs/BACKEND.md) how the compiler keeps
 them, and [the roadmap](docs/ROADMAP.md) what comes next. [The
 playground](docs/PLAYGROUND.md) is an interactive tutorial in thirteen lessons,
-[the glossary](docs/GLOSSARY.md) defines the terms, and [Rake and other
-languages](docs/COMPARISONS.md) and [GPU profiles](docs/GPU.md) set Rake
+[the glossary](docs/GLOSSARY.md) defines the terms, and [Kambr and other
+languages](docs/COMPARISONS.md) and [GPU profiles](docs/GPU.md) set Kambr
 beside ISPC and Bend 2. The GPU contract is a design, not an implemented
 backend. Its first proposed profile maps racks across NVIDIA warp lanes,
 emits PTX and verifies the ahead-of-time cubin, including that matrix
@@ -156,7 +159,7 @@ products run on the tensor cores in their declared formats and that each
 fused region is one kernel. It separates checked
 execution properties from occupancy, memory costs and elapsed time, which
 still need measurement.
-[The rakec command](docs/RAKEC.md) lists its modes and options,
+[The kambrc command](docs/KAMBRC.md) lists its modes and options,
 [`test/README.md`](test/README.md) describes the tests, and
 [`CHANGELOG.md`](CHANGELOG.md) the releases.
 

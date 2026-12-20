@@ -26,7 +26,7 @@ let intern pool constant =
   match List.assoc_opt constant pool.entries with
   | Some label -> label
   | None ->
-      let label = Printf.sprintf ".Lrake_const_%d" pool.next_label in
+      let label = Printf.sprintf ".Lkambr_const_%d" pool.next_label in
       pool.next_label <- pool.next_label + 1;
       pool.entries <- pool.entries @ [ (constant, label) ];
       label
@@ -660,7 +660,7 @@ let emit_instruction profile pool buffer ({ A.operation; _ } : A.instruction) =
   | A.Mask_andps { dst; left; right } ->
       logical "andps" dst left right
   | A.Mask_andnotps { dst; left; right } ->
-      (* x86 AND-NOT complements its first source. Rake complements the
+      (* x86 AND-NOT complements its first source. Kambr complements the
          right operand, so reverse the sources, including SSE2 alias saves. *)
       binary (if avx512 then "pandnd" else "andnps") dst right left
   | A.Mask_orps { dst; left; right } ->

@@ -1,5 +1,5 @@
 (library
- (name rake)
+ (name kambr)
  (libraries str unix)
  (preprocess
   (pps ppx_deriving.show ppx_deriving.eq)))

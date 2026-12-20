@@ -1,4 +1,4 @@
-(** Reading Rake source: layout validation, layout tokens and parsing, with
+(** Reading Kambr source: layout validation, layout tokens and parsing, with
     one diagnostic format for every caller. *)
 
 let read_file filename = In_channel.with_open_bin filename In_channel.input_all

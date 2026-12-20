@@ -137,7 +137,7 @@ pub unsafe extern "C" fn sin_array_scalar(input: *const f32, output: *mut f32, c
     }
 }
 
-/// The same source DAG as Rake's `reject_register_pressure` negative case.
+/// The same source DAG as Kambr's `reject_register_pressure` negative case.
 ///
 /// Each pointer supplies exactly one eight-lane rack. The source names nine
 /// distinct `a + b` temporaries, keeps them live until the final expression,

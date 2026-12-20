@@ -35,7 +35,7 @@ identifiers:
 ```text
 and bool bools break by compact const continue scratch else embed extern f32 f32s
 f64 f64s false fma for from gaps i16 i16s i32 i32s i64 i64s i8 i8s if into
-lanes let mask means mut not or pack ptr rake record repeat return rotate_left
+lanes let mask means mut not or pack ptr comb record repeat return rotate_left
 rotate_right run shift_left shift_right shuffle slow stack state sweep then
 through tine to true u16 u16s u32 u32s u64 u64s u8 u8s unchecked union up
 where while with
@@ -60,14 +60,14 @@ These three constructs have machine significance:
 
 A file holds one or more definitions:
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * <factor>
 
 tine #valid(values: f32s) means values >= <0.0>
 
-rake safe_root(values: f32s) -> f32s:
+comb safe_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
 
@@ -79,7 +79,7 @@ rake safe_root(values: f32s) -> f32s:
 | Definition | Meaning | Defined in |
 | --- | --- | --- |
 | `scratch name(parameters) -> T:` | straight-line rack computation | [Fused bindings](04_fused_bindings.md) |
-| `rake name(parameters) -> T:` | rack computation with named lane masks | [Tines, through and sweeps](03_tines_and_through.md) |
+| `comb name(parameters) -> T:` | rack computation with named lane masks | [Tines, through and sweeps](03_tines_and_through.md) |
 | `tine #label(parameters) means predicate` | reusable typed lane predicate | [Tines, through and sweeps](03_tines_and_through.md) |
 | `run name(parameters) -> stack Name:` | calculations applied to whole stacks | [Packs, stacks and runs](02_packs_and_run.md) |
 | `run name(parameters):` | a general run over views | [Packs, stacks and runs](02_packs_and_run.md#general-runs) |
@@ -102,13 +102,13 @@ groups, and its literal initialises exactly one field.
 
 Parameters are written `name: type` and separated by commas. A uniform scalar
 parameter is written `<name: type>`. A result type follows `->`. A scratch's
-last expression supplies its result. A rake ends with its sweep. A stack run
+last expression supplies its result. A comb ends with its sweep. A stack run
 declared `-> stack Name` ends with its result, such as `s with { field: e }`,
 and a general run without a result type writes through its `mut` views. A
 slow function without a result type returns nothing, and `return` only
 leaves a slow function.
 
-A scratch, rake or run may call scratches and rakes. The call is inlined, so
+A scratch, comb or run may call scratches and combs. The call is inlined, so
 calls nest at most 32 deep and recursion is rejected.
 
 ## Types
@@ -141,7 +141,7 @@ integer racks in the table, and the native profiles
 | `place <- e` | assignment to a location, field, element or memory |
 | `\| name <\| e`, `\| name: T <\| e` | a fused binding |
 | `return e`, `return` | leaving a slow function |
-| `sweep:` with arms | the final, lane-by-lane result of a rake |
+| `sweep:` with arms | the final, lane-by-lane result of a comb |
 | `tine #name means p` | a predicate on every record of a stack run |
 | `s with { field: e } where p`, `compact s where p` | a stack run's result |
 | `if c:` … `else if c:` … `else:` | a conditional statement |
@@ -160,11 +160,11 @@ A name is bound once in its scope and can't shadow an enclosing name.
 ## Tines, through and sweeps
 
 A global tine takes typed inputs, while a local tine can refer directly to
-a rake's inputs. A rake's body holds any setup bindings, then any local
+a comb's inputs. A comb's body holds any setup bindings, then any local
 tines, its through blocks and the sweep:
 
-```rake
-rake clamp_band(values: f32s, <low: f32>, <high: f32>) -> f32s:
+```kambr
+comb clamp_band(values: f32s, <low: f32>, <high: f32>) -> f32s:
   tine #above means values > <low>
   tine #over means values > <high>
 
@@ -205,7 +205,7 @@ From the lowest precedence to the highest:
 | literals, identifiers, marks, calls, `(e)` | |
 
 A comparison of floats is false when either operand is NaN, including
-`!=`, so Rake's `!=` means "ordered and different". Integer arithmetic in
+`!=`, so Kambr's `!=` means "ordered and different". Integer arithmetic in
 slow code traps on overflow unless it uses `wrap_add`, `wrap_sub` or
 `wrap_mul`, while a rack's integer arithmetic wraps.
 

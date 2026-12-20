@@ -1,7 +1,7 @@
-(** Shell-free encoding boundaries for Rake-owned native backends.
+(** Shell-free encoding boundaries for Kambr-owned native backends.
 
     This module encodes assembly and explicit slow C as relocatable objects.
-    A mixed C unit embeds Rake-selected assembly without C optimisation.
+    A mixed C unit embeds Kambr-selected assembly without C optimisation.
     Instruction selection, register allocation, linking, and execution belong
     elsewhere.  GNU as is the encoding boundary: it does not select,
     allocate, schedule, or otherwise optimise instructions. *)
@@ -78,9 +78,9 @@ let run_assembler ~profile ~source ~assembly ~object_ ~log =
         Native_tool_selection.requirement ~profile ~operation:`Assemble }
 
 let assemble ?(profile = Target.X86_avx2) ~source assembly_text =
-  let assembly = Filename.temp_file "rake-native-" ".s" in
-  let object_ = Filename.temp_file "rake-native-" ".o" in
-  let log = Filename.temp_file "rake-native-" ".log" in
+  let assembly = Filename.temp_file "kambr-native-" ".s" in
+  let object_ = Filename.temp_file "kambr-native-" ".o" in
+  let log = Filename.temp_file "kambr-native-" ".log" in
   let files = [ assembly; object_; log ] in
   Fun.protect
     ~finally:(fun () ->
@@ -96,7 +96,7 @@ let assemble ?(profile = Target.X86_avx2) ~source assembly_text =
       with Sys_error detail -> Error { source; stage = Assemble; detail })
 
 (** Only explicit slow code enters C lowering. Register kernels embedded as
-    opaque assembly retain Rake's selection and object-verification pipeline. *)
+    opaque assembly retain Kambr's selection and object-verification pipeline. *)
 let compile_program ~profile ~source ~include_dir c_source =
   let default_compiler, profile_flags =
     match profile with
@@ -104,15 +104,15 @@ let compile_program ~profile ~source ~include_dir c_source =
     | Target.X86_avx2 -> ("gcc", [ "-march=x86-64"; "-mavx2"; "-mfma" ])
     | Target.X86_avx512 -> ("gcc", [ "-march=x86-64"; "-mavx512f" ])
     | Target.Aarch64_neon ->
-        (Native_tool_selection.select ~variable:"RAKE_AARCH64_CC"
+        (Native_tool_selection.select ~variable:"KAMBR_AARCH64_CC"
           [ "aarch64-linux-gnu-gcc"; "aarch64-unknown-linux-gnu-gcc";
             "aarch64-none-linux-gnu-gcc" ], [ "-march=armv8-a" ])
     | _ -> invalid_arg "native C emission requires a physical SIMD profile"
   in
-  let program = Option.value (Sys.getenv_opt "RAKE_NATIVE_CC") ~default:default_compiler in
-  let c_path = Filename.temp_file "rake-native-program-" ".c" in
-  let object_ = Filename.temp_file "rake-native-program-" ".o" in
-  let log = Filename.temp_file "rake-native-program-" ".log" in
+  let program = Option.value (Sys.getenv_opt "KAMBR_NATIVE_CC") ~default:default_compiler in
+  let c_path = Filename.temp_file "kambr-native-program-" ".c" in
+  let object_ = Filename.temp_file "kambr-native-program-" ".o" in
+  let log = Filename.temp_file "kambr-native-program-" ".log" in
   Fun.protect
     ~finally:(fun () ->
       List.iter (fun path -> try Sys.remove path with Sys_error _ -> ()) [ c_path; object_; log ])

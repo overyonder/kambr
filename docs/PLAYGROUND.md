@@ -1,6 +1,6 @@
-# The Rake playground
+# The Kambr playground
 
-A playground that teaches Rake to someone who has never seen SIMD code, consisting of tiny programs to edit and execute in the browser. The lessons are designed such that every lesson teaches exactly one thing that is visible in the result, the lane trace, the generated code or a compiler message. This page is the source of all lessons, and is run through a documentation checker which compiles all of the programs and checks whether they produce the intended result. This way, when the language changes in a way that breaks a lesson, the compiler's tests will fail.
+A playground that teaches Kambr to someone who has never seen SIMD code, consisting of tiny programs to edit and execute in the browser. The lessons are designed such that every lesson teaches exactly one thing that is visible in the result, the lane trace, the generated code or a compiler message. This page is the source of all lessons, and is run through a documentation checker which compiles all of the programs and checks whether they produce the intended result. This way, when the language changes in a way that breaks a lesson, the compiler's tests will fail.
 
 ## Tabs and targets
 
@@ -15,30 +15,30 @@ The editor has four output tabs:
 
 The target menu offers WebAssembly, SSE2, AVX2, AVX-512 and NEON.
 Whole programs start on WebAssembly, except for lesson 13, which
-uses SSE2 to show how Rake schedules a loop. Results and lane traces
+uses SSE2 to show how Kambr schedules a loop. Results and lane traces
 come from the interpreter at the selected width. Code shows the
 compiler's output. For a mixed x86 loop you can compare the two
 instruction orders and inspect the full C unit.
 
 ## The browser compiler
 
-`rakec` is written in OCaml, and `js_of_ocaml` compiles its front end,
+`kambrc` is written in OCaml, and `js_of_ocaml` compiles its front end,
 interpreter and emitters for the browser, so the playground runs the same code
-as `rakec --interpret`, `rakec --emit-c` and `rakec --emit-asm`. Compilation
+as `kambrc --interpret`, `kambrc --emit-c` and `kambrc --emit-asm`. Compilation
 and execution happen in a worker, so a program that runs for more than three
 seconds is stopped without freezing the editor. Object verification needs clang and a disassembler, so it stays on the
 command line.
 
 ## 1. A program
 
-A Rake file is a list of definitions. `slow main() -> i32:` defines the
+A Kambr file is a list of definitions. `slow main() -> i32:` defines the
 program's entry point, a function with no parameters that returns a 32-bit
 integer. A line ending in a colon opens the indented body below it, `let`
 binds a name to a value, and `~~` starts a comment.
 
-<!-- rake-check: run 42 -->
+<!-- kambr-check: run 42 -->
 <!-- playground-starter -->
-```rake
+```kambr
 ~~ The program's result is what main returns.
 slow main() -> i32:
   let answer = 6 * 7
@@ -52,9 +52,9 @@ changes to `main returned 81`.
 
 One let binding is permanent. A changing name is a place, created by `:=` and altered by `<-`. `for i from 0 up to 10:` loops over numbers 0..9, and % is modulo.
 
-<!-- rake-check: run 20 -->
+<!-- kambr-check: run 20 -->
 <!-- playground-starter -->
-```rake
+```kambr
 slow main() -> i32:
   total := 0
   for i from 0 up to 10:
@@ -72,9 +72,9 @@ reads from `x: []f32` and writes to `out: mut []f32`. The expression
 `x[<0>]` reads four floats starting at position 0. Multiplying by
 `<2.0>` doubles every lane. `out[<0>] <- ...` writes all four results.
 
-<!-- rake-check: run 20 -->
+<!-- kambr-check: run 20 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run twice(x: []f32, out: mut []f32):
   out[<0>] <- x[<0>] * <2.0>
 
@@ -91,9 +91,9 @@ Result: `main returned 20`. Now change it to `<3.0>` and run again; Result chang
 
 Scratch is a function of racks. `<factor: f32>` declares a uniform, shared by all the lanes; `<factor>` uses it. The brackets occur in both places to show where the transition from scalar to rack happens.
 
-<!-- rake-check: run 40 -->
+<!-- kambr-check: run 40 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * <factor>
 
@@ -110,13 +110,13 @@ slow main() -> i32:
 
 Result: `main returned 40`. Slow code writes factor naked where it is just a number, `<factor>` at the call site where it enters vector code. Lose the brackets in factor in the scratch and run:
 
-<!-- rake-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
-```rake
+<!-- kambr-check: reject "'factor' is a uniform scalar: write <factor> where it meets a rack" -->
+```kambr
 scratch scale(values: f32s, <factor: f32>) -> f32s:
   values * factor
 ```
 
-The message tells you what to write, and tells you that you're doing it on factor. Broadcasting a scalar costs an instruction, which Rake never does in the dark.
+The message tells you what to write, and tells you that you're doing it on factor. Broadcasting a scalar costs an instruction, which Kambr never does in the dark.
 
 ## 5. Loops and reductions
 
@@ -125,9 +125,9 @@ with a uniform index. `sums := <0.0>` is a location holding a rack of four
 running sums, `sum(sums)` adds a rack's lanes into one scalar, and
 `let <whole: f32> = ...` binds that scalar as a uniform.
 
-<!-- rake-check: run 78 -->
+<!-- kambr-check: run 78 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run total(x: []f32, out: mut []f32, <n: i32>):
   sums := <0.0>
   for <i: i32> from <0> up to <n> by <4>:
@@ -155,9 +155,9 @@ right to left: the expression flows into `step`. Consecutive stages form one
 region of pure arithmetic, and their identifiers are for the reader, so the
 compiler sees `positions + velocities * <dt>`.
 
-<!-- rake-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
+<!-- kambr-check: verify x86-avx2 aarch64-neon wasm-simd128 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch advance(positions: f32s, velocities: f32s, <dt: f32>) -> f32s:
   | step  <| velocities * <dt>
   | moved <| positions + step
@@ -183,9 +183,9 @@ tab shows a splat, a multiply and an add.
 A comparison of racks gives a mask, one true or false for each lane, and
 `if v > w then v - w else w - v` with a mask condition chooses lane by lane.
 
-<!-- rake-check: run 4703 -->
+<!-- kambr-check: run 4703 -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch distance(v: f32s, w: f32s) -> f32s:
   if v > w then v - w else w - v
 
@@ -210,8 +210,8 @@ four lanes, because there's only one instruction stream.
 
 Taking the square root of a negative value is NaN.
 
-<!-- rake-check: trap "does not fit i32" -->
-```rake
+<!-- kambr-check: trap "does not fit i32" -->
+```kambr
 scratch roots(values: f32s) -> f32s:
   sqrt(values)
 
@@ -232,12 +232,12 @@ The editor starts with a fix. The tine `#valid(values)` selects the
 nonnegative inputs. The `through` block defines `rooted` only in those
 lanes. The sweep takes the roots there and fills the gaps with zero.
 
-<!-- rake-check: run 8 -->
+<!-- kambr-check: run 8 -->
 <!-- playground-starter -->
-```rake
+```kambr
 tine #valid(values: f32s) means values >= <0.0>
 
-rake safe_root(values: f32s) -> f32s:
+comb safe_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
 
@@ -270,9 +270,9 @@ the sum is now 1007. Reset the lesson to restore the original program.
 
 One particle is represented in a pack, and many are in a stack, where all particles of one field are in one column, and the number of records in the column is also counted. In a run the whole position column is represented as `particles.position`, which the compiler iterates rack-wise, plus a final partial rack. The age column of bytes is one byte per record, which is then widened to unsigned 32-bit lanes, which is then converted to floats to do the computation with `to_f32`.
 
-<!-- rake-check: run 1570 -->
+<!-- kambr-check: run 1570 -->
 <!-- playground-starter -->
-```rake
+```kambr
 pack Particles {
   f32: position, velocity;
   u8: age;
@@ -310,9 +310,9 @@ program, and a `mut` parameter lets the function write to it. Inside a run,
 Rust's `unsafe { ... }` safety boundary, and at `}` the run resumes vector
 mode.
 
-<!-- rake-check: run 922 -->
+<!-- kambr-check: run 922 -->
 <!-- playground-starter -->
-```rake
+```kambr
 record Score {
   f32: best;
   i32: rounds;
@@ -358,8 +358,8 @@ explicit boundary from a rack to a scalar.
 
 Slow code can't hold a rack at all, so this separate example is rejected:
 
-<!-- rake-check: reject "slow code can't take f32s values" -->
-```rake
+<!-- kambr-check: reject "slow code can't take f32s values" -->
+```kambr
 slow total(values: f32s) -> f32:
   return 0.0
 
@@ -369,16 +369,16 @@ slow main() -> i32:
 
 ## 11. Proved or refused
 
-The target menu selects a profile, and each profile has different rules for compiled programs. Physical profiles keep each rack in one register without calls or spills, and WebAssembly keeps each rack as a single `v128` and only executes the virtual instructions listed by the profile. Note that Rake doesn't yet have a vector sine:
+The target menu selects a profile, and each profile has different rules for compiled programs. Physical profiles keep each rack in one register without calls or spills, and WebAssembly keeps each rack as a single `v128` and only executes the virtual instructions listed by the profile. Note that Kambr doesn't yet have a vector sine:
 
-<!-- rake-check: reject "call to 'sin' is not supported by native scratch lowering" -->
+<!-- kambr-check: reject "call to 'sin' is not supported by native scratch lowering" -->
 <!-- playground-starter -->
-```rake
+```kambr
 scratch wave(values: f32s) -> f32s:
   sin(values)
 ```
 
-Run this and see the message about unsupported operations, then edit and replace `sin(values)` with `abs(values)` and run. Now it compiles and Code shows the vector instruction. A C compiler with a sine of every lane might just call scalar sinf once for each lane and continue, more slowly, but Rake stops and tells you what it can't compile.
+Run this and see the message about unsupported operations, then edit and replace `sin(values)` with `abs(values)` and run. Now it compiles and Code shows the vector instruction. A C compiler with a sine of every lane might just call scalar sinf once for each lane and continue, more slowly, but Kambr stops and tells you what it can't compile.
 
 ## 12. Bits
 
@@ -387,9 +387,9 @@ is one row of an 8 by 8 board, with its bits as the row's cells.
 `shift_bits_left` and `shift_bits_right` move every row's bits one cell east
 or west at once, and `repeat` runs its body a fixed number of times.
 
-<!-- rake-check: run 15 -->
+<!-- kambr-check: run 15 -->
 <!-- playground-starter -->
-```rake
+```kambr
 ~~ One step of a flood fill on an 8 by 8 board, a row to each byte lane:
 ~~ every reached cell spreads to its east and west neighbours that are open.
 scratch spread(reached: u8s, open: u8s) -> u8s:
@@ -425,9 +425,9 @@ the second word to update a separate total. Neither calculation
 needs the other's result, so the CPU can work on both at once.
 
 <!-- playground-target x86-sse2 -->
-<!-- rake-check: run 186 -->
+<!-- kambr-check: run 186 -->
 <!-- playground-starter -->
-```rake
+```kambr
 run mix(input: []u32, out: mut []u32, <n: i32>):
   v := out[<0>]
   for <i: i32> from <0> up to <n> by <4>:
@@ -456,9 +456,9 @@ Change the rotation from 3 to 2 and run again. The result falls to 66,
 but the rows under **Lanes** stay the same. A `slow` block can read
 the input directly. It can't read individual lanes from `v`.
 
-## Reading Rake
+## Reading Kambr
 
-Rake takes much of its look from functional languages such as OCaml, Haskell,
+Kambr takes much of its look from functional languages such as OCaml, Haskell,
 Elm and Erlang, and its layout from Python.
 
 ### Layout
@@ -494,12 +494,12 @@ statement `if` with a colon and a body is the ordinary kind.
 
 | Mark | Read it as | Familiar from |
 | --- | --- | --- |
-| `<x>`, `<x: f32>` | "the uniform `x`", the same in every lane | Rake's own: angle brackets around a scalar |
-| `#valid` | "the tine `valid`", a mask of lanes | Rake's own: the `#` is drawn like a mask with open lanes |
+| `<x>`, `<x: f32>` | "the uniform `x`", the same in every lane | Kambr's own: angle brackets around a scalar |
+| `#valid` | "the tine `valid`", a mask of lanes | Kambr's own: the `#` is drawn like a mask with open lanes |
 | `\| moved <\| e` | "`e` flows into `moved`" | `<\|` is backward application in Elm and F#, the mirror of `\|>` |
 | `\| #valid => rooted` | "where `#valid`, take `rooted`" | the cases of OCaml's and Haskell's `match` and `case`, and the arms of Rust's `match` |
 | `_` | "every other lane" | the wildcard pattern of OCaml, Haskell, Rust and Erlang |
-| `~~` | "a comment to the end of the line" | Rake's own, like `//` in C. `(* ... *)` is a block comment, as in OCaml and Pascal |
+| `~~` | "a comment to the end of the line" | Kambr's own, like `//` in C. `(* ... *)` is a block comment, as in OCaml and Pascal |
 
 ### Brackets
 

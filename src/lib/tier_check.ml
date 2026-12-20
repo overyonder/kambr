@@ -454,12 +454,12 @@ and same_type env ?expected a b =
 and record_literal env loc name inits =
   match Hashtbl.find_opt env.ctx.records name with
   | Some { rlayout = C_struct _; rfields = []; _ } ->
-      fail loc "opaque C type '%s' can't be constructed in Rake" name
+      fail loc "opaque C type '%s' can't be constructed in Kambr" name
   | Some record ->
       let given = List.map (fun (i : Ast.field_init) -> i.init_field) inits in
       (match record.rlayout with
        | C_union _ -> if List.length inits <> 1 then fail loc "C union %s literal selects exactly one field" name
-       | Rake_struct | C_struct _ ->
+       | Kambr_struct | C_struct _ ->
            List.iter (fun (field, _) -> if not (List.mem field given) then fail loc "record %s literal lacks field '%s'" name field) record.rfields);
       let fields =
         List.map
@@ -1395,7 +1395,7 @@ and check_run_stmt renv (stmt : Ast.stmt) : run_env =
   | SExpr _ -> fail loc "an expression statement has no effect in vector code"
   | STine tine -> (
       match renv.scope with
-      | None -> fail loc "a local tine belongs to a stack run or a rake"
+      | None -> fail loc "a local tine belongs to a stack run or a comb"
       | Some _ ->
           let name = "tine$" ^ tine.tine_name in
           let renv, pure, ty = rack_value renv (predicate_mask renv tine.tine_pred) in
@@ -1658,9 +1658,9 @@ let check_program ?(base_dir = ".") ?target (program : Ast.program) : program =
   let defs = List.concat_map (fun (m : Ast.module_) -> m.mod_defs) program in
   List.iter (fun (d : Ast.def) -> Typecheck.require_feature tc d.loc (Capabilities.feature_of_def d.v)) defs;
   let record_declaration (d : Ast.def) = match d.v with
-    | DPack (name, fields) -> Some (name, Rake_struct, fields)
+    | DPack (name, fields) -> Some (name, Kambr_struct, fields)
     | DRecord (name, header, fields) ->
-        Some (name, (match header with None -> Rake_struct | Some path -> C_struct path), fields)
+        Some (name, (match header with None -> Kambr_struct | Some path -> C_struct path), fields)
     | DUnion (name, header, fields) -> Some (name, C_union header, fields)
     | _ -> None
   in
@@ -1773,7 +1773,7 @@ let check_program ?(base_dir = ".") ?target (program : Ast.program) : program =
               result.result_type
           in
           Hashtbl.replace ctx.vectors name (Sig_run (run_params ctx d.loc params, result))
-      | DScratch (name, params, result, _) | DRake (name, params, result, _, _, _, _) -> (
+      | DScratch (name, params, result, _) | DComb (name, params, result, _, _, _, _) -> (
           try
             let params =
               List.map
@@ -1861,7 +1861,7 @@ let check_program ?(base_dir = ".") ?target (program : Ast.program) : program =
     consts = List.rev !consts;
     slows = slows @ List.rev !(ctx.block_functions);
     runs;
-    vector_defs = List.filter (fun (d : Ast.def) -> match d.v with DScratch _ | DRake _ | DTine _ -> true | _ -> false) defs;
+    vector_defs = List.filter (fun (d : Ast.def) -> match d.v with DScratch _ | DComb _ | DTine _ -> true | _ -> false) defs;
     used_features = Typecheck.used_features tc;
   }
 

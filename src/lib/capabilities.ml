@@ -23,7 +23,7 @@ type feature =
   | Type_single | Type_compound_rack | Type_compound_scalar
   | Type_function | Type_tuple | Type_unit
   | Primitive_float | Primitive_int | Primitive_int64 | Primitive_other
-  | Def_pack | Def_single | Def_alias | Def_scratch | Def_rake | Def_tine | Def_run
+  | Def_pack | Def_single | Def_alias | Def_scratch | Def_comb | Def_tine | Def_run
   | Param_rack | Param_scalar | Param_spread
   | Result_annotation
   | Expr_int | Expr_float | Expr_bool | Expr_var | Expr_scalar_var
@@ -40,12 +40,12 @@ type feature =
   | Stmt_expression | Stmt_tine | Stmt_result
   | Predicate_expr | Predicate_comparison | Predicate_is
   | Predicate_and | Predicate_or | Predicate_not | Predicate_tine_ref
-  | Rake_tines | Rake_through | Rake_sweep
+  | Comb_tines | Comb_through | Comb_sweep
   | Masked_user_call | Masked_modulo | Masked_mutation | Masked_loop
   | Masked_cross_lane
   | Integer_rack_comparison | Bitmask_reduction
   | Integer_rack_arithmetic | Integer_rack_conversion | Integer_rack_bits
-  | Scratch_scalar_param | Rake_spread_param | Run_spread_param
+  | Scratch_scalar_param | Comb_spread_param | Run_spread_param
   | Scratch_implicit_result | Value_non_f32 | Stack_non_f32_field
   | Result_non_float_rack
   (* The slow tier, general runs and control flow *)
@@ -95,7 +95,7 @@ let all = [
   unavailable Def_single "definition.single" "definition" "single declarations";
   unavailable Def_alias "definition.type-alias" "definition" "type aliases";
   supported Def_scratch "definition.scratch" "definition" "scratch semantic checks";
-  supported Def_rake "definition.rake" "definition" "rake semantic checks";
+  supported Def_comb "definition.comb" "definition" "comb semantic checks";
   supported Def_tine "definition.tine" "definition" "typed global tine predicates";
   supported Def_run "definition.run" "definition" "run semantic checks";
   supported Param_rack "parameter.rack" "parameter" "rack parameters";
@@ -163,9 +163,9 @@ let all = [
   supported Predicate_or "predicate.or" "predicate" "predicate disjunction";
   supported Predicate_not "predicate.not" "predicate" "predicate negation";
   supported Predicate_tine_ref "predicate.tine-reference" "predicate" "tine references";
-  supported Rake_tines "rake.tines" "rake" "named tine declarations";
-  supported Rake_through "rake.through" "rake" "through blocks";
-  supported Rake_sweep "rake.sweep" "rake" "sweep selection";
+  supported Comb_tines "comb.tines" "comb" "named tine declarations";
+  supported Comb_through "comb.through" "comb" "through blocks";
+  supported Comb_sweep "comb.sweep" "comb" "sweep selection";
   unavailable Masked_user_call "masked.user-call" "masked" "user-defined calls inside through blocks";
   unavailable Masked_modulo "masked.modulo" "masked" "modulo inside through blocks";
   unavailable Masked_mutation "masked.mutation" "masked" "mutable bindings and assignments inside through blocks";
@@ -184,7 +184,7 @@ let all = [
     "bit_and, bit_or, bit_xor and bit_andnot of equal integer racks, and shift_bits_left, shift_bits_right and shift_bits_right_signed of an integer rack by an integer literal or a uniform u32";
   supported Scratch_scalar_param "scratch.scalar-parameter" "boundary"
     "explicit uniform f32 and u32 scratch parameters";
-  unavailable Rake_spread_param "rake.spread-parameter" "boundary" "spread rake parameters";
+  unavailable Comb_spread_param "comb.spread-parameter" "boundary" "spread comb parameters";
   unavailable Run_spread_param "run.spread-parameter" "boundary" "spread run parameters";
   supported Scratch_implicit_result "scratch.implicit-result" "boundary" "a scratch's final expression supplies its result";
   supported Value_non_f32 "value.non-f32" "boundary" "typed non-f32 frontend values";
@@ -195,7 +195,7 @@ let all = [
   supported Type_view "type.view" "type" "[]T: a borrowed run of elements with a runtime count";
   supported Type_pointer "type.pointer" "type" "ptr T and ptr const T: C pointers with explicit pointee access, accessed unchecked";
   supported Type_mutable "type.mutable" "type" "mut T: parameters the callee may write";
-  supported Type_record "type.record" "type" "records, with Rake or C layout";
+  supported Type_record "type.record" "type" "records, with Kambr or C layout";
   supported Def_record "definition.record" "definition" "record declarations, including C structs named by header";
   supported Def_union "definition.union" "definition" "header-backed C unions with one selected literal member; compiled C interoperation only";
   supported Def_slow "definition.slow" "definition" "slow functions: scalar orchestration code";
@@ -356,13 +356,13 @@ let feature_of_predicate = function
 
 let feature_of_def = function
   | DPack _ -> Def_pack | DSingle _ -> Def_single | DType _ -> Def_alias
-  | DScratch _ -> Def_scratch | DRake _ -> Def_rake | DTine _ -> Def_tine | DRun _ -> Def_run
+  | DScratch _ -> Def_scratch | DComb _ -> Def_comb | DTine _ -> Def_tine | DRun _ -> Def_run
   | DRecord _ -> Def_record | DUnion _ -> Def_union | DSlow _ -> Def_slow | DExtern _ -> Def_extern
   | DState _ -> Def_state | DEmbed _ -> Def_embed | DConst _ -> Def_const
 
 let print oc =
   output_string oc
-    "rake-capabilities-v3\ncontract\tstatus\tfeature\tcategory\tdescription\treason\n";
+    "kambr-capabilities-v3\ncontract\tstatus\tfeature\tcategory\tdescription\treason\n";
   List.iter
     (fun entry ->
       Printf.fprintf oc "%s\t%s\t%s\t%s\t%s\t-\n" (string_of_target Frontend)

@@ -1,4 +1,4 @@
-(** Object-code contract verification for Rake-owned native backends.
+(** Object-code contract verification for Kambr-owned native backends.
 
     Each profile has a separate allow-list.  Widening one emitter therefore
     cannot silently weaken the machine contract of another target. *)
@@ -220,7 +220,7 @@ let fixed_native_functions ~profile ~source ~functions ~expected object_bytes =
           (match Hashtbl.find_opt wanted name, Hashtbl.find_opt actual name with
           | Some a, Some b when a = b -> check rest
           | Some _, Some _ -> error ~source ~function_name:name ~obligation:"exact traversal selection"
-              "final loop, memory, register or literal bytes differ from Rake's selection"
+              "final loop, memory, register or literal bytes differ from Kambr's selection"
           | _ -> error ~source ~function_name:name ~obligation:"selected traversal presence" "function extent is absent") in
     check functions
   with Invalid_argument detail -> error ~source ~obligation:"closed traversal artifact" detail
@@ -716,8 +716,8 @@ let verify_function ~profile ~allow_cross_lane ~integer_result ~integer_argument
 let verify ?(profile = Target.X86_avx2) ?expected_fma_count
     ?(cross_lane_functions = []) ?(integer_result_functions = []) ?(integer_argument_transfers = [])
     ?(uniform_shift_counts = []) ~source ~functions object_bytes =
-  let object_ = Filename.temp_file "rake-native-verify-" ".o" in
-  let output = Filename.temp_file "rake-native-verify-" ".objdump" in
+  let object_ = Filename.temp_file "kambr-native-verify-" ".o" in
+  let output = Filename.temp_file "kambr-native-verify-" ".objdump" in
   let files = [ object_; output ] in
   Fun.protect
     ~finally:(fun () ->

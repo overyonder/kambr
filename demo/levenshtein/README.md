@@ -1,6 +1,6 @@
 # Levenshtein distance
 
-[distance.rk](distance.rk) computes unit-cost edit distance between
+[distance.kambr](distance.kambr) computes unit-cost edit distance between
 two byte strings using AVX2. It uses the Wagner–Fischer recurrence
 from [the language benchmark](https://github.com/bddicken/languages/tree/main/levenshtein).
 

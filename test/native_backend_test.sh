@@ -4,33 +4,33 @@ set -euo pipefail
 
 test_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${test_dir}/.." && pwd)"
-rakec="${root}/_build/default/src/bin/main.exe"
+kambrc="${root}/_build/default/src/bin/main.exe"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
-source_file="${test_dir}/native/add.rk"
-"${rakec}" --emit-native-ir --target x86-avx2 "${source_file}" >"${tmp}/add.native"
-"${rakec}" --emit-asm --target x86-avx2 -o "${tmp}/add.s" "${source_file}"
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/add.o" "${source_file}"
+source_file="${test_dir}/native/add.kambr"
+"${kambrc}" --emit-native-ir --target x86-avx2 "${source_file}" >"${tmp}/add.native"
+"${kambrc}" --emit-asm --target x86-avx2 -o "${tmp}/add.s" "${source_file}"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/add.o" "${source_file}"
 
 grep -Fq '%2 : rack<f32> = add %0, %1' "${tmp}/add.native"
 grep -Fq 'vaddps ymm0, ymm0, ymm1' "${tmp}/add.s"
 
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/identity.o" \
-  "${test_dir}/native/identity.rk"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/identity.o" \
+  "${test_dir}/native/identity.kambr"
 objdump -d --no-show-raw-insn "${tmp}/identity.o" | grep -Fq $'\tret'
 
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/fma.o" \
-  "${test_dir}/native/fused_fma.rk"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/fma.o" \
+  "${test_dir}/native/fused_fma.kambr"
 if [[ "$(objdump -d --no-show-raw-insn "${tmp}/fma.o" | grep -c $'\tvfmadd')" -ne 1 ]]; then
   echo "explicit FMA did not produce exactly one native FMA instruction" >&2
   exit 1
 fi
 
-"${rakec}" --emit-native-ir --target x86-avx2 \
-  "${test_dir}/native/contracted_fma.rk" >"${tmp}/contracted.native"
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/contracted.o" \
-  "${test_dir}/native/contracted_fma.rk"
+"${kambrc}" --emit-native-ir --target x86-avx2 \
+  "${test_dir}/native/contracted_fma.kambr" >"${tmp}/contracted.native"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/contracted.o" \
+  "${test_dir}/native/contracted_fma.kambr"
 grep -Fq 'rack.fma' "${tmp}/contracted.native"
 if grep -Eq ' = (mul|add) ' "${tmp}/contracted.native"; then
   echo "transparent fused alias survived FMA contraction" >&2
@@ -41,15 +41,15 @@ if [[ "$(objdump -d --no-show-raw-insn "${tmp}/contracted.o" | grep -c $'\tvfmad
   exit 1
 fi
 
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/select.o" \
-  "${test_dir}/native/select.rk"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/select.o" \
+  "${test_dir}/native/select.kambr"
 
-"${rakec}" --emit-native-ir --target x86-avx2 \
-  "${test_dir}/native/scalar_parameter.rk" >"${tmp}/scalar.native"
-"${rakec}" --emit-asm --target x86-avx2 -o "${tmp}/scalar.s" \
-  "${test_dir}/native/scalar_parameter.rk"
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/scalar.o" \
-  "${test_dir}/native/scalar_parameter.rk"
+"${kambrc}" --emit-native-ir --target x86-avx2 \
+  "${test_dir}/native/scalar_parameter.kambr" >"${tmp}/scalar.native"
+"${kambrc}" --emit-asm --target x86-avx2 -o "${tmp}/scalar.s" \
+  "${test_dir}/native/scalar_parameter.kambr"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/scalar.o" \
+  "${test_dir}/native/scalar_parameter.kambr"
 grep -Fq '%3 : rack<f32> = rack.broadcast %1' "${tmp}/scalar.native"
 grep -Eq 'vbroadcastss[[:space:]]+ymm[0-9]+,[[:space:]]*xmm1' "${tmp}/scalar.s"
 if objdump -d -M intel --no-show-raw-insn "${tmp}/scalar.o" | grep -Eq '\<(call|push|pop)\>'; then
@@ -57,25 +57,25 @@ if objdump -d -M intel --no-show-raw-insn "${tmp}/scalar.o" | grep -Eq '\<(call|
   exit 1
 fi
 
-"${rakec}" --emit-native-ir --target x86-avx2 \
-  "${test_dir}/native/predication.rk" >"${tmp}/predication.native"
-"${rakec}" --emit-asm --target x86-avx2 -o "${tmp}/predication.s" \
-  "${test_dir}/native/predication.rk"
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/predication.o" \
-  "${test_dir}/native/predication.rk"
+"${kambrc}" --emit-native-ir --target x86-avx2 \
+  "${test_dir}/native/predication.kambr" >"${tmp}/predication.native"
+"${kambrc}" --emit-asm --target x86-avx2 -o "${tmp}/predication.s" \
+  "${test_dir}/native/predication.kambr"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/predication.o" \
+  "${test_dir}/native/predication.kambr"
 grep -Fq ' = sanitize ' "${tmp}/predication.native"
 grep -Fq 'mask.const false' "${tmp}/predication.native"
 grep -Fq 'vblendvps' "${tmp}/predication.s"
 if objdump -d -M intel --no-show-raw-insn "${tmp}/predication.o" \
     | grep -Eq '\<(call|push|pop|j[a-z]+|loop)[[:space:]]'; then
-  echo "predicated rake introduced a call, stack operation, or lane branch" >&2
+  echo "predicated comb introduced a call, stack operation, or lane branch" >&2
   exit 1
 fi
 
-"${rakec}" --emit-native-ir --target x86-avx2 \
-  "${test_dir}/native/reductions_scans.rk" >"${tmp}/cross-lane.native"
-"${rakec}" --verify-native --target x86-avx2 -o "${tmp}/cross-lane.o" \
-  "${test_dir}/native/reductions_scans.rk"
+"${kambrc}" --emit-native-ir --target x86-avx2 \
+  "${test_dir}/native/reductions_scans.kambr" >"${tmp}/cross-lane.native"
+"${kambrc}" --verify-native --target x86-avx2 -o "${tmp}/cross-lane.o" \
+  "${test_dir}/native/reductions_scans.kambr"
 grep -Fq 'rack.reduce.add' "${tmp}/cross-lane.native"
 grep -Fq 'rack.scan.max' "${tmp}/cross-lane.native"
 objdump -d -M intel --no-show-raw-insn "${tmp}/cross-lane.o" \
@@ -93,7 +93,7 @@ if [[ "$(sed -n '/<strict_scan_add>:/,/^$/p' "${tmp}/cross-lane.dis" | grep -c $
   exit 1
 fi
 
-if "${rakec}" --emit-asm --target scalar "${source_file}" >"${tmp}/bad.out" 2>"${tmp}/bad.err"; then
+if "${kambrc}" --emit-asm --target scalar "${source_file}" >"${tmp}/bad.out" 2>"${tmp}/bad.err"; then
   echo "scalar profile unexpectedly reached the AVX2 production backend" >&2
   exit 1
 fi

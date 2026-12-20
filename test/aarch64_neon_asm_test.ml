@@ -1,15 +1,15 @@
-module A = Rake.Aarch64_neon_regalloc
-module M = Rake.Aarch64_neon_mir
+module A = Kambr.Aarch64_neon_regalloc
+module M = Kambr.Aarch64_neon_mir
 
 let loc line =
-  { Rake.Native_ir.file = "neon-asm.rk"; line; col = 1; offset = line * 10 }
+  { Kambr.Native_ir.file = "neon-asm.kambr"; line; col = 1; offset = line * 10 }
 
 let instruction line operation =
-  { A.operation; loc = loc line; provenance = Rake.Native_ir.source }
+  { A.operation; loc = loc line; provenance = Kambr.Native_ir.source }
 
 let function_ =
   {
-    A.name = "rake_neon_all_ops";
+    A.name = "kambr_neon_all_ops";
     loc = loc 1;
     instructions =
       [ instruction 2 (A.Uniform_f32 { dst = 2; bits = Int32.zero });
@@ -43,7 +43,7 @@ let function_ =
         instruction 21 (A.Move { dst = 0; source = 20 }) ];
     result = Some 0;
     outputs = [];
-    result_type = Some (Rake.Native_ir.Rack Rake.Native_ir.F32);
+    result_type = Some (Kambr.Native_ir.Rack Kambr.Native_ir.F32);
     maximum_live = 13;
   }
 
@@ -64,17 +64,17 @@ let count text needle =
 
 let () =
   let assembly =
-    match Rake.Aarch64_neon_asm.emit [ function_ ] with
+    match Kambr.Aarch64_neon_asm.emit [ function_ ] with
     | Ok assembly -> assembly
-    | Error error -> failwith (Rake.Aarch64_neon_asm.format_error error)
+    | Error error -> failwith (Kambr.Aarch64_neon_asm.format_error error)
   in
   List.iter
     (fun line ->
       if not (contains assembly line) then failwith ("missing assembly: " ^ line))
     [ ".arch armv8-a+simd";
-      ".globl rake_neon_all_ops";
-      ".hidden rake_neon_all_ops";
-      ".type rake_neon_all_ops, %function";
+      ".globl kambr_neon_all_ops";
+      ".hidden kambr_neon_all_ops";
+      ".type kambr_neon_all_ops, %function";
       "movi v2.4s, #0";
       "movi v21.16b, #0xff";
       "dup v22.4s, v3.s[0]";
@@ -104,13 +104,13 @@ let () =
       instructions = [ instruction 30 (A.Move { dst = 8; source = 0 }) ];
     }
   in
-  (match Rake.Aarch64_neon_asm.emit [ invalid ] with
+  (match Kambr.Aarch64_neon_asm.emit [ invalid ] with
   | Error error
-    when contains (Rake.Aarch64_neon_asm.format_error error)
+    when contains (Kambr.Aarch64_neon_asm.format_error error)
            "invalid physical vector register v8" -> ()
   | Error error ->
       failwith
         ("unexpected invalid-register error: "
-        ^ Rake.Aarch64_neon_asm.format_error error)
+        ^ Kambr.Aarch64_neon_asm.format_error error)
   | Ok _ -> failwith "callee-saved vector register unexpectedly emitted");
   print_endline "AArch64 NEON GNU assembly emitter tests passed"

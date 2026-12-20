@@ -1,5 +1,5 @@
-#ifndef RAKE_TEST_NATIVE_SLOW_H
-#define RAKE_TEST_NATIVE_SLOW_H
+#ifndef KAMBR_TEST_NATIVE_SLOW_H
+#define KAMBR_TEST_NATIVE_SLOW_H
 
 #include <stdint.h>
 
@@ -13,7 +13,7 @@ typedef struct NativePacket {
 } NativePacket;
 
 /* This layout exceeds a host worker's stack once several calls are live.
-   Its stronger alignment cannot be inferred from the Rake field types. */
+   Its stronger alignment cannot be inferred from the Kambr field types. */
 typedef struct NativeFrameBlock {
     _Alignas(64) int32_t values[16384];
 } NativeFrameBlock;
@@ -24,12 +24,12 @@ void native_frame_wait(void);
 void native_frame_storage_check(const NativeFrameBlock *block, int32_t expected);
 int32_t native_text_length(const uint8_t *text);
 
-/* These are implemented in the separately compiled Rake object. */
-int64_t rake_packet_score(const NativePacket *packet);
-int64_t rake_packet_update(NativePacket *packet);
-NativePacket rake_packet_make(int32_t *values);
-int32_t rake_frame_sum(int32_t seed, int32_t depth);
-NativePacket rake_frame_packet(int32_t seed);
-int32_t rake_slow_values(void);
+/* These are implemented in the separately compiled Kambr object. */
+int64_t kambr_packet_score(const NativePacket *packet);
+int64_t kambr_packet_update(NativePacket *packet);
+NativePacket kambr_packet_make(int32_t *values);
+int32_t kambr_frame_sum(int32_t seed, int32_t depth);
+NativePacket kambr_frame_packet(int32_t seed);
+int32_t kambr_slow_values(void);
 
 #endif

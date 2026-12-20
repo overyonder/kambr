@@ -1,6 +1,6 @@
 # Vectors cheat sheet
 
-Vector operations are operations which work on multiple values at once. This page describes the terminology for such operations, first as applied to CPU registers and then to GPU threads. (See the [language glossary](GLOSSARY.md) for Rake's terminology, and see [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md) for what Rake implements. Rake's [GPU profiles](GPU.md) are currently a design.) Examples are given using 4-lane vectors, so that you can follow the values. A vector operation is a function which performs the same operation on multiple values. For example, on the CPU, an operation of adding two 4-byte values together might be performed by adding each byte together to produce a 4-byte result
+Vector operations are operations which work on multiple values at once. This page describes the terminology for such operations, first as applied to CPU registers and then to GPU threads. (See the [language glossary](GLOSSARY.md) for Kambr's terminology, and see [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md) for what Kambr implements. Kambr's [GPU profiles](GPU.md) are currently a design.) Examples are given using 4-lane vectors, so that you can follow the values. A vector operation is a function which performs the same operation on multiple values. For example, on the CPU, an operation of adding two 4-byte values together might be performed by adding each byte together to produce a 4-byte result
 
 [CPU](#cpu) · [GPU](#gpu)
 
@@ -42,7 +42,7 @@ A vector register is a row of cells. Each cell can have an element in it. An ins
 | --- | --- |
 | Scalar | One value, such as a single float. |
 | f32 / FP32 / binary32 | A 32-bit IEEE 754 float, C's `float`. `f64` / FP64 uses 64 bits. |
-| Vector / packed value | Several elements held together in a register. In Rake, `pack` declares a record instead. |
+| Vector / packed value | Several elements held together in a register. In Kambr, `pack` declares a record instead. |
 | Element / lane | An element is a stored value, and a lane is its position within a vector operation. |
 | SIMD | Single instruction, multiple data: one instruction operates on several elements. |
 | Uniform / varying | A uniform has the same value in every lane, while a varying value can differ by lane. |
@@ -163,7 +163,7 @@ Conversion and shuffling selection examples in the [GCC vector reference](https:
 | Gather / scatter | Load or store through one index per lane: `out[i] = memory[index[i]]` and `memory[index[i]] = value[i]`. A scatter needs a rule for duplicate destinations. |
 | Alignment | An address that's a multiple of a byte boundary. Unaligned access support and cost vary by instruction. |
 | Cache line / locality | A cache's unit of transfer, a block of nearby bytes. Good locality means reusing data or using nearby data. |
-| AoS / SoA / AoSoA | Records stored whole (`x0,y0,x1,y1,…`), as separate field columns (`x0,x1,…` and `y0,y1,…`), or as small SoA tiles. Rake's stack uses SoA. |
+| AoS / SoA / AoSoA | Records stored whole (`x0,y0,x1,y1,…`), as separate field columns (`x0,x1,…` and `y0,y1,…`), or as small SoA tiles. Kambr's stack uses SoA. |
 | Aliasing / overlap | Different pointers referring to the same memory, so a vectorised loop needs rules for overlapping reads and writes. |
 | Strip mining / tail | Dividing a loop into vector-sized chunks, and the incomplete final chunk, handled by masking or separate cleanup. |
 
@@ -202,7 +202,7 @@ A data stream is a sequence of elements or records (a column of a million floats
 <figcaption>The underscore marks an inactive lane. Loop control advances from rack to rack, and the arithmetic works across each rack's lanes, including the tail's active lanes.</figcaption>
 </figure>
 
-A stream update is a traversal where the result is written - either to a separate output (out of place), or back into the input (in place). In-place updates require rules for overlap so stores don't clobber inputs before they are used. In Rake this is called a [stack run](spec/02_packs_and_run.md#stack-runs) and is described on whole columns, but the compiler does the traversal. Uniform loop control and address calculation progress through memory, the arithmetic is vectorised.
+A stream update is a traversal where the result is written - either to a separate output (out of place), or back into the input (in place). In-place updates require rules for overlap so stores don't clobber inputs before they are used. In Kambr this is called a [stack run](spec/02_packs_and_run.md#stack-runs) and is described on whole columns, but the compiler does the traversal. Uniform loop control and address calculation progress through memory, the arithmetic is vectorised.
 
 ### Compilation and cost
 
@@ -218,7 +218,7 @@ A stream update is a traversal where the result is written - either to a separat
 | Bandwidth / arithmetic intensity / roofline | Bytes moved per unit time, arithmetic per byte moved, and the model comparing the two limits. A wider vector can leave a memory-bound loop unchanged. |
 | ABI / calling convention | Rules for data layout, argument and result locations, and register preservation across calls. |
 
-SIMD execution and layout costs are covered in [ISPC's performance guide](https://ispc.github.io/perfguide.html). Rake's [backend](BACKEND.md) has the checked lowering.
+SIMD execution and layout costs are covered in [ISPC's performance guide](https://ispc.github.io/perfguide.html). Kambr's [backend](BACKEND.md) has the checked lowering.
 
 ## GPU
 
@@ -340,4 +340,4 @@ The [PTX instruction reference](https://docs.nvidia.com/cuda/parallel-thread-exe
 | Disassembly / resource report | Decoded instructions, and counts such as registers or local memory. |
 | Artifact verification | Checking properties of exact executable bytes for one architecture and toolchain, which don't carry over to a rebuild. |
 
-[CUDA's resource discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers) and [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/) cover registers, occupancy, and artifact inspection. The proposed GPU profiles in Rake allow for the verification of the mapping of lanes and the required properties of the allocated registers and memory.
+[CUDA's resource discussion](https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/writing-cuda-kernels.html#registers) and [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/) cover registers, occupancy, and artifact inspection. The proposed GPU profiles in Kambr allow for the verification of the mapping of lanes and the required properties of the allocated registers and memory.

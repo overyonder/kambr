@@ -1,4 +1,4 @@
-(** Rake-owned production backend pipeline.
+(** Kambr-owned production backend pipeline.
 
     The system assembler is deliberately the only external stage here: source
     lowering, legalization, instruction selection, physical register

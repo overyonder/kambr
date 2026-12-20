@@ -19,7 +19,7 @@ Accumulator callback_select(int32_t enabled)
 
 Inspector callback_inspector(void)
 {
-    return rake_inspect;
+    return kambr_inspect;
 }
 
 const CallbackContext *callback_readonly(CallbackContext *context)
@@ -32,18 +32,18 @@ const CallbackContext *callback_readonly(CallbackContext *context)
 int32_t callback_abi_test(void)
 {
     CallbackContext context = { 5, 2.0, 0 };
-    CallbackPacket packet = rake_callback_packet(&context);
+    CallbackPacket packet = kambr_callback_packet(&context);
     if (packet.tag != 7 || packet.context != &context ||
-        packet.accumulate != rake_callback || packet.observe != rake_observe) return 1;
+        packet.accumulate != kambr_callback || packet.observe != kambr_observe) return 1;
     if (packet.accumulate(packet.context, INT64_C(4294967301), 3.5) != INT64_C(4294967313)) return 2;
     packet.observe(packet.context, 11);
     if (context.bias != 16 || context.calls != 2) return 3;
-    if (rake_callback_use(&packet) != 64) return 4;
+    if (kambr_callback_use(&packet) != 64) return 4;
     if (context.bias != 19 || context.calls != 4) return 5;
-    if (rake_callback_round_trip(&context) != 35 || context.calls != 5) return 6;
+    if (kambr_callback_round_trip(&context) != 35 || context.calls != 5) return 6;
     Accumulator saved = callback_select(1);
     if (!saved || callback_select(0) || saved(&context, 1, 2.0) != 24) return 7;
     if (callback_inspector()(&context, 17) != 42) return 8;
-    if (rake_inspect_round_trip(&context) != 42 || context.calls != 6) return 9;
+    if (kambr_inspect_round_trip(&context) != 42 || context.calls != 6) return 9;
     return 0;
 }

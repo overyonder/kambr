@@ -1,9 +1,9 @@
-(** Rake type checker
+(** Kambr type checker
 
     Infers and validates types for the tine/through/sweep model.
 
     Key rules:
-    - In rake/scratch functions, untyped params default to float rack
+    - In comb/scratch functions, untyped params default to float rack
     - Scalars (<x>) broadcast to rack when combined with rack values
     - Tine predicates produce lane masks
     - Through blocks execute under mask, result has type of final expr
@@ -182,7 +182,7 @@ let register_func_def env (def: def) =
         | None -> Rack SFloat  (* default *)
       in
       Hashtbl.add env.funcs name (param_types, ret_type)
-  | DRake (name, params, result, _, _, _, _) ->
+  | DComb (name, params, result, _, _, _, _) ->
       let param_types = List.concat_map (fun p ->
         match p with
         | PRack (_pname, Some ty) -> [typ_to_t env ty]
@@ -346,7 +346,7 @@ let ensure_supported_scratch_param env loc = function
           require_feature env loc Capabilities.Value_non_f32
       ) expanded
 
-let ensure_supported_rake_param env loc = function
+let ensure_supported_comb_param env loc = function
   | PRack (pname, None) -> (
       require_feature env loc Capabilities.Param_rack;
       match find_type env pname with
@@ -372,7 +372,7 @@ let ensure_supported_rake_param env loc = function
       if not (is_float_scalar t) then
         require_feature env ty.loc Capabilities.Value_non_f32
   | PSpread _ ->
-      require_feature env loc Capabilities.Rake_spread_param
+      require_feature env loc Capabilities.Comb_spread_param
 
 let ensure_supported_run_param env loc = function
   | PRack (pname, Some ty) -> (
@@ -679,7 +679,7 @@ let rec infer_expr env (expr: Ast.expr) : t =
       get_field_type t field expr.loc
 
   | ERecord (name, _) | EStack (name, _) ->
-      type_errorf expr.loc "a %s literal is a slow-tier value; scratches and rakes compute on racks" name
+      type_errorf expr.loc "a %s literal is a slow-tier value; scratches and combs compute on racks" name
 
   | EWith _ -> unavailable_invariant Capabilities.Expr_record_update
 
@@ -869,7 +869,7 @@ and infer_unop t op loc =
       else type_errorf loc "Logical not requires a Boolean or mask, got %s" (show_concise t)
 
 (** Built-ins whose implementation is compiler-known and has no observable
-    side effects. Fused bindings may contain calls only from this set; Rake
+    side effects. Fused bindings may contain calls only from this set; Kambr
     does not yet infer effects for user-defined functions. *)
 let pure_builtin_functions =
   [ "sqrt"; "sin"; "cos"; "tan"; "exp"; "log"; "abs";
@@ -1170,7 +1170,7 @@ let check_through env (th: through) : t =
   let block_loc = th.through_result.loc in
   if Hashtbl.mem env.vars th.through_binding then
     type_errorf block_loc "Cannot rebind '%s' (SSA violation)" th.through_binding;
-  require_feature env block_loc Capabilities.Rake_through;
+  require_feature env block_loc Capabilities.Comb_through;
   (* Check tine reference *)
   (match th.through_tine with
    | TRSingle name ->
@@ -1202,7 +1202,7 @@ let check_through env (th: through) : t =
 
 (** Check sweep block *)
 let check_sweep env (sw: sweep) expected_loc : t =
-  require_feature env expected_loc Capabilities.Rake_sweep;
+  require_feature env expected_loc Capabilities.Comb_sweep;
   let arm_types = List.map (fun arm ->
     (match arm.arm_tine with
      | Some predicate -> check_predicate env predicate
@@ -1223,14 +1223,14 @@ let check_sweep env (sw: sweep) expected_loc : t =
       ) rest;
       first
 
-(** Check rake function definition *)
-let check_rake env _name params result setup tines throughs sweep loc =
+(** Check comb function definition *)
+let check_comb env _name params result setup tines throughs sweep loc =
   let env' = copy_env env in
 
-  require_feature env' loc Capabilities.Rake_tines;
-  List.iter (ensure_supported_rake_param env' loc) params;
+  require_feature env' loc Capabilities.Comb_tines;
+  List.iter (ensure_supported_comb_param env' loc) params;
 
-  (* Add parameters to environment (rake uses name-based inference) *)
+  (* Add parameters to environment (comb uses name-based inference) *)
   List.iter (fun p ->
     match p with
     | PRack (pname, Some ty) ->
@@ -1274,7 +1274,7 @@ let check_rake env _name params result setup tines throughs sweep loc =
 
   (* Check sweep *)
   let sweep_t = check_sweep env' sweep loc in
-  Tines.check_defined_rake env'.global_tines tines throughs sweep loc;
+  Tines.check_defined_comb env'.global_tines tines throughs sweep loc;
   Hashtbl.add env'.vars sweep.sweep_binding sweep_t;
 
   (* Verify result type matches *)
@@ -1349,7 +1349,7 @@ let check_scratch env _name params _result body loc =
     type_errorf loc "Return type mismatch: expected %s, got %s"
       (show_concise expected_t) (show_concise actual_t)
 
-(** C's reserved words. A scratch, rake or run is a C function with its own
+(** C's reserved words. A scratch, comb or run is a C function with its own
     name, so its name can't be one of these. *)
 let c_reserved_words =
   [ "auto"; "break"; "case"; "char"; "const"; "continue"; "default"; "do"; "double"; "else"; "enum";
@@ -1360,7 +1360,7 @@ let c_reserved_words =
 (** Check a definition *)
 let check_def env (def: def) =
   (match def.v with
-   | DScratch (name, _, _, _) | DRake (name, _, _, _, _, _, _) | DRun (name, _, _, _)
+   | DScratch (name, _, _, _) | DComb (name, _, _, _, _, _, _) | DRun (name, _, _, _)
      when List.mem name c_reserved_words ->
        type_errorf def.loc "'%s' is a C keyword, and vector code is a C function of its own name: choose another" name
    | _ -> ());
@@ -1369,14 +1369,14 @@ let check_def env (def: def) =
       ()  (* already registered *)
   | DScratch (name, params, result, body) ->
       check_scratch env name params result body def.loc
-  | DRake (name, params, result, setup, tines, throughs, sweep) ->
-      check_rake env name params result setup tines throughs sweep def.loc
+  | DComb (name, params, result, setup, tines, throughs, sweep) ->
+      check_comb env name params result setup tines throughs sweep def.loc
   | DTine (_, parameters, predicate) ->
       let local = copy_env env in
       Hashtbl.clear local.vars;
       Hashtbl.clear local.tines;
       List.iter (fun parameter ->
-        ensure_supported_rake_param local def.loc parameter;
+        ensure_supported_comb_param local def.loc parameter;
         match parameter with
         | PRack (name, Some annotation) | PScalar (name, Some annotation) ->
             if Hashtbl.mem local.vars name then type_errorf def.loc "Duplicate global tine parameter: %s" name;

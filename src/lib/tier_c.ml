@@ -1,10 +1,10 @@
 (** One C translation unit for WebAssembly and native programs.
 
-    Native scratches and rakes are opaque Rake-selected assembly, checked in
+    Native scratches and combs are opaque Kambr-selected assembly, checked in
     the final object. Slow callers use scalar f32/i32/u32/bool C boundaries. Native
     stream traversals embed complete selected loops. WebAssembly kernels
     keep their verified emission ({!Wasm_simd128_c}).
-    A WebAssembly run becomes an external, never-inlined C function whose body is Rake's
+    A WebAssembly run becomes an external, never-inlined C function whose body is Kambr's
     loops, loads and stores; its pure rack expressions become always-inline
     functions lowered through the scratch pipeline, so each rack operation is
     one selected instruction wherever it is written. Slow code becomes plain
@@ -12,7 +12,7 @@
     as statics, and integer arithmetic, conversions and indexing checked by
     small inline helpers that trap.
 
-    Address formation inside a run is Rake's: an access whose element index
+    Address formation inside a run is Kambr's: an access whose element index
     is affine in its loop's index shares one strength-reduced pointer per
     view, stride and invariant base, and its constant term becomes the
     load's or store's offset immediate. Clang 20 folds such an offset only
@@ -85,13 +85,13 @@ type unit_ = {
   expressions : Buffer.t;  (** a run's pure rack expressions, always inline *)
   mutable selected : string list;  (** wasm instructions selected for the current run *)
   mutable alternatives : string list;  (** exact packed substitutions proved from operand bounds *)
-  mutable lane_operations : int;  (** lane extractions and replacements Rake emitted in the current run *)
-  mutable loops : int;  (** loops Rake emitted in the current run *)
+  mutable lane_operations : int;  (** lane extractions and replacements Kambr emitted in the current run *)
+  mutable loops : int;  (** loops Kambr emitted in the current run *)
   mutable slow_calls : string list;
   run_facts : (string, Wasm_simd128_toolchain.run_facts) Hashtbl.t;
 }
 
-(* The process wrapper has C's char ** ABI. Its Rake body receives a separately
+(* The process wrapper has C's char ** ABI. Its Kambr body receives a separately
    typed pointer array, avoiding an incompatible uint8_t ** alias of argv. *)
 let slow_symbol u name =
   if name <> "main" then function_name name
@@ -101,11 +101,11 @@ let slow_symbol u name =
           @ List.map (fun e -> function_name e.ename) u.program.externs
           @ List.map (fun r -> function_name r.run_name) u.program.runs
           @ List.filter_map (fun (d : Ast.def) -> match d.v with
-              | DScratch (n, _, _, _) | DRake (n, _, _, _, _, _, _) -> Some (function_name n)
+              | DScratch (n, _, _, _) | DComb (n, _, _, _, _, _, _) -> Some (function_name n)
               | _ -> None) u.program.vector_defs in
         let rec choose candidate =
           if List.mem candidate occupied then choose (candidate ^ "_") else candidate in
-        choose "rake_process_main"
+        choose "kambr_process_main"
     | _ -> "main"
 
 let helper u name text =
@@ -116,7 +116,7 @@ let helper u name text =
 let record_c u name =
   match List.find_opt (fun r -> r.rname = name) u.program.records with
   | Some { rlayout = (C_struct _ | C_union _); _ } -> name
-  | _ -> "rake_" ^ name
+  | _ -> "kambr_" ^ name
 
 let rec tag = function
   | Sc s -> scalar_tag s
@@ -134,7 +134,7 @@ let rec ctype u ty =
   match ty with
   | Sc s -> scalar_c s
   | Array (n, t) ->
-      let name = "rake_arr_" ^ tag ty in
+      let name = "kambr_arr_" ^ tag ty in
       if not (Hashtbl.mem u.defined name) then (
         let element = ctype u t in
         complete u t;
@@ -142,7 +142,7 @@ let rec ctype u ty =
         Buffer.add_string u.types (Printf.sprintf "typedef struct { %s e[%d]; } %s;\n" element n name));
       name
   | View (t, writable) ->
-      let name = "rake_" ^ tag ty in
+      let name = "kambr_" ^ tag ty in
       if not (Hashtbl.mem u.defined name) then (
         let pointer = ctype u (Ptr (t, if writable then Read_write else Read_only)) in
         Hashtbl.replace u.defined name ();
@@ -150,7 +150,7 @@ let rec ctype u ty =
       name
   | Ptr (t, access) -> ctype u t ^ (if access = Read_only then " const *" else " *")
   | Function_pointer (args, result) ->
-      let name = "rake_" ^ tag ty in
+      let name = "kambr_" ^ tag ty in
       if not (Hashtbl.mem u.defined name) then (
         let result = ctype u result and args = List.map (ctype u) args in
         Hashtbl.replace u.defined name ();
@@ -169,7 +169,7 @@ and complete u ty =
   match ty with
   | Record name -> (
       match List.find_opt (fun r -> r.rname = name) u.program.records with
-      | Some ({ rlayout = Rake_struct; _ } as r) ->
+      | Some ({ rlayout = Kambr_struct; _ } as r) ->
           let cname = record_c u name in
           if not (Hashtbl.mem u.defined cname) then (
             let fields = List.map (fun (f, t) -> Printf.sprintf "    %s %s;\n" (ctype u t) f) r.rfields in
@@ -181,7 +181,7 @@ and complete u ty =
   | _ -> ()
 
 and stack_type u stack =
-  let name = Printf.sprintf "struct rake_stack_%s_v2" stack in
+  let name = Printf.sprintf "struct kambr_stack_%s_v2" stack in
   if not (Hashtbl.mem u.defined name) then (
     Hashtbl.replace u.defined name ();
     let s = find_pack u.program stack in
@@ -195,7 +195,7 @@ and stack_type u stack =
 
 let checked u op s =
   let t = scalar_c s and k = scalar_tag s in
-  let name = Printf.sprintf "rake_%s_%s" op k in
+  let name = Printf.sprintf "kambr_%s_%s" op k in
   let body =
     match op with
     | "add" | "sub" | "mul" ->
@@ -209,17 +209,17 @@ let checked u op s =
   name
 
 let index_helper u =
-  helper u "rake_index"
-    "static inline int32_t rake_index(int64_t i, int64_t n)\n{\n    if (i < 0 || i >= n) __builtin_trap();\n    return (int32_t)i;\n}\n";
-  "rake_index"
+  helper u "kambr_index"
+    "static inline int32_t kambr_index(int64_t i, int64_t n)\n{\n    if (i < 0 || i >= n) __builtin_trap();\n    return (int32_t)i;\n}\n";
+  "kambr_index"
 
 let span_helper u =
-  helper u "rake_span"
-    "static inline int32_t rake_span(int64_t i, int64_t lanes, int64_t n)\n{\n    if (i < 0 || i > n || lanes > n - i) __builtin_trap();\n    return (int32_t)i;\n}\n"
+  helper u "kambr_span"
+    "static inline int32_t kambr_span(int64_t i, int64_t lanes, int64_t n)\n{\n    if (i < 0 || i > n || lanes > n - i) __builtin_trap();\n    return (int32_t)i;\n}\n"
 
 let float_extreme u op s =
   let t = scalar_c s and k = scalar_tag s in
-  let name = Printf.sprintf "rake_%s_%s" op k in
+  let name = Printf.sprintf "kambr_%s_%s" op k in
   let nan = if s = SDouble then "__builtin_nan(\"\")" else "__builtin_nanf(\"\")" in
   let signbit = "__builtin_signbit" in
   let equal = if op = "min" then "return " ^ signbit ^ "(a) ? a : b;" else "return " ^ signbit ^ "(a) ? b : a;" in
@@ -230,7 +230,7 @@ let float_extreme u op s =
   name
 
 let bitcast_helper u target source =
-  let name = Printf.sprintf "rake_bitcast_%s_from_%s" (scalar_tag target) (scalar_tag source) in
+  let name = Printf.sprintf "kambr_bitcast_%s_from_%s" (scalar_tag target) (scalar_tag source) in
   let target_type = scalar_c target in
   helper u name
     (Printf.sprintf "static inline %s %s(%s x)\n{\n    %s result;\n    __builtin_memcpy(&result, &x, sizeof result);\n    return result;\n}\n"
@@ -240,7 +240,7 @@ let bitcast_helper u target source =
 let math_helpers u =
   let float_from_bits = bitcast_helper u SFloat SUint in
   let bits_from_float = bitcast_helper u SUint SFloat in
-  helper u "rake_math" (Rake_math.c_source ~float_from_bits ~bits_from_float ())
+  helper u "kambr_math" (Kambr_math.c_source ~float_from_bits ~bits_from_float ())
 
 (* ─── Uniform scalar expressions ────────────────────────────────────── *)
 
@@ -259,7 +259,7 @@ type scope = {
   places : (string, place_kind) Hashtbl.t;
   accesses : string Node_table.t;  (** a run's planned accesses: index or element node to address *)
   dropped : unit Node_table.t;  (** uniform definitions whose every use is a planned, checked access *)
-  mutable framed : bool;  (** this slow function keeps large aggregates in Rake's frame stack *)
+  mutable framed : bool;  (** this slow function keeps large aggregates in Kambr's frame stack *)
   mutable copies : bool;  (** this slow function copies stacks into the frame arena *)
   frame_slots : string Node_table.t;  (** declaration identity -> field in this function's frame *)
 }
@@ -282,7 +282,7 @@ let rec is_zero u (e : expr) =
   | Array_lit items -> List.for_all (is_zero u) items
   | Record_lit (name, fields) ->
       let record = List.find (fun r -> r.rname = name) u.program.records in
-      (match record.rlayout with C_union _ -> false | Rake_struct | C_struct _ ->
+      (match record.rlayout with C_union _ -> false | Kambr_struct | C_struct _ ->
         List.for_all (fun (_, value) -> is_zero u value) fields)
   | _ -> false
 
@@ -307,35 +307,35 @@ let frame_threshold = 256
 let frame_helpers u =
   let storage, allocate = match u.execution_target with
     | WebAssembly _ ->
-        ("static uint8_t rake_frames[RAKE_FRAME_BYTES] __attribute__((aligned(16)));\nstatic size_t rake_frame_top;\n", "")
+        ("static uint8_t kambr_frames[KAMBR_FRAME_BYTES] __attribute__((aligned(16)));\nstatic size_t kambr_frame_top;\n", "")
     | Native_program _ ->
         (* A thread allocates its arena once, on its first framed call. The C11
            thread-specific key frees it when that thread exits. *)
-        ("#include <stdlib.h>\n#include <threads.h>\nstatic _Thread_local uint8_t *rake_frames;\nstatic _Thread_local size_t rake_frame_top;\n\
-          static tss_t rake_frames_owner;\nstatic once_flag rake_frames_once = ONCE_FLAG_INIT;\n\
-          static void rake_frames_create_owner(void)\n{\n    if (tss_create(&rake_frames_owner, free) != thrd_success) __builtin_trap();\n}\n",
-         "    if (!rake_frames) {\n        call_once(&rake_frames_once, rake_frames_create_owner);\n        rake_frames = malloc(RAKE_FRAME_BYTES);\n        if (!rake_frames || tss_set(rake_frames_owner, rake_frames) != thrd_success) __builtin_trap();\n    }\n")
+        ("#include <stdlib.h>\n#include <threads.h>\nstatic _Thread_local uint8_t *kambr_frames;\nstatic _Thread_local size_t kambr_frame_top;\n\
+          static tss_t kambr_frames_owner;\nstatic once_flag kambr_frames_once = ONCE_FLAG_INIT;\n\
+          static void kambr_frames_create_owner(void)\n{\n    if (tss_create(&kambr_frames_owner, free) != thrd_success) __builtin_trap();\n}\n",
+         "    if (!kambr_frames) {\n        call_once(&kambr_frames_once, kambr_frames_create_owner);\n        kambr_frames = malloc(KAMBR_FRAME_BYTES);\n        if (!kambr_frames || tss_set(kambr_frames_owner, kambr_frames) != thrd_success) __builtin_trap();\n    }\n")
   in
-  helper u "rake_frame"
+  helper u "kambr_frame"
     (Printf.sprintf {|#include <stddef.h>
-#ifndef RAKE_FRAME_BYTES
-#define RAKE_FRAME_BYTES (4u << 20)
+#ifndef KAMBR_FRAME_BYTES
+#define KAMBR_FRAME_BYTES (4u << 20)
 #endif
-%sstatic inline void *rake_frame_enter(size_t size, size_t alignment, size_t *mark)
+%sstatic inline void *kambr_frame_enter(size_t size, size_t alignment, size_t *mark)
 {
-    const size_t available = (size_t)RAKE_FRAME_BYTES - rake_frame_top;
+    const size_t available = (size_t)KAMBR_FRAME_BYTES - kambr_frame_top;
     if (size > available || alignment == 0 || (alignment & (alignment - 1)) != 0) __builtin_trap();
-%s    const uintptr_t address = (uintptr_t)(rake_frames + rake_frame_top);
+%s    const uintptr_t address = (uintptr_t)(kambr_frames + kambr_frame_top);
     const size_t padding = (alignment - address %% alignment) %% alignment;
     if (padding > available - size) __builtin_trap();
-    *mark = rake_frame_top;
-    void *const frame = rake_frames + rake_frame_top + padding;
-    rake_frame_top += padding + size;
+    *mark = kambr_frame_top;
+    void *const frame = kambr_frames + kambr_frame_top + padding;
+    kambr_frame_top += padding + size;
     return frame;
 }
-static inline void rake_frame_leave(size_t mark)
+static inline void kambr_frame_leave(size_t mark)
 {
-    rake_frame_top = mark;
+    kambr_frame_top = mark;
 }
 |} storage allocate)
 
@@ -344,10 +344,10 @@ let rec expr u scope (e : expr) : string =
   match e.k with
   | Int value -> (
       match e.ty with
-      | Sc s when is_float s -> Rake_math.c_float (Int64.to_float value)
+      | Sc s when is_float s -> Kambr_math.c_float (Int64.to_float value)
       | Sc s -> Printf.sprintf "((%s)%s)" (scalar_c s) (int_literal s value)
       | _ -> Int64.to_string value)
-  | Float value -> if e.ty = Sc SDouble then Printf.sprintf "%h" value else Rake_math.c_float value
+  | Float value -> if e.ty = Sc SDouble then Printf.sprintf "%h" value else Kambr_math.c_float value
   | Bool value -> if value then "true" else "false"
   | Str_lit text -> "\"" ^ text ^ "\""
   | Var name -> (
@@ -363,9 +363,9 @@ let rec expr u scope (e : expr) : string =
   | Unary (Bit_not, a) -> Printf.sprintf "((%s)~%s)" (ctype u a.ty) (go a)
   | Binary (op, a, b) -> binary u scope e op a b
   | Compare (Ne, a, b) when (match a.ty with Sc s -> is_float s | _ -> false) ->
-      (* Rake's != is ordered: false where either operand is NaN, as for racks. *)
+      (* Kambr's != is ordered: false where either operand is NaN, as for racks. *)
       let t = ctype u a.ty in
-      let name = "rake_ne_" ^ tag a.ty in
+      let name = "kambr_ne_" ^ tag a.ty in
       helper u name (Printf.sprintf "static inline bool %s(%s a, %s b) { return a < b || a > b; }\n" name t t);
       Printf.sprintf "%s(%s, %s)" name (go a) (go b)
   | Compare (op, a, b) ->
@@ -382,13 +382,13 @@ let rec expr u scope (e : expr) : string =
       | "abs" when is_float s -> Printf.sprintf "__builtin_fabs%s(%s)" f (go a)
       | "abs" ->
           let neg = checked u "sub" s in
-          helper u ("rake_abs_" ^ scalar_tag s)
-            (Printf.sprintf "static inline %s rake_abs_%s(%s a) { return a < 0 ? %s(0, a) : a; }\n" (scalar_c s) (scalar_tag s) (scalar_c s) neg);
-          Printf.sprintf "rake_abs_%s(%s)" (scalar_tag s) (go a)
+          helper u ("kambr_abs_" ^ scalar_tag s)
+            (Printf.sprintf "static inline %s kambr_abs_%s(%s a) { return a < 0 ? %s(0, a) : a; }\n" (scalar_c s) (scalar_tag s) (scalar_c s) neg);
+          Printf.sprintf "kambr_abs_%s(%s)" (scalar_tag s) (go a)
       | "exp" | "log" | "log2" | "tanh" ->
           if s <> SFloat then fail e.loc "%s is defined on f32" name;
           math_helpers u;
-          Printf.sprintf "rake_%s_f32(%s)" name (go a)
+          Printf.sprintf "kambr_%s_f32(%s)" name (go a)
       | _ -> fail e.loc "no C for %s" name)
   | Math (name, _) -> fail e.loc "no C for %s" name
   | Count_bits (kind, a) ->
@@ -435,7 +435,7 @@ let rec expr u scope (e : expr) : string =
   | Pointer_cast value -> Printf.sprintf "((%s)(%s))" (ctype u e.ty) (go value)
   | Indirect_call (callee, args) ->
       let result, params = match callee.ty with Function_pointer (params, result) -> result, params | _ -> assert false in
-      let name = "rake_invoke_" ^ tag callee.ty in
+      let name = "kambr_invoke_" ^ tag callee.ty in
       let callback_type = ctype u callee.ty and result_type = ctype u result in
       complete u result;
       List.iter (complete u) params;
@@ -452,7 +452,7 @@ let rec expr u scope (e : expr) : string =
   | Vector_call (name, args) ->
       (* A scratch with uniform parameters, reached through its boundary. *)
       let args = List.map (function Arg_uniform a -> go a | Arg_memory a -> go a) args in
-      Printf.sprintf "rake_boundary_%s(%s)" name (String.concat ", " args)
+      Printf.sprintf "kambr_boundary_%s(%s)" name (String.concat ", " args)
   | Field (base, field) when (match base.ty with Stack _ -> true | _ -> false) ->
       (* A column of a stack is a view of its records. *)
       Printf.sprintf "((%s){ (%s).%s, (int32_t)(%s).count })" (ctype u e.ty) (go base) field (go base)
@@ -466,17 +466,17 @@ let rec expr u scope (e : expr) : string =
   | Record_lit (name, fields) ->
       complete u e.ty;
       let record = List.find (fun r -> r.rname = name) u.program.records in
-      if record.rlayout <> Rake_struct && List.exists (fun (_, v) -> match v.ty with Array _ -> true | _ -> false) fields then (
-        (* Header-backed arrays use C's raw storage, not Rake's array wrapper.
+      if record.rlayout <> Kambr_struct && List.exists (fun (_, v) -> match v.ty with Array _ -> true | _ -> false) fields then (
+        (* Header-backed arrays use C's raw storage, not Kambr's array wrapper.
            Evaluate each initializer once, then copy its array bytes. *)
-        let destination = "rake_aggregate_value" in
+        let destination = "kambr_aggregate_value" in
         let assignments = List.map (fun (field, value) ->
           match value.ty with
           | Array _ ->
               if raw_array u value then
                 Printf.sprintf "    __builtin_memcpy(%s.%s, %s, sizeof(%s.%s));\n" destination field (go value) destination field
               else
-                let source = "rake_field_value_" ^ field in
+                let source = "kambr_field_value_" ^ field in
                 Printf.sprintf "    const %s %s = %s;\n    __builtin_memcpy(%s.%s, %s.e, sizeof(%s.%s));\n"
                   (ctype u value.ty) source (go value) destination field source destination field
           | _ -> Printf.sprintf "    %s.%s = %s;\n" destination field (go value)) fields in
@@ -491,7 +491,7 @@ let rec expr u scope (e : expr) : string =
       (* Every column holds the stack's count of records. *)
       let stack = stack_type u pack in
       let views = List.map (fun (f, v) -> (f, ctype u v.ty)) fields in
-      let name = "rake_stack_of_" ^ pack in
+      let name = "kambr_stack_of_" ^ pack in
       helper u name
         (Printf.sprintf "static inline %s %s(%s)\n{\n%s    return (%s){ %s.count, %s };\n}\n" stack name
            (String.concat ", " (List.map (fun (f, t) -> Printf.sprintf "%s %s" t f) views))
@@ -505,13 +505,13 @@ let rec expr u scope (e : expr) : string =
       scope.copies <- true;
       frame_helpers u;
       let stack = stack_type u pack in
-      let name = "rake_copy_stack_" ^ pack in
+      let name = "kambr_copy_stack_" ^ pack in
       let columns = (find_pack u.program pack).pack_fields in
       helper u name
         (Printf.sprintf "static inline %s %s(%s source)\n{\n    %s copy = source;\n    size_t mark;\n    if (source.count > 0) {\n%s    }\n    (void)mark;\n    return copy;\n}\n"
            stack name stack stack
            (String.concat "" (List.map (fun (f, e) ->
-              Printf.sprintf "        copy.%s = rake_frame_enter((size_t)source.count * sizeof(%s), _Alignof(%s), &mark);\n        __builtin_memcpy(copy.%s, source.%s, (size_t)source.count * sizeof(%s));\n"
+              Printf.sprintf "        copy.%s = kambr_frame_enter((size_t)source.count * sizeof(%s), _Alignof(%s), &mark);\n        __builtin_memcpy(copy.%s, source.%s, (size_t)source.count * sizeof(%s));\n"
                 f (scalar_c e) (scalar_c e) f f (scalar_c e)) columns)));
       Printf.sprintf "%s(%s)" name (go source)
   | Addr place -> "(&" ^ addressable u scope place ^ ")"
@@ -529,7 +529,7 @@ let rec expr u scope (e : expr) : string =
         | Array (n, _) -> (Printf.sprintf "(%s).e" (addressable u scope base), string_of_int n)
         | _ -> let v = go base in (Printf.sprintf "(%s).data" v, Printf.sprintf "(%s).count" v)
       in
-      let name = "rake_slice_" ^ tag e.ty in
+      let name = "kambr_slice_" ^ tag e.ty in
       helper u name
         (Printf.sprintf
            "static inline %s %s(%s data, int32_t n, int32_t start, int32_t count)\n{\n    if (start < 0 || count < 0 || start > n - count) __builtin_trap();\n    return (%s){ data + start, count };\n}\n"
@@ -537,7 +537,7 @@ let rec expr u scope (e : expr) : string =
       Printf.sprintf "%s((%s)%s, %s, %s, %s)" name pointer data n (go start) (go count)
   | Ptr_view (p, count) -> Printf.sprintf "((%s){ %s, %s })" (ctype u e.ty) (go p) (go count)
   | Read_only_view value ->
-      let name = "rake_read_only_" ^ tag value.ty in
+      let name = "kambr_read_only_" ^ tag value.ty in
       let target = ctype u e.ty and source = ctype u value.ty in
       helper u name (Printf.sprintf
         "static inline %s %s(%s value) { return (%s){ value.data, value.count }; }\n"
@@ -571,9 +571,9 @@ and addressable u scope (e : expr) =
 and global_ref u name ty =
   match List.assoc_opt name u.program.embeds with
   | Some contents ->
-      Printf.sprintf "((%s){ (uint8_t *)rake_embed_%s, %d })" (ctype u ty) name (String.length contents)
+      Printf.sprintf "((%s){ (uint8_t *)kambr_embed_%s, %d })" (ctype u ty) name (String.length contents)
   | None ->
-      if List.exists (fun (n, _, _) -> n = name) u.program.consts then "rake_const_" ^ name else "rake_state_" ^ name
+      if List.exists (fun (n, _, _) -> n = name) u.program.consts then "kambr_const_" ^ name else "kambr_state_" ^ name
 
 and element u scope (e : expr) base index checked =
   match Node_table.find_opt scope.accesses (Obj.repr e) with
@@ -589,10 +589,10 @@ and element u scope (e : expr) base index checked =
           let v = expr u scope base in
           if checked then (
             ignore (index_helper u);
-            let name = "rake_at_" ^ tag base.ty in
+            let name = "kambr_at_" ^ tag base.ty in
             let pointer = ctype u (Ptr (e.ty, if writable then Read_write else Read_only)) in
             helper u name
-              (Printf.sprintf "static inline %s %s(%s view, int64_t i)\n{\n    return view.data + rake_index(i, view.count);\n}\n"
+              (Printf.sprintf "static inline %s %s(%s view, int64_t i)\n{\n    return view.data + kambr_index(i, view.count);\n}\n"
                  pointer name (ctype u base.ty));
             Printf.sprintf "(*%s(%s, %s))" name v i)
           else Printf.sprintf "(%s).data[%s]" v i
@@ -628,7 +628,7 @@ and binary u scope (e : expr) op a b =
   | Shr -> Printf.sprintf "((%s)((%s)%s >> ((uint32_t)%s & %du)))" t ut (go a) (go b) (width - 1)
   | Shr_signed -> Printf.sprintf "((%s)((%s)%s >> ((uint32_t)%s & %du)))" t (signed_of s) (go a) (go b) (width - 1)
   | Rotl | Rotr ->
-      let name = Printf.sprintf "rake_%s_%s" (if op = Rotl then "rotl" else "rotr") (scalar_tag s) in
+      let name = Printf.sprintf "kambr_%s_%s" (if op = Rotl then "rotl" else "rotr") (scalar_tag s) in
       let left, right = if op = Rotl then ("<<", ">>") else (">>", "<<") in
       helper u name
         (Printf.sprintf "static inline %s %s(%s a, uint32_t c)\n{\n    const %s x = (%s)a;\n    c &= %du;\n    return (%s)(c == 0 ? x : (%s)((x %s c) | (x %s (%du - c))));\n}\n"
@@ -636,7 +636,7 @@ and binary u scope (e : expr) op a b =
       Printf.sprintf "%s(%s, (uint32_t)%s)" name (go a) (go b)
   | Min | Max when is_float s -> Printf.sprintf "%s(%s, %s)" (float_extreme u (if op = Min then "min" else "max") s) (go a) (go b)
   | Min | Max ->
-      let name = Printf.sprintf "rake_%s_%s" (if op = Min then "min" else "max") (scalar_tag s) in
+      let name = Printf.sprintf "kambr_%s_%s" (if op = Min then "min" else "max") (scalar_tag s) in
       helper u name
         (Printf.sprintf "static inline %s %s(%s a, %s b) { return a %s b ? a : b; }\n" t name t t (if op = Min then "<" else ">"));
       Printf.sprintf "%s(%s, %s)" name (go a) (go b)
@@ -654,7 +654,7 @@ and convert u scope (e : expr) kind target value =
   | Convert_checked when is_float target -> Printf.sprintf "((%s)%s)" t v
   | Convert_checked when source = SBool || target = SBool -> Printf.sprintf "((%s)%s)" t v
   | Convert_checked when is_float source ->
-      let name = Printf.sprintf "rake_%s_from_%s" (scalar_tag target) (scalar_tag source) in
+      let name = Printf.sprintf "kambr_%s_from_%s" (scalar_tag target) (scalar_tag source) in
       let low, high =
         (* The open interval of floats that truncate into the target. *)
         match target with
@@ -670,7 +670,7 @@ and convert u scope (e : expr) kind target value =
            t name st st low st high t);
       Printf.sprintf "%s(%s)" name v
   | Convert_checked ->
-      let name = Printf.sprintf "rake_%s_from_%s" (scalar_tag target) (scalar_tag source) in
+      let name = Printf.sprintf "kambr_%s_from_%s" (scalar_tag target) (scalar_tag source) in
       let check =
         if is_signed source = is_signed target && bits target >= bits source then "0"
         else if (not (is_signed source)) && bits target > bits source then "0"
@@ -699,7 +699,7 @@ and stmt u scope indent (s : stmt) =
       let field = Node_table.find scope.frame_slots (Obj.repr s) in
       let initial = Option.map go value in
       Hashtbl.replace scope.places name Borrowed;
-      let setup = Printf.sprintf "%s%s *const %s = &rake_locals->%s;\n" pad (ctype u ty) (C_identifier.local name) field in
+      let setup = Printf.sprintf "%s%s *const %s = &kambr_locals->%s;\n" pad (ctype u ty) (C_identifier.local name) field in
       let initialise = match value, initial with
         | Some v, Some text when not (is_zero u v) -> Printf.sprintf "%s*%s = %s;\n" pad (C_identifier.local name) text
         | _ -> Printf.sprintf "%s__builtin_memset(%s, 0, sizeof *%s);\n" pad (C_identifier.local name) (C_identifier.local name)
@@ -714,7 +714,7 @@ and stmt u scope indent (s : stmt) =
   | Assign (place, v) -> (
       match place.ty with
       | Array _ when raw_array u place ->
-          Printf.sprintf "%s{ const %s rake_tmp = %s; __builtin_memcpy(%s, rake_tmp.e, sizeof rake_tmp.e); }\n" pad (ctype u place.ty) (go v) (go place)
+          Printf.sprintf "%s{ const %s kambr_tmp = %s; __builtin_memcpy(%s, kambr_tmp.e, sizeof kambr_tmp.e); }\n" pad (ctype u place.ty) (go v) (go place)
       | _ -> Printf.sprintf "%s%s = %s;\n" pad (addressable u scope place) (go v))
   | Eval { k = Vector_call (name, args); loc; _ } when List.exists (fun r -> r.run_name = name) u.program.runs ->
       let prelude, call, _ = run_invocation u scope pad loc name args in
@@ -731,7 +731,7 @@ and stmt u scope indent (s : stmt) =
         match by with
         | None -> ("", Printf.sprintf "%s = (%s)(%s + 1)" i t i)
         | Some step ->
-            let helper_name = "rake_next_" ^ scalar_tag s in
+            let helper_name = "kambr_next_" ^ scalar_tag s in
             helper u helper_name
               (Printf.sprintf "static inline %s %s(%s i, %s step, %s end)\n{\n    if (step <= 0) __builtin_trap();\n    return end - i <= step ? end : (%s)(i + step);\n}\n"
                  t helper_name t t t t);
@@ -745,7 +745,7 @@ and stmt u scope indent (s : stmt) =
   | Return None -> pad ^ "return;\n"
   | Return (Some v) when scope.framed || scope.copies ->
       (* The value may read the frame: take it before leaving. *)
-      Printf.sprintf "%s{\n%s    const %s rake_result = %s;\n%s%s    return rake_result;\n%s}\n"
+      Printf.sprintf "%s{\n%s    const %s kambr_result = %s;\n%s%s    return kambr_result;\n%s}\n"
         pad pad (ctype u v.ty) (go v) (leave_frames (pad ^ "    ") scope) pad pad
   | Return (Some v) -> Printf.sprintf "%sreturn %s;\n" pad (go v)
 
@@ -753,8 +753,8 @@ and block u scope indent stmts = String.concat "" (List.map (stmt u scope indent
 
 (** Release a function's stack copies and its arena frame. *)
 and leave_frames pad scope =
-  (if scope.copies then pad ^ "rake_frame_leave(rake_copy_base);\n" else "")
-  ^ (if scope.framed then pad ^ "if (rake_arena_frame) rake_frame_leave(rake_frame_mark);\n" else "")
+  (if scope.copies then pad ^ "kambr_frame_leave(kambr_copy_base);\n" else "")
+  ^ (if scope.framed then pad ^ "if (kambr_arena_frame) kambr_frame_leave(kambr_frame_mark);\n" else "")
 
 (** A slow call into a run: views become a pointer and a count, stacks a
     descriptor. Returns the statements before the call, the call, and for a
@@ -765,7 +765,7 @@ and run_invocation u scope pad loc name args =
   let run = match List.find_opt (fun r -> r.run_name = name) u.program.runs with Some r -> r | None -> fail loc "unknown run %s" name in
   let go = expr u scope in
   let temps = Buffer.create 128 and passed = ref [] in
-  let fresh = let n = ref 0 in fun () -> incr n; Printf.sprintf "rake_arg%d" !n in
+  let fresh = let n = ref 0 in fun () -> incr n; Printf.sprintf "kambr_arg%d" !n in
   let result = Option.map fst run.run_result in
   let stacks = ref [] and views = ref [] in
   List.iteri
@@ -793,9 +793,9 @@ and run_invocation u scope pad loc name args =
     | Some result ->
         let _, result_pack, r = List.find (fun (p, _, _) -> p = result) !stacks in
         let others = List.filter (fun (p, _, _) -> p <> result) !stacks in
-        let overlap = "rake_overlaps" in
+        let overlap = "kambr_overlaps" in
         helper u overlap
-          "static inline int rake_overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes, int same)\n{\n    const char *x = a, *y = b;\n    if (a_bytes == 0 || b_bytes == 0 || (same && x == y)) return 0;\n    return x < y + b_bytes && y < x + a_bytes;\n}\n";
+          "static inline int kambr_overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes, int same)\n{\n    const char *x = a, *y = b;\n    if (a_bytes == 0 || b_bytes == 0 || (same && x == y)) return 0;\n    return x < y + b_bytes && y < x + a_bytes;\n}\n";
         let counts = List.map (fun (_, _, t) -> Printf.sprintf "%s    if (%s.count != %s.count) __builtin_trap();\n" pad t r) others in
         let columns pack = (find_pack u.program pack).pack_fields in
         let pairs =
@@ -829,7 +829,7 @@ let rec initializer_ ?(raw_array_field = false) u (e : expr) =
   | Record_lit (name, fields) ->
       let record = List.find (fun r -> r.rname = name) u.program.records in
       "{ " ^ String.concat ", " (List.map (fun (f, v) ->
-        Printf.sprintf ".%s = %s" f (initializer_ ~raw_array_field:(record.rlayout <> Rake_struct) u v)) fields) ^ " }"
+        Printf.sprintf ".%s = %s" f (initializer_ ~raw_array_field:(record.rlayout <> Kambr_struct) u v)) fields) ^ " }"
   | Array_lit items when List.for_all (is_zero u) items -> "{0}"
   | Array_lit items ->
       let values = String.concat ", " (List.map (initializer_ ~raw_array_field u) items) in
@@ -917,10 +917,10 @@ let pure_call u rs loc name ty (pure : Ast.expr) fused =
         | None -> fail loc "internal: %s has no type in run %s" n rs.run.run_name)
       free
   in
-  let mask_name = "rake_tail" in
+  let mask_name = "kambr_tail" in
   let parameters, mask = if rs.tail then (parameters @ [ (mask_name, Native_ir.Mask) ], Some mask_name) else (parameters, None) in
   incr rs.counter;
-  let fname = Printf.sprintf "rake__%s__%d" rs.run.run_name !(rs.counter) in
+  let fname = Printf.sprintf "kambr__%s__%d" rs.run.run_name !(rs.counter) in
   let renamed = rename cname pure in
   match
     Native_lower.lower_expression ~profile:(target_profile u.execution_target) ~definitions:u.program.vector_defs ~name:fname ~parameters ?mask ~fused loc renamed
@@ -969,11 +969,11 @@ let pure_call u rs loc name ty (pure : Ast.expr) fused =
           let text =
             (* Always inline: a run calls nothing. *)
             "static inline __attribute__((always_inline)) "
-            ^ String.sub text (String.length "RAKE_WASM_LINKAGE ") (String.length text - String.length "RAKE_WASM_LINKAGE ")
+            ^ String.sub text (String.length "KAMBR_WASM_LINKAGE ") (String.length text - String.length "KAMBR_WASM_LINKAGE ")
           in
           Buffer.add_string u.expressions text;
           Buffer.add_char u.expressions '\n';
-          let args = List.map cname free @ (if rs.tail then [ "rake_tail" ] else []) in
+          let args = List.map cname free @ (if rs.tail then [ "kambr_tail" ] else []) in
           Printf.sprintf "%s(%s)" fname (String.concat ", " args)
       | Ok _ -> fail loc "internal: one function expected")
 
@@ -1101,10 +1101,10 @@ and run_stmt u rs scope indent (s : rstmt) =
         let check =
           if checked then (
             u.selected <- "v128.or" :: "v128.not" :: u.selected;
-            Printf.sprintf "%s    if (!wasm_i32x4_all_true(wasm_v128_or(wasm_v128_and(wasm_i32x4_ge(%s, wasm_i32x4_splat(0)), wasm_i32x4_lt(%s, wasm_i32x4_splat(%s.count))), wasm_v128_not(rake_tail)))) __builtin_trap();\n" pad g g v)
+            Printf.sprintf "%s    if (!wasm_i32x4_all_true(wasm_v128_or(wasm_v128_and(wasm_i32x4_ge(%s, wasm_i32x4_splat(0)), wasm_i32x4_lt(%s, wasm_i32x4_splat(%s.count))), wasm_v128_not(kambr_tail)))) __builtin_trap();\n" pad g g v)
           else ""
         in
-        Printf.sprintf "%sv128_t %s = wasm_i32x4_splat(0);\n%s{\n%s%s    switch (rake_r) {\n%s    case 3: %s __attribute__((fallthrough));\n%s    case 2: %s __attribute__((fallthrough));\n%s    case 1: %s break;\n%s    default: __builtin_trap();\n%s    }\n%s}\n"
+        Printf.sprintf "%sv128_t %s = wasm_i32x4_splat(0);\n%s{\n%s%s    switch (kambr_r) {\n%s    case 3: %s __attribute__((fallthrough));\n%s    case 2: %s __attribute__((fallthrough));\n%s    case 1: %s break;\n%s    default: __builtin_trap();\n%s    }\n%s}\n"
           pad (C_identifier.local name) pad check pad pad (lane 2) pad (lane 1) pad (lane 0) pad pad pad)
       else
         let lanes = List.init 4 (fun k -> Printf.sprintf "%s    %s\n" pad (lane k)) in
@@ -1117,7 +1117,7 @@ and run_stmt u rs scope indent (s : rstmt) =
       if rs.tail && Hashtbl.mem rs.assigned_in_traversal name then (
         (* A tail updates only its active lanes. *)
         u.selected <- "v128.bitselect" :: u.selected;
-        Printf.sprintf "%s%s = wasm_v128_bitselect(%s, %s, rake_tail);\n" pad (C_identifier.local name) (C_identifier.local value) (C_identifier.local name))
+        Printf.sprintf "%s%s = wasm_v128_bitselect(%s, %s, kambr_tail);\n" pad (C_identifier.local name) (C_identifier.local value) (C_identifier.local name))
       else Printf.sprintf "%s%s = %s;\n" pad (C_identifier.local name) (C_identifier.local value)
   | R_store (view, index, value, checked) ->
       let element = match view.ty with View (Sc e, _) -> e | _ -> SInt in
@@ -1142,7 +1142,7 @@ and address u rs scope view index element lane_count checked =
       let i = expr u scope index in
       if checked then (
         span_helper u;
-        Printf.sprintf "(uint8_t *)%s.data + (int32_t)%d * rake_span(%s, %d, %s.count)" v (bytes element) i lane_count v)
+        Printf.sprintf "(uint8_t *)%s.data + (int32_t)%d * kambr_span(%s, %d, %s.count)" v (bytes element) i lane_count v)
       else Printf.sprintf "(uint8_t *)%s.data + (int32_t)%d * (int32_t)(%s)" v (bytes element) i
 
 (** Replace names in a uniform expression: the body's arithmetic definitions
@@ -1298,7 +1298,7 @@ and loop u rs scope indent var from upto by body =
                   name
               | None ->
                   incr rs.counter;
-                  let name = Printf.sprintf "rake_p%d" !(rs.counter) in
+                  let name = Printf.sprintf "kambr_p%d" !(rs.counter) in
                   groups := !groups @ [ (view, base_terms, strides, el, name, ref [ (inlined, lane_count, checked) ]) ];
                   name
             in
@@ -1390,7 +1390,7 @@ and loop u rs scope indent var from upto by body =
             span_helper u;
             let at name = uniform (substitute [] var name index) in
             line (indent + 4)
-              (Printf.sprintf "if (%s < %s_end) { (void)rake_span(%s, %d, %s.count); (void)rake_span(%s, %d, %s.count); }"
+              (Printf.sprintf "if (%s < %s_end) { (void)kambr_span(%s, %d, %s.count); (void)kambr_span(%s, %d, %s.count); }"
                  (C_identifier.local first) i (at first) lane_count view (at last) lane_count view)))
         (checked_representatives (List.filter (fun (_, _, checked) -> checked) (List.rev !members))))
     !groups;
@@ -1398,7 +1398,7 @@ and loop u rs scope indent var from upto by body =
     match by with
     | None -> Printf.sprintf "%s = (%s)(%s + 1)" i t i
     | Some _ ->
-        let helper_name = "rake_next_" ^ scalar_tag s in
+        let helper_name = "kambr_next_" ^ scalar_tag s in
         helper u helper_name
           (Printf.sprintf "static inline %s %s(%s i, %s step, %s end)\n{\n    return end - i <= step ? end : (%s)(i + step);\n}\n"
              t helper_name t t t t);
@@ -1456,7 +1456,7 @@ and traverse u rs scope indent t =
     match Hashtbl.find_opt column_names key with
     | Some name -> name
     | None ->
-        let name = Printf.sprintf "rake_column_%s_%s%s" (C_identifier.local owner) field (if writable then "_out" else "") in
+        let name = Printf.sprintf "kambr_column_%s_%s%s" (C_identifier.local owner) field (if writable then "_out" else "") in
         Hashtbl.replace column_names key name;
         Buffer.add_string columns
           (Printf.sprintf "%s        %suint8_t *const %s = (%suint8_t *)%s->%s;\n" pad (if writable then "" else "const ")
@@ -1472,7 +1472,7 @@ and traverse u rs scope indent t =
           if stored <> element then
             Option.iter (fun bounds -> Hashtbl.replace rs.compact_ranges name bounds)
               (Wasm_simd128_widening.compact_column_range stored);
-          let column = Printf.sprintf "%s + (uint32_t)%d * rake_i" (column_pointer owner field) (bytes stored) in
+          let column = Printf.sprintf "%s + (uint32_t)%d * kambr_i" (column_pointer owner field) (bytes stored) in
           let widen raw =
             if stored = element then raw
             else
@@ -1490,7 +1490,7 @@ and traverse u rs scope indent t =
               List.fold_left (fun acc (intrinsic, _) -> Printf.sprintf "%s(%s)" intrinsic acc) raw steps
           in
           let raw =
-            if tail then Printf.sprintf "rake_tail_load_%d_%d(%s, rake_r)" (bytes stored * l) (bytes stored) column
+            if tail then Printf.sprintf "kambr_tail_load_%d_%d(%s, kambr_r)" (bytes stored * l) (bytes stored) column
             else if bytes stored * l = 16 then "wasm_v128_load(" ^ column ^ ")"
             else Printf.sprintf "wasm_v128_load%d_zero(%s)" (bytes stored * l * 8) column
           in
@@ -1504,8 +1504,8 @@ and traverse u rs scope indent t =
       match s.r with
       | R_output (output, field, value) ->
           let element = List.assoc field stack.pack_fields in
-          let out = Printf.sprintf "%s + (uint32_t)%d * rake_i" (column_pointer ~writable:true output field) (bytes element) in
-          if tail then (tail_helpers u (bytes element * l) (bytes element); Printf.sprintf "%s        rake_tail_store_%d_%d(%s, %s, rake_r);\n" pad (bytes element * l) (bytes element) out (C_identifier.local value))
+          let out = Printf.sprintf "%s + (uint32_t)%d * kambr_i" (column_pointer ~writable:true output field) (bytes element) in
+          if tail then (tail_helpers u (bytes element * l) (bytes element); Printf.sprintf "%s        kambr_tail_store_%d_%d(%s, %s, kambr_r);\n" pad (bytes element * l) (bytes element) out (C_identifier.local value))
           else Printf.sprintf "%s        wasm_v128_store(%s, %s);\n" pad out (C_identifier.local value)
       | R_compact (mask, racks) ->
           (* The selection's bits index a table of byte permutations that move
@@ -1513,17 +1513,17 @@ and traverse u rs scope indent t =
           if l > 8 then fail s.rloc "compacting a run whose widest column has 8 bits is work in progress";
           let lane_bits = 128 / l in
           u.selected <- Printf.sprintf "i%dx%d.bitmask" lane_bits l :: "i8x16.swizzle" :: "v128.load" :: "i64.store" :: u.selected;
-          let kept = if tail then " & ((1u << rake_r) - 1u)" else "" in
+          let kept = if tail then " & ((1u << kambr_r) - 1u)" else "" in
           let stores =
             List.map
               (fun (field, value) ->
                 let b = bytes (List.assoc field stack.pack_fields) in
                 let table = compaction_table u l b in
-                let out = Printf.sprintf "%s + (uint32_t)%d * rake_cursor" (column_pointer ~writable:true t.t_stack field) b in
-                let moved = Printf.sprintf "wasm_i8x16_swizzle(%s, wasm_v128_load(%s[rake_bits]))" (C_identifier.local value) table in
+                let out = Printf.sprintf "%s + (uint32_t)%d * kambr_cursor" (column_pointer ~writable:true t.t_stack field) b in
+                let moved = Printf.sprintf "wasm_i8x16_swizzle(%s, wasm_v128_load(%s[kambr_bits]))" (C_identifier.local value) table in
                 if tail then (
                   tail_helpers u (b * l) b;
-                  Printf.sprintf "%s            if (rake_kept) rake_tail_store_%d_%d(%s, %s, (int32_t)rake_kept);\n" pad (b * l) b out moved)
+                  Printf.sprintf "%s            if (kambr_kept) kambr_tail_store_%d_%d(%s, %s, (int32_t)kambr_kept);\n" pad (b * l) b out moved)
                 else
                   (* A full rack's store ends below its own records' end:
                      the cursor never passes the records already read. *)
@@ -1535,7 +1535,7 @@ and traverse u rs scope indent t =
                       Printf.sprintf "%s            wasm_v128_store%d_lane(%s, %s, 0);\n" pad (width * 8) out moved)
               racks
           in
-          Printf.sprintf "%s        {\n%s            const uint32_t rake_bits = (uint32_t)wasm_i%dx%d_bitmask(%s)%s;\n%s            const uint32_t rake_kept = (uint32_t)__builtin_popcount(rake_bits);\n%s%s            rake_cursor += rake_kept;\n%s        }\n"
+          Printf.sprintf "%s        {\n%s            const uint32_t kambr_bits = (uint32_t)wasm_i%dx%d_bitmask(%s)%s;\n%s            const uint32_t kambr_kept = (uint32_t)__builtin_popcount(kambr_bits);\n%s%s            kambr_cursor += kambr_kept;\n%s        }\n"
             pad pad lane_bits l (C_identifier.local mask) kept pad (String.concat "" stores) pad pad
       | R_block b -> Printf.sprintf "%s        {\n%s%s        }\n" pad (String.concat "" (List.map stmt b)) pad
       | _ -> run_stmt u rs scope (indent + 8) s
@@ -1554,7 +1554,7 @@ and traverse u rs scope indent t =
   let mask_bits = 128 / l in
   u.selected <- Printf.sprintf "i%dx%d.lt_s" (128 / l) l :: Printf.sprintf "i%dx%d.splat" (128 / l) l :: u.selected;
   let mask =
-    Printf.sprintf "wasm_i%dx%d_lt(%s, wasm_i%dx%d_splat(rake_r))" mask_bits l
+    Printf.sprintf "wasm_i%dx%d_lt(%s, wasm_i%dx%d_splat(kambr_r))" mask_bits l
       (match l with
        | 4 -> "wasm_i32x4_make(0, 1, 2, 3)"
        | 2 -> "wasm_i64x2_make(0, 1)"
@@ -1563,20 +1563,20 @@ and traverse u rs scope indent t =
       mask_bits l
   in
   let compacting = List.exists (fun s -> match s.r with R_compact _ -> true | _ -> false) t.t_body in
-  let cursor = if compacting then pad ^ "    uint32_t rake_cursor = 0;\n" else "" in
-  let count_update = if compacting then Printf.sprintf "%s    %s->count = (int64_t)rake_cursor;\n" pad (C_identifier.local t.t_stack) else "" in
+  let cursor = if compacting then pad ^ "    uint32_t kambr_cursor = 0;\n" else "" in
+  let count_update = if compacting then Printf.sprintf "%s    %s->count = (int64_t)kambr_cursor;\n" pad (C_identifier.local t.t_stack) else "" in
   Printf.sprintf
-    "%s{\n%s%s    const int64_t rake_count = (int64_t)(%s);\n%s    if (rake_count > 0) {\n%s        if (rake_count > (int64_t)UINT32_MAX) __builtin_trap();\n%s        const uint32_t rake_n = (uint32_t)rake_count;\n%s        const uint32_t rake_full = rake_n & ~(uint32_t)%d;\n%s%s        uint32_t rake_i = 0;\n%s        #pragma clang loop unroll(disable) vectorize(disable)\n%s        for (; rake_i < rake_full; rake_i += %d) {\n%s%s        }\n%s        if (rake_i < rake_n) {\n%s            const int32_t rake_r = %s;\n%s            const v128_t rake_tail = %s;\n%s%s        }\n%s    }\n%s%s}\n"
+    "%s{\n%s%s    const int64_t kambr_count = (int64_t)(%s);\n%s    if (kambr_count > 0) {\n%s        if (kambr_count > (int64_t)UINT32_MAX) __builtin_trap();\n%s        const uint32_t kambr_n = (uint32_t)kambr_count;\n%s        const uint32_t kambr_full = kambr_n & ~(uint32_t)%d;\n%s%s        uint32_t kambr_i = 0;\n%s        #pragma clang loop unroll(disable) vectorize(disable)\n%s        for (; kambr_i < kambr_full; kambr_i += %d) {\n%s%s        }\n%s        if (kambr_i < kambr_n) {\n%s            const int32_t kambr_r = %s;\n%s            const v128_t kambr_tail = %s;\n%s%s        }\n%s    }\n%s%s}\n"
     pad cursor pad count pad pad pad pad (l - 1)
-    (Buffer.contents columns ^ (if outer_tail then Printf.sprintf "%s        const int32_t rake_outer_r = rake_r;\n" pad else ""))
+    (Buffer.contents columns ^ (if outer_tail then Printf.sprintf "%s        const int32_t kambr_outer_r = kambr_r;\n" pad else ""))
     pad pad pad l (indent_lines 4 full) pad pad pad
-    (if outer_tail then "(int32_t)(rake_n - rake_i) < rake_outer_r ? (int32_t)(rake_n - rake_i) : rake_outer_r" else "(int32_t)(rake_n - rake_i)")
+    (if outer_tail then "(int32_t)(kambr_n - kambr_i) < kambr_outer_r ? (int32_t)(kambr_n - kambr_i) : kambr_outer_r" else "(int32_t)(kambr_n - kambr_i)")
     pad mask (indent_lines 4 tail) pad pad count_update pad
 
 (** For each selection of [lanes] lanes, the byte indices that move the low
     [element] bytes of each selected lane, in order, to the front. *)
 and compaction_table u lanes element =
-  let name = Printf.sprintf "rake_compaction_%d_%d" lanes element in
+  let name = Printf.sprintf "kambr_compaction_%d_%d" lanes element in
   let lane_bytes = 16 / lanes in
   let entries = List.init (1 lsl lanes) (fun selected ->
     let order = List.filter (fun lane -> selected land (1 lsl lane) <> 0) (List.init lanes Fun.id) in
@@ -1598,7 +1598,7 @@ and tail_helpers u width element =
   (* Keep the store's remainder opaque to Clang. A known one-lane store
      otherwise lets it move integer arithmetic out of the rack and past a
      lane extraction. The empty scalar asm preserves the runtime remainder. *)
-  let name = Printf.sprintf "rake_tail_load_%d_%d" width element in
+  let name = Printf.sprintf "kambr_tail_load_%d_%d" width element in
   if not (Hashtbl.mem u.helper_names name) then (
     let cases store =
       String.concat ""
@@ -1621,7 +1621,7 @@ and tail_helpers u width element =
     helper u name
       (Printf.sprintf
          "static inline v128_t %s(const uint8_t *p, int32_t r)\n{\n    v128_t v = wasm_i32x4_splat(0);\n    switch (r) {\n%s    default: __builtin_trap();\n    }\n    return v;\n}\n\
-          static inline void rake_tail_store_%d_%d(uint8_t *p, v128_t v, int32_t r)\n{\n    __asm__(\"\" : \"+r\"(r));\n    switch (r) {\n%s    default: __builtin_trap();\n    }\n}\n"
+          static inline void kambr_tail_store_%d_%d(uint8_t *p, v128_t v, int32_t r)\n{\n    __asm__(\"\" : \"+r\"(r));\n    switch (r) {\n%s    default: __builtin_trap();\n    }\n}\n"
          name (cases false) width element (cases true)));
   u.selected <- "v128.load8_lane" :: "v128.load16_lane" :: "v128.load32_lane" :: "v128.load64_lane"
                 :: "v128.store8_lane" :: "v128.store16_lane" :: "v128.store32_lane" :: "v128.store64_lane" :: u.selected
@@ -1728,9 +1728,9 @@ let slow_function u (f : slow_func) =
     (List.concat_map stmt_children f.fbody);
   if scope.copies then (
     frame_helpers u;
-    Buffer.add_string entry "    const size_t rake_copy_base = rake_frame_top;\n");
+    Buffer.add_string entry "    const size_t kambr_copy_base = kambr_frame_top;\n");
   let ends_in_return = match List.rev f.fbody with { s = Return _; _ } :: _ -> true | _ -> false in
-  let copies_leave = if scope.copies && not ends_in_return then "    rake_frame_leave(rake_copy_base);\n" else "" in
+  let copies_leave = if scope.copies && not ends_in_return then "    kambr_frame_leave(kambr_copy_base);\n" else "" in
   match framed_decls f.fbody with
   | [] ->
       let body = block u scope 4 f.fbody in
@@ -1738,7 +1738,7 @@ let slow_function u (f : slow_func) =
   | locals ->
       scope.framed <- true;
       frame_helpers u;
-      let frame_type = Printf.sprintf "struct rake_frame_%s" (C_identifier.local f.fname) in
+      let frame_type = Printf.sprintf "struct kambr_frame_%s" (C_identifier.local f.fname) in
       List.iter (fun (_, ty) -> complete u ty) locals;
       let fields = List.mapi (fun index (declaration, ty) ->
         let field = Printf.sprintf "slot_%d" index in
@@ -1751,16 +1751,16 @@ let slow_function u (f : slow_func) =
       ( signature,
         Printf.sprintf {|%s
 {
-    size_t rake_frame_mark = 0;
-    enum { rake_arena_frame = sizeof(%s) > %d };
-    %s *const rake_locals = rake_arena_frame
-        ? rake_frame_enter(sizeof(%s), _Alignof(%s), &rake_frame_mark)
-        : __builtin_alloca_with_align(rake_arena_frame ? 1 : sizeof(%s),
-              rake_arena_frame ? __CHAR_BIT__ : _Alignof(%s) * __CHAR_BIT__);
+    size_t kambr_frame_mark = 0;
+    enum { kambr_arena_frame = sizeof(%s) > %d };
+    %s *const kambr_locals = kambr_arena_frame
+        ? kambr_frame_enter(sizeof(%s), _Alignof(%s), &kambr_frame_mark)
+        : __builtin_alloca_with_align(kambr_arena_frame ? 1 : sizeof(%s),
+              kambr_arena_frame ? __CHAR_BIT__ : _Alignof(%s) * __CHAR_BIT__);
 %s%s%s}
 |} signature frame_type frame_threshold frame_type frame_type frame_type frame_type frame_type
           (Buffer.contents entry) body
-          (copies_leave ^ if ends_in_return then "" else "    if (rake_arena_frame) rake_frame_leave(rake_frame_mark);\n") )
+          (copies_leave ^ if ends_in_return then "" else "    if (kambr_arena_frame) kambr_frame_leave(kambr_frame_mark);\n") )
 
 let escape_bytes contents =
   let b = Buffer.create (String.length contents * 3) in
@@ -1803,7 +1803,7 @@ let native_assembly_literal ~profile assembly =
     ^ (if Target.is_x86 profile then ".att_syntax prefix\n" else "") ^ ".text\n" in
   "__asm__(\"" ^ escape_bytes assembly ^ "\");\n"
 
-(** The scratches and rakes, through their verified emission; and for each
+(** The scratches and combs, through their verified emission; and for each
     scratch slow code calls, a never-inlined boundary function. *)
 let vector_definitions ~source u =
   match u.program.vector_defs with
@@ -1856,10 +1856,10 @@ let boundaries u =
   List.iter (fun f -> List.iter walk f.fbody) u.program.slows;
   Hashtbl.fold
     (fun name () acc ->
-      let def = List.find (fun (d : Ast.def) -> match d.v with DScratch (n, _, _, _) | DRake (n, _, _, _, _, _, _) -> n = name | _ -> false) u.program.vector_defs in
+      let def = List.find (fun (d : Ast.def) -> match d.v with DScratch (n, _, _, _) | DComb (n, _, _, _, _, _, _) -> n = name | _ -> false) u.program.vector_defs in
       let params, result =
         match def.v with
-        | DScratch (_, params, result, _) | DRake (_, params, result, _, _, _, _) -> (params, result)
+        | DScratch (_, params, result, _) | DComb (_, params, result, _, _, _, _) -> (params, result)
         | _ -> assert false
       in
       let c_of (t : Ast.typ) =
@@ -1882,7 +1882,7 @@ let boundaries u =
       in
       acc
       ^ prototype
-      ^ Printf.sprintf "static __attribute__((noinline)) %s rake_boundary_%s(%s)\n{\n    return %s(%s);\n}\n" r name
+      ^ Printf.sprintf "static __attribute__((noinline)) %s kambr_boundary_%s(%s)\n{\n    return %s(%s);\n}\n" r name
           (if ps = [] then "void" else String.concat ", " ps) name (String.concat ", " (List.mapi (fun i _ -> Printf.sprintf "a%d" i) params)))
     called ""
 
@@ -1926,10 +1926,10 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
   let headers =
     List.sort_uniq compare
       (List.map (fun e -> e.eheader) program.externs
-      @ List.filter_map (fun r -> match r.rlayout with Rake_struct -> None | C_struct path | C_union path -> Some path) program.records)
+      @ List.filter_map (fun r -> match r.rlayout with Kambr_struct -> None | C_struct path | C_union path -> Some path) program.records)
   in
   let forward =
-    List.filter_map (fun r -> match r.rlayout with Rake_struct -> Some (Printf.sprintf "typedef struct rake_%s rake_%s;\n" r.rname r.rname) | C_struct _ | C_union _ -> None) program.records
+    List.filter_map (fun r -> match r.rlayout with Kambr_struct -> Some (Printf.sprintf "typedef struct kambr_%s kambr_%s;\n" r.rname r.rname) | C_struct _ | C_union _ -> None) program.records
   in
   List.iter (fun r -> complete u (Record r.rname)) program.records;
   (* Extern records: C owns their layout; the declared fields must have the declared sizes. *)
@@ -1943,38 +1943,38 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
                   Printf.sprintf "_Static_assert(__builtin_classify_type(*(%s *)0) == 13, \"%s must be a C union\");\n" r.rname r.rname
                   :: List.map (fun (field, _) ->
                     Printf.sprintf "_Static_assert(__builtin_offsetof(%s, %s) == 0, \"%s.%s must overlap union storage\");\n" r.rname field r.rname field) r.rfields
-              | Rake_struct | C_struct _ -> []
+              | Kambr_struct | C_struct _ -> []
             in
             overlap_checks @ List.filter_map
               (fun (field, ty) ->
                 match ty with
                 | Sc _ | Ptr _ | Function_pointer _ ->
                     let size = match ty with Sc s -> string_of_int (bytes s) | _ -> "sizeof(" ^ ctype u ty ^ ")" in
-                    Some (Printf.sprintf "_Static_assert(sizeof(((%s *)0)->%s) == %s, \"%s.%s is declared %s in Rake\");\n" r.rname field size r.rname field (string_of_ty ty))
+                    Some (Printf.sprintf "_Static_assert(sizeof(((%s *)0)->%s) == %s, \"%s.%s is declared %s in Kambr\");\n" r.rname field size r.rname field (string_of_ty ty))
                 | Array (n, Sc s) ->
-                    Some (Printf.sprintf "_Static_assert(sizeof(((%s *)0)->%s) == %d, \"%s.%s is declared %s in Rake\");\n" r.rname field (n * bytes s) r.rname field (string_of_ty ty))
+                    Some (Printf.sprintf "_Static_assert(sizeof(((%s *)0)->%s) == %d, \"%s.%s is declared %s in Kambr\");\n" r.rname field (n * bytes s) r.rname field (string_of_ty ty))
                 | _ -> None)
               r.rfields
-        | Rake_struct -> [])
+        | Kambr_struct -> [])
       program.records
   in
   let globals = Buffer.create 256 in
   List.iter
     (fun (name, ty, value) ->
       complete u ty;
-      Buffer.add_string globals (Printf.sprintf "static const %s rake_const_%s = %s;\n" (ctype u ty) name (initializer_ u value)))
+      Buffer.add_string globals (Printf.sprintf "static const %s kambr_const_%s = %s;\n" (ctype u ty) name (initializer_ u value)))
     (List.filter (fun (_, ty, _) -> is_aggregate ty) program.consts);
   List.iter
     (fun (name, ty, init) ->
       complete u ty;
       Buffer.add_string globals
-        (Printf.sprintf "static %s rake_state_%s%s;\n" (ctype u ty) name
+        (Printf.sprintf "static %s kambr_state_%s%s;\n" (ctype u ty) name
            (match init with Some v -> " = " ^ initializer_ u v | None -> "")))
     program.states;
   List.iter
     (fun (name, contents) ->
       Buffer.add_string globals
-        (Printf.sprintf "static const uint8_t rake_embed_%s[%d] __attribute__((aligned(16))) =\n\"%s\";\n" name
+        (Printf.sprintf "static const uint8_t kambr_embed_%s[%d] __attribute__((aligned(16))) =\n\"%s\";\n" name
            (max 1 (String.length contents)) (escape_bytes contents)))
     program.embeds;
   let vectors, registers = vector_definitions ~source u in
@@ -2002,22 +2002,22 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
   let prototypes = List.filter_map (fun (signature, _) -> if String.starts_with ~prefix:"int main" signature then None else Some (signature ^ ";\n")) slows in
   let entry = process_entry u in
   let entry_headers = if entry = "" then "" else
-    "#include <stdlib.h>\n#include <stddef.h>\n_Static_assert(sizeof(int) == sizeof(int32_t), \"Rake main requires a 32-bit C int\");\n" in
+    "#include <stdlib.h>\n#include <stddef.h>\n_Static_assert(sizeof(int) == sizeof(int32_t), \"Kambr main requires a 32-bit C int\");\n" in
   let prologue, vector_prologue, vector_epilogue =
     match execution_target with
     | WebAssembly profile ->
         ( Printf.sprintf
-            "/* Generated by rakec --target wasm-simd128 from %s. Runs are Rake's loops, loads and\n   stores; every intrinsic is one Rake-selected WebAssembly SIMD instruction. */\n"
+            "/* Generated by kambrc --target wasm-simd128 from %s. Runs are Kambr's loops, loads and\n   stores; every intrinsic is one Kambr-selected WebAssembly SIMD instruction. */\n"
             (Filename.basename source)
           ^ "#pragma STDC FP_CONTRACT OFF\n#include <stdint.h>\n#include <stdbool.h>\n#include <wasm_simd128.h>\n",
-          "\n#ifndef RAKE_WASM_LINKAGE\n#define RAKE_WASM_LINKAGE static inline __attribute__((always_inline))\n#endif\n\n"
+          "\n#ifndef KAMBR_WASM_LINKAGE\n#define KAMBR_WASM_LINKAGE static inline __attribute__((always_inline))\n#endif\n\n"
           ^ Wasm_simd128_c.relaxed_prologue profile,
           Wasm_simd128_c.relaxed_epilogue profile )
     | Native_program profile ->
         ( Printf.sprintf
-            "/* Generated by rakec --target %s from %s. Rake-selected kernels are opaque\n   assembly. The platform C compiler owns only slow lowering and the C ABI. */\n"
+            "/* Generated by kambrc --target %s from %s. Kambr-selected kernels are opaque\n   assembly. The platform C compiler owns only slow lowering and the C ABI. */\n"
             (Target.profile_name profile) (Filename.basename source)
-          ^ "#include <stdint.h>\n#include <stdbool.h>\n_Static_assert(sizeof(void *) == 8, \"native Rake slow code requires a 64-bit C ABI\");\n",
+          ^ "#include <stdint.h>\n#include <stdbool.h>\n_Static_assert(sizeof(void *) == 8, \"native Kambr slow code requires a 64-bit C ABI\");\n",
           "", "" )
   in
   let unit_text =

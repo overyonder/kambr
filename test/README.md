@@ -1,6 +1,6 @@
-# Rake's tests
+# Kambr's tests
 
-`manifest.tsv` lists every `.rk` file under `test/` and `examples/`, once
+`manifest.tsv` lists every `.kambr` file under `test/` and `examples/`, once
 each, with the category implied by its directory:
 
 | Category | Directory | Passing means |
@@ -8,19 +8,19 @@ each, with the category implied by its directory:
 | `frontend` | `test/frontend/` | parses and type-checks |
 | `native` | `test/native/` | emits native IR and a verified object for its targets |
 | `reject` | `test/reject/` | the checker rejects it with the recorded diagnostic substring |
-| `program` | `test/program/` | `main` gives the same result in `rakec --interpret` and as WebAssembly built from the emitted C |
+| `program` | `test/program/` | `main` gives the same result in `kambrc --interpret` and as WebAssembly built from the emitted C |
 | `trap` | `test/program/trap/` | traps in both |
 | `abi` | `test/abi/` | independently compiled C checks layouts and calls across the C boundary |
 | `future` | `examples/future/` | a design sketch outside compiler checks |
 
-To add a case, put one `.rk` file in its directory and one row in
+To add a case, put one `.kambr` file in its directory and one row in
 `manifest.tsv`. A rejection records a stable substring of the diagnostic,
 without its location.
 
 ## Running the tests
 
 `dune runtest` runs the portable compiler tests. It needs only the OCaml
-dependencies declared in `rake.opam`, and runs during `opam install
+dependencies declared in `kambr.opam`, and runs during `opam install
 --with-test`. Parsing, lowering, executable semantics and assembly-text
 checks don't need an assembler, a disassembler or a target runtime.
 
@@ -35,7 +35,7 @@ Both fail when a required tool is missing, so a missing dependency never
 becomes a skipped or passing check. The package CI runs the portable tests on
 Linux, macOS and Windows, and object integration in a Linux job with both
 target toolchains. The
-[compiler reference](../docs/RAKEC.md#tools-and-environment) lists the
+[compiler reference](../docs/KAMBRC.md#tools-and-environment) lists the
 executable overrides and installation commands.
 
 The remaining suites run from the development shell. `test/run_tests.sh`
@@ -60,7 +60,7 @@ parser differential and the website.
 
 The physical profiles also run `test/native_oracle_runtime.c` which exercises the set of oracles in `test/*_oracle.h` which are independent of the compiler and which cover the following areas: ordered reductions and scans against the scalar left fold, masked partial operations, signalling NaNs, and the six comparison operators against the scalar ordered predicates. For the shared C oracles we also include bit-for-bit checks on comparison masks, uniform conditions, Boolean choices and absolute values, including sign bits, infinities and NaN payloads.
 
-The test host machine executes SSE2 and AVX2, QEMU runs NEON, and wasmtime runs WebAssembly. AVX-512 is executed on a machine with AVX-512F or Intel SDE pinned by the development shell as `RAKE_SDE`, failing the test suite if neither is available, so verification is never a substitute for running code.
+The test host machine executes SSE2 and AVX2, QEMU runs NEON, and wasmtime runs WebAssembly. AVX-512 is executed on a machine with AVX-512F or Intel SDE pinned by the development shell as `KAMBR_SDE`, failing the test suite if neither is available, so verification is never a substitute for running code.
 
 The other native suites use the same approach, with compiled code compared against independent C on the four physical profiles:
 
@@ -73,7 +73,7 @@ The other native suites use the same approach, with compiled code compared again
 | `native_lane_transfer_test.sh` | extraction, insertion and shuffles for every lane, with exact float and integer bits |
 | `native_integer_rack_test.sh` | 32-bit integer arithmetic, extrema, shifts, comparisons and shuffles, using unsigned C arithmetic for exact overflow bits |
 
-The assembler in these suites is also independent of the compiler, so that it can check the verification rejection of instructions not selected by Rake, for example scalar arithmetic inside a kernel, narrowed vectors, bad register usage and the lack of normalisation. Composed expressions can also be used to test the survival of still-live operands through register allocation.
+The assembler in these suites is also independent of the compiler, so that it can check the verification rejection of instructions not selected by Kambr, for example scalar arithmetic inside a kernel, narrowed vectors, bad register usage and the lack of normalisation. Composed expressions can also be used to test the survival of still-live operands through register allocation.
 
 `wasm_simd128_verify_test.ml` compiles C objects with packed comparisons and extending multiplies, and verifies their rejection by the verifier in the absence of operand bounds, and their acceptance in the presence of source-derived bounds which justify the instructions.
 
@@ -86,13 +86,13 @@ after each column and null columns for empty counts.
 
 ## Documentation and parser checks
 
-`tools/check_documentation_examples.sh` compiles every ` ```rake ` block in
+`tools/check_documentation_examples.sh` compiles every ` ```kambr ` block in
 the README, the documentation and the website's pages. The pages own their
 examples, so a language change that breaks one fails here until the page is
 updated. Its header lists the checks available to a page.
 
 `test/parser_differential.sh` compares the compiler's parser with the
-Tree-sitter grammar in a sibling `tree-sitter-rake` checkout. Both parsers
+Tree-sitter grammar in a sibling `tree-sitter-kambr` checkout. Both parsers
 need to make the same accept and reject decisions on every manifest fixture
 and on the malformed sources in `parser/manifest.tsv`:
 

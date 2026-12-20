@@ -1,24 +1,24 @@
-/* The wasm32 C boundary of runs.rk: descriptors with counts, tails, aliasing,
+/* The wasm32 C boundary of runs.kambr: descriptors with counts, tails, aliasing,
    masked and compacted selections, guard pages and rack parameters. test()
    returns 0, or the failing check. */
 #include <stdint.h>
 #include <wasm_simd128.h>
 
-struct rake_stack_Samples_v2 { int64_t count; float *value; uint8_t *quality; };
-struct rake_stack_Scaled_v2 { int64_t count; float *result; };
-struct rake_stack_Pair_v2 { int64_t count; float *a; float *b; };
-struct rake_stack_Quotients_v2 { int64_t count; float *quotient; };
-struct rake_stack_Both_v2 { int64_t count; float *sum; float *difference; };
-struct rake_stack_Bytes_v2 { int64_t count; uint8_t *v; };
-struct rake_stack_Particle_v2 { int64_t count; float *x; float *v; uint8_t *alive; };
+struct kambr_stack_Samples_v2 { int64_t count; float *value; uint8_t *quality; };
+struct kambr_stack_Scaled_v2 { int64_t count; float *result; };
+struct kambr_stack_Pair_v2 { int64_t count; float *a; float *b; };
+struct kambr_stack_Quotients_v2 { int64_t count; float *quotient; };
+struct kambr_stack_Both_v2 { int64_t count; float *sum; float *difference; };
+struct kambr_stack_Bytes_v2 { int64_t count; uint8_t *v; };
+struct kambr_stack_Particle_v2 { int64_t count; float *x; float *v; uint8_t *alive; };
 
-void scale_values(const struct rake_stack_Samples_v2 *input, struct rake_stack_Scaled_v2 *output, float scale);
-void divide(const struct rake_stack_Pair_v2 *input, struct rake_stack_Quotients_v2 *output);
-void both(const struct rake_stack_Pair_v2 *input, struct rake_stack_Both_v2 *out);
+void scale_values(const struct kambr_stack_Samples_v2 *input, struct kambr_stack_Scaled_v2 *output, float scale);
+void divide(const struct kambr_stack_Pair_v2 *input, struct kambr_stack_Quotients_v2 *output);
+void both(const struct kambr_stack_Pair_v2 *input, struct kambr_stack_Both_v2 *out);
 void offset(const float *x, int32_t x_count, float *out, int32_t out_count, v128_t shift, int32_t n);
-void floor_bytes(struct rake_stack_Bytes_v2 *input);
-void advance(struct rake_stack_Particle_v2 *particles, float dt);
-void survivors(struct rake_stack_Particle_v2 *particles);
+void floor_bytes(struct kambr_stack_Bytes_v2 *input);
+void advance(struct kambr_stack_Particle_v2 *particles, float dt);
+void survivors(struct kambr_stack_Particle_v2 *particles);
 
 static float values[64], outputs[64 + 8], others[64];
 static uint8_t qualities[64 + 1], bytes[64 + 8];
@@ -43,8 +43,8 @@ int test(void)
     /* Every count from 0 to 20, misaligned by one lane, sentinels after. */
     for (int count = 0; count <= 20; count++) {
         for (int k = 0; k < 64 + 8; k++) outputs[k] = __builtin_bit_cast(float, SENTINEL);
-        struct rake_stack_Samples_v2 in = { count, values + 1, qualities + 1 };
-        struct rake_stack_Scaled_v2 out = { count, outputs + 1 };
+        struct kambr_stack_Samples_v2 in = { count, values + 1, qualities + 1 };
+        struct kambr_stack_Scaled_v2 out = { count, outputs + 1 };
         scale_values(&in, &out, 0.5f);
         if (out.count != count) return 50 + count;
         for (int i = 0; i < count; i++)
@@ -55,8 +55,8 @@ int test(void)
     }
     /* A count of zero or less reads nothing: null columns. */
     {
-        struct rake_stack_Samples_v2 in = { 0, 0, 0 };
-        struct rake_stack_Scaled_v2 out = { 0, 0 };
+        struct kambr_stack_Samples_v2 in = { 0, 0, 0 };
+        struct kambr_stack_Scaled_v2 out = { 0, 0 };
         scale_values(&in, &out, 1.0f);
         in.count = out.count = -5;
         scale_values(&in, &out, 1.0f);
@@ -66,21 +66,21 @@ int test(void)
         float column[13];
         uint8_t q[13];
         for (int i = 0; i < 13; i++) { column[i] = (float)i; q[i] = 1; }
-        struct rake_stack_Samples_v2 in = { 13, column, q };
-        struct rake_stack_Scaled_v2 out = { 13, column };
+        struct kambr_stack_Samples_v2 in = { 13, column, q };
+        struct kambr_stack_Scaled_v2 out = { 13, column };
         scale_values(&in, &out, 2.0f);
         for (int i = 0; i < 13; i++) if (column[i] != (float)i * 2.0f + 1.0f) return 400 + i;
     }
     /* Aliased read-only inputs, and division by zero in lanes the tail leaves out. */
     for (int count = 1; count <= 11; count++) {
-        struct rake_stack_Pair_v2 in = { count, values, values };
-        struct rake_stack_Quotients_v2 out = { count, outputs };
+        struct kambr_stack_Pair_v2 in = { count, values, values };
+        struct kambr_stack_Quotients_v2 out = { count, outputs };
         divide(&in, &out);
         for (int i = 0; i < count; i++) {
             float expected = values[i] / values[i];
             if (bits(outputs[i]) != bits(expected) && !(expected != expected && outputs[i] != outputs[i])) return 500 + count;
         }
-        struct rake_stack_Pair_v2 zeros = { count, values, others };
+        struct kambr_stack_Pair_v2 zeros = { count, values, others };
         divide(&zeros, &out);
         for (int i = 0; i < count; i++) {
             float expected = values[i] / others[i];
@@ -91,8 +91,8 @@ int test(void)
     for (int count = 0; count <= 13; count++) {
         float s[16], d[16];
         for (int k = 0; k < 16; k++) s[k] = d[k] = __builtin_bit_cast(float, SENTINEL);
-        struct rake_stack_Pair_v2 in = { count, values, others };
-        struct rake_stack_Both_v2 out = { count, s, d };
+        struct kambr_stack_Pair_v2 in = { count, values, others };
+        struct kambr_stack_Both_v2 out = { count, s, d };
         both(&in, &out);
         for (int i = 0; i < count; i++)
             if (s[i] != values[i] + others[i] || d[i] != values[i] - others[i]) return 700 + count;
@@ -107,7 +107,7 @@ int test(void)
     /* Byte racks: sixteen lanes, tails of up to fifteen, updated in place. */
     for (int count = 0; count <= 40; count++) {
         for (int k = 0; k < 64 + 8; k++) bytes[k] = (uint8_t)(k * 13);
-        struct rake_stack_Bytes_v2 in = { count, bytes + 1 };
+        struct kambr_stack_Bytes_v2 in = { count, bytes + 1 };
         floor_bytes(&in);
         for (int i = 0; i < count; i++) {
             uint8_t original = (uint8_t)((1 + i) * 13);
@@ -120,7 +120,7 @@ int test(void)
         float x[24], v[24];
         uint8_t alive[24];
         for (int k = 0; k < 24; k++) { x[k] = (float)k; v[k] = (float)(k % 5) - 2.0f; alive[k] = (uint8_t)(k % 3 != 1); }
-        struct rake_stack_Particle_v2 p = { count, x, v, alive };
+        struct kambr_stack_Particle_v2 p = { count, x, v, alive };
         advance(&p, 0.5f);
         if (p.count != count) return 1600 + count;
         for (int k = 0; k < 24; k++) {
@@ -147,27 +147,27 @@ int test(void)
             uint8_t *quality = end - 4 * 64 - count;
             float *result = (float *)(end - 4 * 64 - 64 - 4 * count);
             for (int i = 0; i < count; i++) { value[i] = (float)i; quality[i] = 2; }
-            struct rake_stack_Samples_v2 in = { count, value, quality };
-            struct rake_stack_Scaled_v2 out = { count, result };
+            struct kambr_stack_Samples_v2 in = { count, value, quality };
+            struct kambr_stack_Scaled_v2 out = { count, result };
             scale_values(&in, &out, 1.0f);
             for (int i = 0; i < count; i++) if (result[i] != (float)i + 2.0f) return 1400 + count;
             uint8_t *byte_in = end - count;
             for (int i = 0; i < count; i++) byte_in[i] = (uint8_t)i;
-            struct rake_stack_Bytes_v2 bin = { count, byte_in };
+            struct kambr_stack_Bytes_v2 bin = { count, byte_in };
             floor_bytes(&bin);
             float *px = (float *)(end - 4 * count);
             float *pv = (float *)(end - 1024 - 4 * count);
             uint8_t *pa = end - 2048 - count;
             for (int i = 0; i < count; i++) { px[i] = (float)i; pv[i] = 1.0f; pa[i] = (uint8_t)(i % 2); }
-            struct rake_stack_Particle_v2 p = { count, px, pv, pa };
+            struct kambr_stack_Particle_v2 p = { count, px, pv, pa };
             survivors(&p);
             if (p.count != count / 2) return 1450 + count;
         }
         /* The output at the very end too. */
         for (int count = 1; count <= 7; count++) {
             float *result = (float *)(end - 4 * count);
-            struct rake_stack_Samples_v2 in = { count, values, qualities };
-            struct rake_stack_Scaled_v2 out = { count, result };
+            struct kambr_stack_Samples_v2 in = { count, values, qualities };
+            struct kambr_stack_Scaled_v2 out = { count, result };
             scale_values(&in, &out, 1.0f);
             for (int i = 0; i < count; i++) if (result[i] != values[i] + (float)qualities[i]) return 1500 + count;
         }

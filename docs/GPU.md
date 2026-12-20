@@ -1,12 +1,12 @@
 # GPU profiles
 
-There is currently no GPU compiler, runtime or device artifact verifier for Rake - we are focusing on the CPU side and C interoperation. This design looks at warps scheduling on hardware and algorithm lane mapping, register temporary storage (if the profiling justifies it) and explicit decisions on memory and synchronisation costs determined by Rake. The first back-end is for NVIDIA PTX with ahead of time cubin verification.
+There is currently no GPU compiler, runtime or device artifact verifier for Kambr - we are focusing on the CPU side and C interoperation. This design looks at warps scheduling on hardware and algorithm lane mapping, register temporary storage (if the profiling justifies it) and explicit decisions on memory and synchronisation costs determined by Kambr. The first back-end is for NVIDIA PTX with ahead of time cubin verification.
 
 <figure class="diagram diagram-gpu-rack">
 <div class="diagram-scroll" tabindex="0" role="region" aria-label="GPU rack diagram, scroll horizontally on a narrow screen">
 <svg viewBox="0 0 680 264" role="img" aria-labelledby="gpu-rack-title gpu-rack-description">
 <title id="gpu-rack-title">A GPU rack spans a warp</title>
-<desc id="gpu-rack-description">A column maps to 32 thread lanes, and a mask disables selected lanes. Hardware schedules the warp, while Rake defines and verifies the lane mapping.</desc>
+<desc id="gpu-rack-description">A column maps to 32 thread lanes, and a mask disables selected lanes. Hardware schedules the warp, while Kambr defines and verifies the lane mapping.</desc>
 <text class="diagram-label" x="18" y="24">Proposed NVIDIA rack: 32 thread lanes</text>
 <rect class="diagram-cell diagram-cell-active" x="18" y="40" width="644" height="34" rx="4"/>
 <text class="diagram-value" x="340" y="57">Column in memory: values 0 … 31</text>
@@ -25,7 +25,7 @@ There is currently no GPU compiler, runtime or device artifact verifier for Rake
 <text class="diagram-value" x="610" y="130">lane 31</text>
 <rect class="diagram-operation" x="18" y="178" width="644" height="36" rx="4"/>
 <text class="diagram-instruction" x="340" y="196">The operation runs in each participating lane.</text>
-<text class="diagram-label" x="18" y="249">Rake checks the mapping. Hardware schedules the warp.</text>
+<text class="diagram-label" x="18" y="249">Kambr checks the mapping. Hardware schedules the warp.</text>
 </svg>
 </div>
 <figcaption>One rack spans a warp. Grey lanes illustrate a programmer-selected mask.</figcaption>
@@ -42,18 +42,18 @@ A CPU rack takes one vector register, but a GPU rack will span a specified warp,
 | Uniform | one scalar broadcast into the rack | one value shared by the warp |
 | Tine | a vector mask | a predicate for each thread |
 | Lane exchange | vector shuffle or reduction | explicit warp collective |
-| Physical registers | allocated by Rake | allocated by NVIDIA, then checked in the cubin |
-| Scheduling | Rake's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
+| Physical registers | allocated by Kambr | allocated by NVIDIA, then checked in the cubin |
+| Scheduling | Kambr's instruction sequence, executed by the CPU | NVIDIA's instruction schedule and hardware warp scheduling |
 
-While partial masks are legitimate programs, it is not possible for Rake to force a random input to have all lanes active, but it can recognize uniform versus lane-dependent control and prevent compiler-introduced serialization.
+While partial masks are legitimate programs, it is not possible for Kambr to force a random input to have all lanes active, but it can recognize uniform versus lane-dependent control and prevent compiler-introduced serialization.
 
 ## Matrix products, formats and fused regions
 
-The GPU has two kinds of arithmetic units: CUDA cores, which do normal arithmetic on one value per lane, and tensor cores, which multiply whole tiles of two matrices at once, much faster, but can do nothing else. The arithmetic of an inference workload is mostly matrix multiplication, so where you put your matrix products is what determines your speed. Rake's vectorisation rule for CPUs is carried over to these units by three tests on the compiled kernel in the GPU profiles.
+The GPU has two kinds of arithmetic units: CUDA cores, which do normal arithmetic on one value per lane, and tensor cores, which multiply whole tiles of two matrices at once, much faster, but can do nothing else. The arithmetic of an inference workload is mostly matrix multiplication, so where you put your matrix products is what determines your speed. Kambr's vectorisation rule for CPUs is carried over to these units by three tests on the compiled kernel in the GPU profiles.
 
 The tensor cores run a matrix product. If the profile can't lower a matrix product to tensor-core instructions, compilation will fail, and `slow { ... }` blocks are the explicit place to run a matrix product on the CUDA cores, e.g. too-small-to-tile convolutions.
 
-The declared number format is run as such. Tensor-core instructions each operate on different formats, from 4-bit NVFP4 to TF32, and an engine may silently promote a format it doesn't have a kernel for (e.g. run an FP8 product as BF16), or degrade from a fused attention kernel to a slower one. Rake disallows any format without an instruction in the profile. It issues a warning for any format where a narrower format at the same speed could still exactly represent all values (e.g. BF16 weights declared as TF32).
+The declared number format is run as such. Tensor-core instructions each operate on different formats, from 4-bit NVFP4 to TF32, and an engine may silently promote a format it doesn't have a kernel for (e.g. run an FP8 product as BF16), or degrade from a fused attention kernel to a slower one. Kambr disallows any format without an instruction in the profile. It issues a warning for any format where a narrower format at the same speed could still exactly represent all values (e.g. BF16 weights declared as TF32).
 
 A fused region is a single kernel. All values between operations are kept in registers and shared memory. Norms, activations, and softmax are bound more by memory bandwidth than arithmetic, so doing the unnecessary work of writing out each value to device memory, and reading it back (the eager framework way of one kernel per operation), is more expensive than the arithmetic operations themselves. The verifier checks the cubin for spills and in-region device memory accesses, and will disallow the kernel if either exists.
 
@@ -78,22 +78,22 @@ All launched warps contain 32 invocations. Pad invocations exist until the neces
 ## Compilation and final-code verification
 
 ```text
-Rake source and GPU lane contract
+Kambr source and GPU lane contract
   -> checked IR: uniformity, masks and memory effects
   -> inspectable PTX 8.7 for sm_120a
   -> pinned ptxas: ahead-of-time cubin
   -> nvdisasm and cuobjdump: instructions, control flow and resources
-  -> Rake's sm_120a artifact verifier
+  -> Kambr's sm_120a artifact verifier
   -> exact verified cubin loaded by the runtime
 ```
 
-Since the final instruction selection, physical register allocation and scheduling are left up to NVIDIA for this virtual profile, Rake verifies the final product. It examines all reachable instructions and control-flow paths, using NVIDIA's [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/), and cross-references the data and register flows with the lane, mask, memory and collective rules in the profile. It checks `STACK` and `LOCAL` counts, and rejects unknown instructions, opaque helper paths and unexplained loops. If it can't tell what's going on, it rejects the artifact. Pure regions (when specified) forbid spills, reloads, calls and hidden serial lane loops, and there are separate rules for explicit traversal and address work.
+Since the final instruction selection, physical register allocation and scheduling are left up to NVIDIA for this virtual profile, Kambr verifies the final product. It examines all reachable instructions and control-flow paths, using NVIDIA's [binary utilities](https://docs.nvidia.com/cuda/cuda-binary-utilities/), and cross-references the data and register flows with the lane, mask, memory and collective rules in the profile. It checks `STACK` and `LOCAL` counts, and rejects unknown instructions, opaque helper paths and unexplained loops. If it can't tell what's going on, it rejects the artifact. Pure regions (when specified) forbid spills, reloads, calls and hidden serial lane loops, and there are separate rules for explicit traversal and address work.
 
 ## Artifact identity and runtime boundary
 
 Verifier will tie together cubin/kernel hashes/source/profile/compiler version/PTX hash/toolchain binaries/flags/target SM/verifier version/launch ABI/parameter ABI. Runtime evidence will also contain the driver and device. Anything that changes the runtime or driver will require new compatibility checks, and new runtime evidence. The runtime won't be able to fall back to PTX JIT or recompiling with different flags, it'll just load the verified bytes.
 
-There will be a separate C ABI on the host for loading a verified artifact, and for launching a kernel with an explicit CUDA context, stream, and versioned parameter struct. Column arguments will be device addresses with count and alignment constraints. The caller will have ownership of allocations, lifetime, stream ordering and sync, and will see errors from launching. CUDA will provide the execution interface. Rake source will compile straight to PTX.
+There will be a separate C ABI on the host for loading a verified artifact, and for launching a kernel with an explicit CUDA context, stream, and versioned parameter struct. Column arguments will be device addresses with count and alignment constraints. The caller will have ownership of allocations, lifetime, stream ordering and sync, and will see errors from launching. CUDA will provide the execution interface. Kambr source will compile straight to PTX.
 
 ## Guarantees and measurements
 
@@ -115,8 +115,8 @@ The lane mapping, mask priority, tails, collectives and FP edge cases (including
 
 ## Later portable and physical profiles
 
-A later [SPIR-V](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)/Vulkan profile, such as `vulkan-subgroup32` or `vulkan-subgroup64`, would not have a large `OpTypeVector` within a single invocation, but would have a rack spanning the required [subgroup](https://docs.vulkan.org/guide/latest/subgroups.html) width. They would have their own versions of SPIR-V, Vulkan, memory model, number modes, operations and collective participation. Creating a pipeline would reject incompatible devices. The executable built by the driver is needed to check physical resource availability. Vulkan has an optional [pipeline executable properties extension](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_pipeline_executable_properties.html) that can expose this. Rake will not certify if there is insufficient final-code evidence, and associates this with the module, pipeline state, device, driver and verifier.
+A later [SPIR-V](https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html)/Vulkan profile, such as `vulkan-subgroup32` or `vulkan-subgroup64`, would not have a large `OpTypeVector` within a single invocation, but would have a rack spanning the required [subgroup](https://docs.vulkan.org/guide/latest/subgroups.html) width. They would have their own versions of SPIR-V, Vulkan, memory model, number modes, operations and collective participation. Creating a pipeline would reject incompatible devices. The executable built by the driver is needed to check physical resource availability. Vulkan has an optional [pipeline executable properties extension](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_pipeline_executable_properties.html) that can expose this. Kambr will not certify if there is insufficient final-code evidence, and associates this with the module, pipeline state, device, driver and verifier.
 
-A physical profile for an ISA that is documented well enough (such as an entry in [AMD's architecture documentation](https://gpuopen.com/amd-gpu-architecture-programming-documentation/)) would allow Rake to own selection, allocation, scheduling, as well as verification.
+A physical profile for an ISA that is documented well enough (such as an entry in [AMD's architecture documentation](https://gpuopen.com/amd-gpu-architecture-programming-documentation/)) would allow Kambr to own selection, allocation, scheduling, as well as verification.
 
-[Rake and other languages](COMPARISONS.md#gpu-execution-rake-ispc-and-bend) compares this to ISPC's gangs and Bend 2's fork–join tasks.
+[Kambr and other languages](COMPARISONS.md#gpu-execution-kambr-ispc-and-bend) compares this to ISPC's gangs and Bend 2's fork–join tasks.

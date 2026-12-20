@@ -11,8 +11,8 @@ type error = { message : string }
 
 let format_error error = error.message
 
-let compiler () = Option.value (Sys.getenv_opt "RAKE_WASM_CC") ~default:"clang"
-let disassembler () = Option.value (Sys.getenv_opt "RAKE_WASM_OBJDUMP") ~default:"llvm-objdump"
+let compiler () = Option.value (Sys.getenv_opt "KAMBR_WASM_CC") ~default:"clang"
+let disassembler () = Option.value (Sys.getenv_opt "KAMBR_WASM_OBJDUMP") ~default:"llvm-objdump"
 
 let run command =
   let channel = Unix.open_process_in (command ^ " 2>&1") in
@@ -24,15 +24,15 @@ let run command =
 let ( let* ) = Result.bind
 
 let assemble c_source =
-  let source_path = Filename.temp_file "rake-wasm-" ".c" in
-  let object_path = Filename.temp_file "rake-wasm-" ".o" in
+  let source_path = Filename.temp_file "kambr-wasm-" ".c" in
+  let object_path = Filename.temp_file "kambr-wasm-" ".o" in
   Out_channel.with_open_text source_path (fun channel -> output_string channel c_source);
   Fun.protect
     ~finally:(fun () -> Sys.remove source_path)
     (fun () ->
       let* _ =
         run
-          (Printf.sprintf "%s --target=wasm32 -msimd128 -O2 -ffreestanding -DRAKE_WASM_LINKAGE= -c %s -o %s"
+          (Printf.sprintf "%s --target=wasm32 -msimd128 -O2 -ffreestanding -DKAMBR_WASM_LINKAGE= -c %s -o %s"
              (compiler ()) (Filename.quote source_path) (Filename.quote object_path))
       in
       let bytes = In_channel.with_open_bin object_path In_channel.input_all in
@@ -134,7 +134,7 @@ let disassembled_functions ~relaxed listing =
   functions
 
 let verify ~relaxed ~functions object_bytes =
-  let object_path = Filename.temp_file "rake-wasm-verify-" ".o" in
+  let object_path = Filename.temp_file "kambr-wasm-verify-" ".o" in
   Out_channel.with_open_bin object_path (fun channel -> output_string channel object_bytes);
   Fun.protect
     ~finally:(fun () -> Sys.remove object_path)
@@ -163,28 +163,28 @@ let verify ~relaxed ~functions object_bytes =
 
 (* ─── Whole programs ────────────────────────────────────────────────── *)
 
-let extra_flags () = Option.value (Sys.getenv_opt "RAKE_WASM_CFLAGS") ~default:""
+let extra_flags () = Option.value (Sys.getenv_opt "KAMBR_WASM_CFLAGS") ~default:""
 
 (** Compile a whole program's C, with scratches given external linkage so
     each is present to verify, and the source's directory on the include
     path for its extern headers. *)
 let assemble_program ~include_dir c_source =
-  let source_path = Filename.temp_file "rake-wasm-" ".c" in
-  let object_path = Filename.temp_file "rake-wasm-" ".o" in
+  let source_path = Filename.temp_file "kambr-wasm-" ".c" in
+  let object_path = Filename.temp_file "kambr-wasm-" ".o" in
   Out_channel.with_open_text source_path (fun channel -> output_string channel c_source);
   Fun.protect
     ~finally:(fun () -> Sys.remove source_path)
     (fun () ->
       let* _ =
         run
-          (Printf.sprintf "%s --target=wasm32 -msimd128 -O2 -ffreestanding -DRAKE_WASM_LINKAGE= -I%s %s -c %s -o %s"
+          (Printf.sprintf "%s --target=wasm32 -msimd128 -O2 -ffreestanding -DKAMBR_WASM_LINKAGE= -I%s %s -c %s -o %s"
              (compiler ()) (Filename.quote include_dir) (extra_flags ()) (Filename.quote source_path) (Filename.quote object_path))
       in
       let bytes = In_channel.with_open_bin object_path In_channel.input_all in
       Sys.remove object_path;
       Ok bytes)
 
-(** Facts Rake recorded while emitting one run. *)
+(** Facts Kambr recorded while emitting one run. *)
 type run_facts = {
   loops : int;
   lane_operations : int;
@@ -223,7 +223,7 @@ let is_lane_operation name =
   is_simd name
   && (List.exists (fun suffix -> String.ends_with ~suffix name) [ "extract_lane"; "extract_lane_s"; "extract_lane_u"; "replace_lane" ])
 
-(** Scalar work a run may contain: Rake's loop counters, address formation
+(** Scalar work a run may contain: Kambr's loop counters, address formation
     and bounds checks, and its uniform scalars. *)
 let run_scalar name =
   List.mem name
@@ -233,7 +233,7 @@ let run_scalar name =
   || List.exists (fun prefix -> String.starts_with ~prefix name) [ "i32."; "i64."; "f32."; "f64." ]
      && not (List.exists (fun part -> contains name part) [ "store" ])
 
-(** Clang's substitutions for an instruction Rake selected, each the same
+(** Clang's substitutions for an instruction Kambr selected, each the same
     operation on the same racks: constants folded into a v128.const, a splat
     of a scalar load into a splatting load, and a zero-extending load for
     a lane load into a fresh rack. *)
@@ -257,7 +257,7 @@ let equivalent selected name =
         || List.mem (String.sub name 0 (String.length name - 4) ^ ".mul") selected)
   in
   let splat = List.exists (fun s -> String.ends_with ~suffix:".splat" s) selected in
-  (* Scalar float arithmetic Rake emitted, computed by clang in a vector lane. *)
+  (* Scalar float arithmetic Kambr emitted, computed by clang in a vector lane. *)
   let in_lane =
     List.exists
       (fun (vector, scalar) ->
@@ -279,7 +279,7 @@ let equivalent selected name =
   || (List.mem name [ "v128.not"; "v128.andnot"; "v128.and"; "v128.or" ] && any_of [ "v128.bitselect"; "v128.and"; "v128.or"; "v128.andnot"; "v128.not"; "v128.xor" ])
 
 let verify_program ~relaxed ~scratches ~runs object_bytes =
-  let object_path = Filename.temp_file "rake-wasm-verify-" ".o" in
+  let object_path = Filename.temp_file "kambr-wasm-verify-" ".o" in
   Out_channel.with_open_bin object_path (fun channel -> output_string channel object_bytes);
   Fun.protect
     ~finally:(fun () -> Sys.remove object_path)
@@ -324,12 +324,12 @@ let verify_program ~relaxed ~scratches ~runs object_bytes =
           with
           | Some m when contains m "relaxed" -> fail (Printf.sprintf "contains %s, a relaxed-SIMD instruction outside the wasm-simd128-relaxed profile" m)
           | Some m when String.starts_with ~prefix:"global" m ->
-              fail (Printf.sprintf "contains %s: a run keeps no C stack frame, so no rack passes through memory Rake didn't name" m)
+              fail (Printf.sprintf "contains %s: a run keeps no C stack frame, so no rack passes through memory Kambr didn't name" m)
           | Some m -> fail (Printf.sprintf "contains %s: vector code calls nothing" m)
           | None -> (
               match List.find_opt (fun m -> not (m = "call" || run_scalar m
                 || (is_simd m && (equivalent facts.selected m || List.mem m facts.alternatives))
-                (* A scalar store Rake selected: a compaction's count. *)
+                (* A scalar store Kambr selected: a compaction's count. *)
                 || ((not (is_simd m)) && List.mem m facts.selected))) mnemonics with
               | Some m -> fail (Printf.sprintf "contains %s, which none of its source operations selects" m)
               | None ->

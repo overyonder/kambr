@@ -1,22 +1,22 @@
 # Glossary
 
-Rake's language and compiler terms. The [vectors cheat sheet](VECTORS.md)
+Kambr's language and compiler terms. The [vectors cheat sheet](VECTORS.md)
 explains CPU SIMD and GPU terms, with examples of lane and memory operations.
 
-## Rake's terms
+## Kambr's terms
 
 | Term | Meaning |
 | --- | --- |
 | rack | one parallel value of the target profile, such as an `f32s`: one physical CPU vector register or WebAssembly `v128`. The GPU design maps it across a specified warp or subgroup |
 | lane | one element position in a rack: an `f32s` on AVX2 has eight |
 | uniform | one scalar shared by every lane, marked `<name>` |
-| tine | a labelled lane mask, local to a rake or defined globally as a typed predicate such as `#valid(values)` |
+| tine | a labelled lane mask, local to a comb or defined globally as a typed predicate such as `#valid(values)` |
 | gaps | the exact Boolean complement of a tine or composed mask, including lanes with NaNs that failed its comparisons |
 | through block | code that computes under a mask, with an optional `else` value for other lanes. Without `else`, only selected lanes are defined |
 | sweep | the choice of each lane's result in priority order, with masks that provably cover every lane or a final `_` |
 | scratch | a function of racks with no tines, through blocks or sweep |
-| rake | a function of racks with tines, through blocks and a sweep |
-| run | vector code over memory: traverse stacks and apply rakes or scratches to racks from their columns |
+| comb | a function of racks with tines, through blocks and a sweep |
+| run | vector code over memory: traverse stacks and apply combs or scratches to racks from their columns |
 | slow code | scalar code, marked `slow`, that holds no racks |
 | slow block | `slow { ... }`, a lexical scalar escape inside a run or slow function, optionally producing a scalar value |
 | fused binding | `\| name <\| e`, one stage of a pure fused computation |
@@ -37,10 +37,10 @@ explains CPU SIMD and GPU terms, with examples of lane and memory operations.
 | front end, back end | the front end parses and checks source, and the back end selects instructions, assigns registers and writes the program |
 | SSA | static single assignment: a representation in which each value is defined once, which makes data dependencies explicit |
 | declaration, definition | a declaration introduces a name and may give its type. A definition supplies the name's value or behaviour. A language construct can do both |
-| binding, reference | a binding associates a name with a value or other program entity, and a reference uses that name within its scope. Rake's immutable value bindings don't designate memory locations |
-| fusion | combining separate pieces of work so they can execute together, such as merging loops into one pass or forming a fused multiply-add. Rake uses fused bindings for stages of pure vector calculations |
+| binding, reference | a binding associates a name with a value or other program entity, and a reference uses that name within its scope. Kambr's immutable value bindings don't designate memory locations |
+| fusion | combining separate pieces of work so they can execute together, such as merging loops into one pass or forming a fused multiply-add. Kambr uses fused bindings for stages of pure vector calculations |
 | instruction selection | choosing the machine instructions for each operation |
-| register allocation | assigning each value to a physical register. Rake does this on its physical CPU targets. WebAssembly runtimes and the proposed NVIDIA toolchain own it on their virtual targets |
+| register allocation | assigning each value to a physical register. Kambr does this on its physical CPU targets. WebAssembly runtimes and the proposed NVIDIA toolchain own it on their virtual targets |
 | object code | encoded machine instructions and data, ready for a linker |
 | assembler | the tool that encodes textual assembly as object code |
 | LLVM | a compiler infrastructure with optimisation, instruction selection and register allocation for multiple targets |

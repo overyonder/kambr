@@ -2,8 +2,8 @@
 
     The checker ({!Tier_check}) produces this form; the interpreter
     ({!Tier_interp}) and the C emitter ({!Tier_c}) consume it. Scratches and
-    rakes keep their own pipeline (typed native SSA); a run's pure rack
-    expressions stay Rake AST here and are lowered through that same pipeline,
+    combs keep their own pipeline (typed native SSA); a run's pure rack
+    expressions stay Kambr AST here and are lowered through that same pipeline,
     so a rack operation has one implementation wherever it is written. *)
 
 type scalar = Types.scalar
@@ -149,7 +149,7 @@ type slow_func = {
   fblock : bool;  (** extracted run block: never inline; view captures use pointer/count ABI *)
 }
 
-type record_layout = Rake_struct | C_struct of string | C_union of string
+type record_layout = Kambr_struct | C_struct of string | C_union of string
 
 type record = { rname : string; rlayout : record_layout; rfields : (string * ty) list; rloc : Ast.loc }
 
@@ -221,7 +221,7 @@ type program = {
   consts : (string * ty * expr) list;
   slows : slow_func list;
   runs : run list;
-  vector_defs : Ast.def list;  (** scratches, rakes and their reusable tine predicates *)
+  vector_defs : Ast.def list;  (** scratches, combs and their reusable tine predicates *)
   used_features : Capabilities.feature list;  (** every feature the checkers admitted, in catalogue order *)
 }
 

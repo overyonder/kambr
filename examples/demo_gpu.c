@@ -1,15 +1,15 @@
 /**
- * Rake Vulkan Compute Demo
+ * Kambr Vulkan Compute Demo
  *
  * Compares ray-sphere intersection performance across:
  * - C Scalar (CPU)
  * - C SIMD AVX2 (CPU)
- * - Rake SIMD (CPU)
+ * - Kambr SIMD (CPU)
  * - Vulkan Compute (GPU)
  *
  * Build:
  *   glslc vulkan_raytracer.comp -o raytracer.spv
- *   cc -O3 -mavx2 vulkan_demo.c raytracer_rake.o -o vulkan_demo \
+ *   cc -O3 -mavx2 vulkan_demo.c raytracer_kambr.o -o vulkan_demo \
  *         -lvulkan -lm -lSDL2
  */
 
@@ -41,7 +41,7 @@ typedef struct {
     float cx, cy, cz, r;
 } Sphere;
 
-/* External Rake functions */
+/* External Kambr functions */
 extern __m256 intersect_flat(__m256 ray_ox, __m256 ray_oy, __m256 ray_oz,
                              __m256 ray_dx, __m256 ray_dy, __m256 ray_dz,
                              float sphere_cx, float sphere_cy, float sphere_cz,
@@ -168,8 +168,8 @@ void trace_simd(RayPack *rays, Sphere *spheres, int num_spheres, float *result) 
     }
 }
 
-/* Rake SIMD wrapper */
-void trace_rake(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
+/* Kambr SIMD wrapper */
+void trace_comb(RayPack *rays, Sphere *spheres, int num_spheres, float *result) {
     for (int i = 0; i < NUM_RAYS; i++) result[i] = 1e30f;
 
     for (int s = 0; s < num_spheres; s++) {
@@ -245,9 +245,9 @@ bool vulkan_init(VulkanState *vk, size_t num_rays) {
     /* Create instance */
     VkApplicationInfo app_info = {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-        .pApplicationName = "Rake Vulkan Demo",
+        .pApplicationName = "Kambr Vulkan Demo",
         .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-        .pEngineName = "Rake",
+        .pEngineName = "Kambr",
         .engineVersion = VK_MAKE_VERSION(0, 2, 0),
         .apiVersion = VK_API_VERSION_1_2
     };
@@ -732,7 +732,7 @@ int main(int argc, char *argv[]) {
 
     printf("\n");
     printf("================================================================\n");
-    printf("        Rake Raytracer - CPU SIMD vs GPU Compute Demo\n");
+    printf("        Kambr Raytracer - CPU SIMD vs GPU Compute Demo\n");
     printf("================================================================\n\n");
 
     /* Initialize SDL */
@@ -741,7 +741,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("Rake Raytracer Demo",
+    SDL_Window *window = SDL_CreateWindow("Kambr Raytracer Demo",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         WIDTH, HEIGHT, SDL_WINDOW_SHOWN);
     if (!window) {
@@ -780,12 +780,12 @@ int main(int argc, char *argv[]) {
     /* Benchmark */
     printf("Running benchmarks (10 iterations)...\n\n");
     const int BENCH_ITERS = 10;
-    double scalar_time = 0, simd_time = 0, rake_time = 0, vulkan_time = 0;
+    double scalar_time = 0, simd_time = 0, kambr_time = 0, vulkan_time = 0;
 
     /* Warmup */
     trace_scalar(&rays, spheres, NUM_SPHERES, result);
     trace_simd(&rays, spheres, NUM_SPHERES, result);
-    trace_rake(&rays, spheres, NUM_SPHERES, result);
+    trace_comb(&rays, spheres, NUM_SPHERES, result);
     if (have_vulkan) trace_vulkan(&vk, &rays, spheres, NUM_SPHERES, result);
 
     /* C Scalar */
@@ -802,12 +802,12 @@ int main(int argc, char *argv[]) {
     }
     simd_time = (get_time_ms() - start) / BENCH_ITERS;
 
-    /* Rake SIMD */
+    /* Kambr SIMD */
     start = get_time_ms();
     for (int i = 0; i < BENCH_ITERS; i++) {
-        trace_rake(&rays, spheres, NUM_SPHERES, result);
+        trace_comb(&rays, spheres, NUM_SPHERES, result);
     }
-    rake_time = (get_time_ms() - start) / BENCH_ITERS;
+    kambr_time = (get_time_ms() - start) / BENCH_ITERS;
 
     /* Vulkan */
     if (have_vulkan) {
@@ -824,7 +824,7 @@ int main(int argc, char *argv[]) {
     printf("================================================================\n");
     printf("  C Scalar:    %7.2f ms   (%.1f FPS)  baseline\n", scalar_time, 1000.0/scalar_time);
     printf("  C SIMD:      %7.2f ms   (%.1f FPS)  %.2fx speedup\n", simd_time, 1000.0/simd_time, scalar_time/simd_time);
-    printf("  Rake SIMD:   %7.2f ms   (%.1f FPS)  %.2fx speedup\n", rake_time, 1000.0/rake_time, scalar_time/rake_time);
+    printf("  Kambr SIMD:   %7.2f ms   (%.1f FPS)  %.2fx speedup\n", kambr_time, 1000.0/kambr_time, scalar_time/kambr_time);
     if (have_vulkan) {
         printf("  Vulkan GPU:  %7.2f ms   (%.1f FPS)  %.2fx speedup\n", vulkan_time, 1000.0/vulkan_time, scalar_time/vulkan_time);
     }
@@ -833,12 +833,12 @@ int main(int argc, char *argv[]) {
 
     /* Interactive visualization */
     printf("Controls:\n");
-    printf("  1 = C Scalar    2 = C SIMD    3 = Rake SIMD");
+    printf("  1 = C Scalar    2 = C SIMD    3 = Kambr SIMD");
     if (have_vulkan) printf("    4 = Vulkan GPU");
     printf("\n");
     printf("  Q = Quit\n\n");
 
-    int mode = 3; /* Start with Rake */
+    int mode = 3; /* Start with Kambr */
     bool running = true;
     float time_offset = 0.0f;
 
@@ -871,7 +871,7 @@ int main(int argc, char *argv[]) {
         switch (mode) {
             case 1: trace_scalar(&rays, animated, NUM_SPHERES, result); break;
             case 2: trace_simd(&rays, animated, NUM_SPHERES, result); break;
-            case 3: trace_rake(&rays, animated, NUM_SPHERES, result); break;
+            case 3: trace_comb(&rays, animated, NUM_SPHERES, result); break;
             case 4: if (have_vulkan) trace_vulkan(&vk, &rays, animated, NUM_SPHERES, result); break;
         }
         double frame_time = get_time_ms() - frame_start;
@@ -888,8 +888,8 @@ int main(int argc, char *argv[]) {
 
         /* Update title with FPS */
         char title[128];
-        const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Rake SIMD", "Vulkan GPU" };
-        snprintf(title, sizeof(title), "Rake Raytracer - %s - %.1f FPS (%.1f ms)",
+        const char *mode_names[] = { "C Scalar", "C SIMD (AVX2)", "Kambr SIMD", "Vulkan GPU" };
+        snprintf(title, sizeof(title), "Kambr Raytracer - %s - %.1f FPS (%.1f ms)",
                  mode_names[mode - 1], 1000.0 / frame_time, frame_time);
         SDL_SetWindowTitle(window, title);
     }

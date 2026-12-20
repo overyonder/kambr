@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Compile the same Rake program twice and compare its schedules.
+# Compile the same Kambr program twice and compare its schedules.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-rakec="${RAKEC:-$here/../../_build/default/src/bin/main.exe}"
-rakec="$(realpath "$rakec")"
+kambrc="${KAMBRC:-$here/../../_build/default/src/bin/main.exe}"
+kambrc="$(realpath "$kambrc")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp:?}"' EXIT
 
@@ -24,8 +24,8 @@ if [[ -n ${HASHR_DIR:-} ]]; then
 fi
 for flag in sha_ni ssse3 pclmulqdq bmi1; do
   if ! grep -qw "$flag" /proc/cpuinfo; then
-    if [[ ${1:-} == --check && -n ${RAKE_SDE:-} ]]; then
-      runner=("$RAKE_SDE" -tgl --)
+    if [[ ${1:-} == --check && -n ${KAMBR_SDE:-} ]]; then
+      runner=("$KAMBR_SDE" -tgl --)
       break
     fi
     echo "Hashr requires $flag on this CPU" >&2
@@ -36,8 +36,8 @@ done
 features=(--target x86-sse2 --x86-features "sha,ssse3,pclmul,bmi1")
 cd "${tmp:?}"
 for order in source balanced; do
-  "$rakec" "${features[@]}" \
-    --schedule "$order" --verify-native "$here/hashr.rk" \
+  "$kambrc" "${features[@]}" \
+    --schedule "$order" --verify-native "$here/hashr.kambr" \
     -o "$order.o"
   # Compare actual instructions up to ret. For RIP-relative
   # loads, compare the resolved address in objdump's comment.
@@ -53,7 +53,7 @@ for order in source balanced; do
     END { if (!done) exit 1 }
   ' "$order.asm" > "$order.instructions"
   LC_ALL=C sort "$order.instructions" > "$order.sorted"
-  objcopy --redefine-sym "rake_sum=$order" \
+  objcopy --redefine-sym "kambr_sum=$order" \
     --keep-global-symbol="$order" "$order.o"
 done
 cmp source.sorted balanced.sorted
@@ -65,8 +65,8 @@ ar rcs kernels.a source.o balanced.o
 if [[ ${1:-} == --check ]]; then
   # Exercise the interpreter's independent word operations
   # on the same multi-block state as the native kernel.
-  cp "$here/hashr.rk" check.rk
-  cat >> check.rk <<'RAKE'
+  cp "$here/hashr.kambr" check.kambr
+  cat >> check.kambr <<'KAMBR'
 
 slow main() -> i32:
   data: [48]u32 := [0; 48]
@@ -82,9 +82,9 @@ slow main() -> i32:
   for i from 0 up to 24:
     v <- bit_xor(rotate_bits_left(v, 11), state_words[i])
   return bitcast(i32, v)
-RAKE
-  reference="$("$rakec" --interpret --target x86-sse2 check.rk)"
-  "$rakec" "${features[@]}" --verify-native check.rk -o check.o
+KAMBR
+  reference="$("$kambrc" --interpret --target x86-sse2 check.kambr)"
+  "$kambrc" "${features[@]}" --verify-native check.kambr -o check.o
   objcopy --redefine-sym main=probe check.o
   cat > probe.c <<'C'
 #include <stdio.h>

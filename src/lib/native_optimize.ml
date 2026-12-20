@@ -121,7 +121,7 @@ let optimize_function ~profile (func : N.func) =
 
 (** A select whose arm is another select on the same condition takes that
     select's arm directly: select(c, select(c, a, b), d) is select(c, a, d),
-    and select(c, a, select(c, b, d)) is select(c, a, d). A rake's through
+    and select(c, a, select(c, b, d)) is select(c, a, d). A comb's through
     block and its sweep each select on a tine, so this removes the second. *)
 let simplify_selects (func : N.func) =
   let definitions = definitions func.body.instructions in

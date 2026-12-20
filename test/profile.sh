@@ -8,7 +8,7 @@
 #   flags        vector_flags followed by link_flags
 #   runner       command prefix that executes the binary
 # AVX-512 runs natively on AVX-512F hardware and otherwise under the Intel SDE
-# that the development shell pins as RAKE_SDE. Without either, the test fails
+# that the development shell pins as KAMBR_SDE. Without either, the test fails
 # rather than treating object verification as runtime agreement.
 use_profile() {
   compiler=gcc
@@ -22,8 +22,8 @@ use_profile() {
       lanes=16
       vector_flags=(-mavx512f -mno-avx512dq -mno-avx512bw -mno-avx512vl)
       if ! grep -qw avx512f /proc/cpuinfo; then
-        : "${RAKE_SDE:?AVX-512 runtime checks need AVX-512F hardware or the Intel SDE pinned as RAKE_SDE}"
-        runner=("${RAKE_SDE}" -skx --)
+        : "${KAMBR_SDE:?AVX-512 runtime checks need AVX-512F hardware or the Intel SDE pinned as KAMBR_SDE}"
+        runner=("${KAMBR_SDE}" -skx --)
       fi
       ;;
     aarch64-neon)
@@ -31,8 +31,8 @@ use_profile() {
       compiler=aarch64-unknown-linux-gnu-gcc
       object_copy=aarch64-unknown-linux-gnu-objcopy
       vector_flags=(-march=armv8-a)
-      link_flags=(-static -isystem "${RAKE_AARCH64_LIBC_DEV}/include"
-        -B"${RAKE_AARCH64_LIBC}/lib" -L"${RAKE_AARCH64_LIBC_STATIC}/lib")
+      link_flags=(-static -isystem "${KAMBR_AARCH64_LIBC_DEV}/include"
+        -B"${KAMBR_AARCH64_LIBC}/lib" -L"${KAMBR_AARCH64_LIBC_STATIC}/lib")
       runner=(qemu-aarch64)
       ;;
     *) echo "unknown native profile: $1" >&2; return 1 ;;

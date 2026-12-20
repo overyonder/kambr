@@ -1,5 +1,5 @@
-#ifndef RAKE_TEST_UNIONS_H
-#define RAKE_TEST_UNIONS_H
+#ifndef KAMBR_TEST_UNIONS_H
+#define KAMBR_TEST_UNIONS_H
 
 #include <stdint.h>
 
@@ -33,14 +33,14 @@ UnionInspector union_inspector(void);
 int64_t union_invoke(UnionInspector, const void *, const foreign_value_t *);
 int32_t union_abi_test(void);
 
-foreign_value_t rake_union_integer(int64_t);
-foreign_value_t rake_union_float(void);
-foreign_value_t rake_union_bytes(void);
-foreign_value_t rake_union_pair(void);
-union_envelope_t rake_union_envelope(void);
-void rake_union_mutate(foreign_value_t *);
-int64_t rake_union_call_c(void);
-int64_t rake_union_inspect(const void *, const foreign_value_t *);
-int64_t rake_union_callback(const foreign_value_t *);
+foreign_value_t kambr_union_integer(int64_t);
+foreign_value_t kambr_union_float(void);
+foreign_value_t kambr_union_bytes(void);
+foreign_value_t kambr_union_pair(void);
+union_envelope_t kambr_union_envelope(void);
+void kambr_union_mutate(foreign_value_t *);
+int64_t kambr_union_call_c(void);
+int64_t kambr_union_inspect(const void *, const foreign_value_t *);
+int64_t kambr_union_callback(const foreign_value_t *);
 
 #endif

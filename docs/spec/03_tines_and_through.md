@@ -3,11 +3,11 @@
 A tine selects lanes, a through block computes under that mask, and the
 sweep chooses the value that leaves each lane.
 
-<!-- rake-check: run 15 -->
-```rake
+<!-- kambr-check: run 15 -->
+```kambr
 tine #valid(values: f32s) means values >= <0.0>
 
-rake safe_root(values: f32s) -> f32s:
+comb safe_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
 
@@ -29,23 +29,23 @@ slow main() -> i32:
   return i32(total)
 ```
 
-A rake's body has any setup bindings, any local tines, at least one through
+A comb's body has any setup bindings, any local tines, at least one through
 block, and its final sweep, in that order. Global tines are defined outside
-the rake. Rakes compile on SSE2, AVX2, AVX-512, NEON and WebAssembly. The
+the comb. Combs compile on SSE2, AVX2, AVX-512, NEON and WebAssembly. The
 example uses `f32s`, and the development compiler also accepts `i32s` and `u32s`
 results with [the native integer operation subset](01_primitives_operations_and_targets.md#integer-racks).
-A scratch, rake or run can call one.
+A scratch, comb or run can call one.
 
 ## Tines
 
 `tine #valid(values: f32s) means values >= <0.0>` creates a named, reusable predicate with an explicit value. The operation of `#valid(values)` on an input results in a lane-wise Boolean computation. Global tines have no external values and no associated runtime mask. All arguments have types, including the uniform parameters enclosed in angle brackets and their arguments.
 
-<!-- rake-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
-```rake
+<!-- kambr-check: verify x86-sse2 x86-avx2 x86-avx512 aarch64-neon wasm-simd128 -->
+```kambr
 tine #at_least(x: f32s, <limit: f32>) means x >= <limit>
 tine #valid(x: f32s) means #at_least(x, <0.0>)
 
-rake clipped_root(values: f32s) -> f32s:
+comb clipped_root(values: f32s) -> f32s:
   through #valid(values) into rooted:
     sqrt(values)
   sweep:
@@ -55,7 +55,7 @@ rake clipped_root(values: f32s) -> f32s:
 
 Global tines can reference other global tines (including later ones in the same file), but not recursively. Argument expressions may only contain pure field and arithmetic expressions, and not ordinary function calls.
 
-A rake may also contain local tines, e.g. `tine #valid means values >= <0.0>` which refer directly to the inputs or setup bindings of that rake, and is invoked without arguments as `#valid`. Local tines may only reference earlier local tines. A predicate is a combination of comparisons and tines joined by not, and, and or.
+A comb may also contain local tines, e.g. `tine #valid means values >= <0.0>` which refer directly to the inputs or setup bindings of that comb, and is invoked without arguments as `#valid`. Local tines may only reference earlier local tines. A predicate is a combination of comparisons and tines joined by not, and, and or.
 
 `#valid(values) gaps` computes the complement of the tine, all the lanes without the tine. Parenthesis reverses the order of the mask, e.g. `(#positive or #negative) gaps`. This may seem counterintuitive as you could interpret the gaps of `x >= <0.0>` to mean `x < <0.0>`. However, the gaps function reverses the Boolean mask, not the comparison, so a NaN that does not satisfy either comparison will still be a member of the gaps.
 
@@ -67,9 +67,9 @@ The header can be a local tine, a global application or a parenthesized compound
 
 The body is any combination of lets and fused bindings, followed by an expression for the result. It may not use assignments, loops, non-intrinsic function calls, lane reduction, scan or %.
 
-The bindings declared in the body are local to it. The identifier after into is part of the enclosing rake.
+The bindings declared in the body are local to it. The identifier after into is part of the enclosing comb.
 
-Inactive lanes do not execute. They can neither produce a fault due to an invalid operand nor raise an fp exception nor have any other effect through their through body. They are simply skipped by `rakec --interpret`.
+Inactive lanes do not execute. They can neither produce a fault due to an invalid operand nor raise an fp exception nor have any other effect through their through body. They are simply skipped by `kambrc --interpret`.
 
 For vector backends, all the lanes are evaluated; thus, the operands of inactive lanes are replaced by benign values just before each operation that could possibly raise an exception, and then the results are selected:
 
@@ -85,12 +85,12 @@ Each replacement is recorded in the native IR, and the IR verifier forbids use o
 
 ## Sweeps
 
-<!-- rake-check: run 3212 -->
-```rake
+<!-- kambr-check: run 3212 -->
+```kambr
 tine #high(scores: f32s) means scores >= <90.0>
 tine #pass(scores: f32s) means scores >= <50.0>
 
-rake grade(scores: f32s) -> f32s:
+comb grade(scores: f32s) -> f32s:
   through #high(scores) into top:
     <3.0>
   through #pass(scores) into middle:
@@ -121,9 +121,9 @@ Backends realize the sweep by using vector selection. The temporary results are 
 
 The optional `else` part of a through block fills inactive lanes in its intermediate rack. The `_` part of the sweep is optional and provides a final result for each lane not selected by the earlier arms, so they have different scopes even if both are zero.
 
-<!-- rake-check: run 7 -->
-```rake
-rake safe_root(values: f32s) -> f32s:
+<!-- kambr-check: run 7 -->
+```kambr
+comb safe_root(values: f32s) -> f32s:
   tine #valid means values >= <0.0>
   through #valid else <0.0> into rooted:
     sqrt(values)

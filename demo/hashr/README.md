@@ -1,7 +1,7 @@
 # Four checksums in one pass
 
-[hashr.rk](hashr.rk) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256
-over one buffer. The whole calculation is in Rake, including the
+[hashr.kambr](hashr.kambr) computes CRC-32 (IEEE), MD5, SHA-1 and SHA-256
+over one buffer. The whole calculation is in Kambr, including the
 padding and output formatting. [The Odin driver](benchmark.odin)
 supplies the input, checks the answers and measures CPU time.
 
@@ -14,7 +14,7 @@ demo/hashr/run.sh
 
 Use a Linux x86-64 CPU with SHA, SSSE3, PCLMULQDQ and BMI1. The
 script requests those features explicitly on the four-lane
-`x86-sse2` profile. To use an installed compiler, set `RAKEC` to
+`x86-sse2` profile. To use an installed compiler, set `KAMBRC` to
 its path. To include the original Odin implementation, set
 `HASHR_DIR` to the path of a checkout named `hashr`.
 

@@ -1,7 +1,7 @@
-open Rake
+open Kambr
 
 let expect_valid source =
-  match Layout.validate ~filename:"layout-test.rk" source with
+  match Layout.validate ~filename:"layout-test.kambr" source with
   | Ok () -> ()
   | Error message -> failwith ("expected valid layout: " ^ message)
 
@@ -15,7 +15,7 @@ let contains haystack needle =
   needle_length = 0 || search 0
 
 let expect_invalid fragment source =
-  match Layout.validate ~filename:"layout-test.rk" source with
+  match Layout.validate ~filename:"layout-test.kambr" source with
   | Ok () -> failwith ("expected invalid layout containing: " ^ fragment)
   | Error message ->
       if not (contains message fragment)

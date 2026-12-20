@@ -4,21 +4,21 @@ set -euo pipefail
 
 demo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "${demo_dir}/../.." && pwd)"
-rakec="${root}/_build/default/src/bin/main.exe"
+kambrc="${root}/_build/default/src/bin/main.exe"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
 dune build --root "${root}"
 
-"${rakec}" "${demo_dir}/rake/particles_400_run.rk" >"${tmp}/run.check"
-"${rakec}" --verify-native --target x86-avx2 \
-  -o "${tmp}/advance-rack.o" "${demo_dir}/rake/advance_rack.rk"
+"${kambrc}" "${demo_dir}/kambr/particles_400_run.kambr" >"${tmp}/run.check"
+"${kambrc}" --verify-native --target x86-avx2 \
+  -o "${tmp}/advance-rack.o" "${demo_dir}/kambr/advance_rack.kambr"
 
 for rejected in reject_sin reject_register_pressure; do
-  if "${rakec}" --verify-native --target x86-avx2 \
-      -o "${tmp}/${rejected}.o" "${demo_dir}/rake/${rejected}.rk" \
+  if "${kambrc}" --verify-native --target x86-avx2 \
+      -o "${tmp}/${rejected}.o" "${demo_dir}/kambr/${rejected}.kambr" \
       >"${tmp}/${rejected}.stdout" 2>"${tmp}/${rejected}.stderr"; then
-    echo "Rake unexpectedly accepted ${rejected}.rk" >&2
+    echo "Kambr unexpectedly accepted ${rejected}.kambr" >&2
     exit 1
   fi
   test ! -e "${tmp}/${rejected}.o"

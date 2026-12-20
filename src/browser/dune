@@ -1,6 +1,6 @@
 (executable
  (name playground)
  (modes js)
- (libraries rake js_of_ocaml)
+ (libraries kambr js_of_ocaml)
  (preprocess
   (pps js_of_ocaml-ppx)))

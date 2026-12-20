@@ -25,8 +25,8 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/rake-opam-ci
-          sudo apparmor_parser --replace /etc/apparmor.d/rake-opam-ci
+          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/kambr-opam-ci
+          sudo apparmor_parser --replace /etc/apparmor.d/kambr-opam-ci
       - uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3
         with:
           ocaml-compiler: ${{ matrix.ocaml }}
@@ -41,17 +41,17 @@ jobs:
           done
           opam exec -- bash "$OPAMROOT/opam-init/hooks/sandbox.sh" build true
       - run: opam install . --deps-only --with-test --with-doc
-      - run: opam lint rake.opam
+      - run: opam lint kambr.opam
       - name: Install with the package's declared tests and documentation
         env:
-          RAKE_X86_AS: /nonexistent-rake-assembler
-          RAKE_X86_OBJDUMP: /nonexistent-rake-disassembler
-          RAKE_AARCH64_AS: /nonexistent-rake-assembler
-          RAKE_AARCH64_OBJDUMP: /nonexistent-rake-disassembler
-          RAKE_WASM_CC: /nonexistent-rake-compiler
-          RAKE_WASM_OBJDUMP: /nonexistent-rake-disassembler
+          KAMBR_X86_AS: /nonexistent-kambr-assembler
+          KAMBR_X86_OBJDUMP: /nonexistent-kambr-disassembler
+          KAMBR_AARCH64_AS: /nonexistent-kambr-assembler
+          KAMBR_AARCH64_OBJDUMP: /nonexistent-kambr-disassembler
+          KAMBR_WASM_CC: /nonexistent-kambr-compiler
+          KAMBR_WASM_OBJDUMP: /nonexistent-kambr-disassembler
         run: opam install . --with-test --with-doc
-      - run: opam exec -- rakec --version
+      - run: opam exec -- kambrc --version
 
   lower-bounds:
     name: opam / minimum dependencies / OCaml ${{ matrix.ocaml }}
@@ -67,18 +67,18 @@ jobs:
       OPAMUPGRADECRITERIA: "+removed,+count[version-lag,solution]"
       OPAMPRECISETRACKING: "1"
       OPAMERRLOGLEN: "0"
-      RAKE_X86_AS: /nonexistent-rake-assembler
-      RAKE_X86_OBJDUMP: /nonexistent-rake-disassembler
-      RAKE_AARCH64_AS: /nonexistent-rake-assembler
-      RAKE_AARCH64_OBJDUMP: /nonexistent-rake-disassembler
-      RAKE_WASM_CC: /nonexistent-rake-compiler
-      RAKE_WASM_OBJDUMP: /nonexistent-rake-disassembler
+      KAMBR_X86_AS: /nonexistent-kambr-assembler
+      KAMBR_X86_OBJDUMP: /nonexistent-kambr-disassembler
+      KAMBR_AARCH64_AS: /nonexistent-kambr-assembler
+      KAMBR_AARCH64_OBJDUMP: /nonexistent-kambr-disassembler
+      KAMBR_WASM_CC: /nonexistent-kambr-compiler
+      KAMBR_WASM_OBJDUMP: /nonexistent-kambr-disassembler
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Allow opam's sandbox namespaces on Ubuntu
         run: |
-          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/rake-opam-ci
-          sudo apparmor_parser --replace /etc/apparmor.d/rake-opam-ci
+          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/kambr-opam-ci
+          sudo apparmor_parser --replace /etc/apparmor.d/kambr-opam-ci
       - uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3
         with:
           ocaml-compiler: ${{ matrix.ocaml }}
@@ -93,7 +93,7 @@ jobs:
       - name: Install the oldest compatible dependency solution
         run: opam install . --solver=builtin-0install --with-test --with-doc
       - run: opam list --installed
-      - run: opam exec -- rakec --version
+      - run: opam exec -- kambrc --version
 
   objects:
     name: GNU ELF and WebAssembly object integration
@@ -103,8 +103,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Allow opam's sandbox namespaces on Ubuntu
         run: |
-          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/rake-opam-ci
-          sudo apparmor_parser --replace /etc/apparmor.d/rake-opam-ci
+          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/kambr-opam-ci
+          sudo apparmor_parser --replace /etc/apparmor.d/kambr-opam-ci
       - uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3
         with:
           ocaml-compiler: "5.4"
@@ -125,13 +125,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      RAKE_BUILD_JOBS: "2"
+      KAMBR_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          repository: rakelang/tree-sitter-rake
-          ref: 04dd3661fcc298e6535066017e4c2cdef43cb668 # stack-run grammar
+          repository: ${{ github.repository_owner }}/tree-sitter-kambr
+          ref: ec7c59fd62a02d029db109e65441d713089f7441 # Kambr grammar
           path: .grammar
       - uses: cachix/install-nix-action@v31
         with:
@@ -144,7 +144,7 @@ jobs:
       - name: Run the canonical compiler gate with the locked toolchain
         shell: bash
         run: |
-          export TREE_SITTER_RAKE_DIR="$PWD/.grammar"
+          export TREE_SITTER_KAMBR_DIR="$PWD/.grammar"
           nix develop --command bash tools/release_gate.sh --compiler-only
 
   grammar:
@@ -155,13 +155,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          repository: rakelang/tree-sitter-rake
-          ref: 04dd3661fcc298e6535066017e4c2cdef43cb668 # stack-run grammar
+          repository: ${{ github.repository_owner }}/tree-sitter-kambr
+          ref: ec7c59fd62a02d029db109e65441d713089f7441 # Kambr grammar
           path: .grammar
       - name: Allow opam's sandbox namespaces on Ubuntu
         run: |
-          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/rake-opam-ci
-          sudo apparmor_parser --replace /etc/apparmor.d/rake-opam-ci
+          sudo install -m 644 .github/opam.apparmor /etc/apparmor.d/kambr-opam-ci
+          sudo apparmor_parser --replace /etc/apparmor.d/kambr-opam-ci
       - uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7
         with:
           ocaml-compiler: "5.4"
@@ -182,8 +182,8 @@ jobs:
       - run: npm test --prefix .grammar
       - name: Compare both parsers on the compiler fixtures
         run: |
-          RAKEC="$(opam exec -- which rakec)"
-          export RAKEC
-          export TREE_SITTER_RAKE_DIR="$PWD/.grammar"
+          KAMBRC="$(opam exec -- which kambrc)"
+          export KAMBRC
+          export TREE_SITTER_KAMBR_DIR="$PWD/.grammar"
           export TREE_SITTER_BIN="$PWD/.grammar/node_modules/.bin/tree-sitter"
           bash test/parser_differential.sh

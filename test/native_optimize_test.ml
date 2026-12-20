@@ -1,4 +1,4 @@
-open Rake.Native_ir
+open Kambr.Native_ir
 
 let instruction ?(provenance = source) result op =
   { result; op; provenance; loc = unknown_location }
@@ -17,10 +17,10 @@ let function_with instructions result =
   }
 
 let expect_optimized func =
-  match Rake.Native_optimize.optimize ~profile:Rake.Target.X86_avx2 [ func ] with
+  match Kambr.Native_optimize.optimize ~profile:Kambr.Target.X86_avx2 [ func ] with
   | Ok [ optimized ] -> optimized
   | Ok _ -> failwith "optimizer changed the function count"
-  | Error errors -> failwith (Rake.Native_optimize.format_error errors)
+  | Error errors -> failwith (Kambr.Native_optimize.format_error errors)
 
 let () =
   let named_chain =

@@ -6,9 +6,9 @@ Objects were built independently so that only the intrinsic translation units
 enable their required ISA.
 
 Consequently the advance kernels retain separate multiply and add rounding.
-They express the same formula as the Rake example but do not promise the same
+They express the same formula as the Kambr example but do not promise the same
 bits for inputs that distinguish separate rounding from FMA. Enabling
-contraction or writing `_mm256_fmadd_ps` would be a different C variant; Rake's
+contraction or writing `_mm256_fmadd_ps` would be a different C variant; Kambr's
 ordinary fused-flow source selects that FMA automatically.
 
 ```sh
@@ -26,7 +26,7 @@ The inspected compilers were Clang 21.1.8 and GCC 15.2.0 on x86-64.
 The canonical advance kernels permit `output_x` to exactly alias either
 `position_x` or `velocity_x`; otherwise all arrays must be disjoint. Partial
 overlap is outside the contract. The explicit SIMD implementations load both
-input vectors before storing each output vector, matching Rake's chunk
+input vectors before storing each output vector, matching Kambr's chunk
 load-before-store semantics. `selftest.c` exercises disjoint output and both
 exact-alias cases for every count from 0 through 417.
 
@@ -41,7 +41,7 @@ eliminate the nine identical `a + b` operations into one `vaddps`. They then
 use that result repeatedly in the required left-associated additions. Neither
 compiler spills or recomputes `a + b`, and neither reassociates the additions
 under these strict flags. This is legal C optimization, but means that the C
-compiler silently changes the source-level live-rack structure which Rake uses
+compiler silently changes the source-level live-rack structure which Kambr uses
 as a checked contract.
 
 ## Unsupported vector operation
@@ -49,7 +49,7 @@ as a checked contract.
 For `sin_array_scalar`, both compilers accept the ordinary loop and emit scalar
 calls to `sinf`. Clang unrolls the loop four times but still makes four scalar
 calls; GCC emits one scalar call per loop iteration. Neither emits packed SIMD
-arithmetic. Rake's corresponding example rejects the unsupported rack-level
+arithmetic. Kambr's corresponding example rejects the unsupported rack-level
 operation instead of accepting a scalar fallback.
 
 ## Secondary pressure stress

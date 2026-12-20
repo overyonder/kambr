@@ -1,7 +1,7 @@
 (** Executable semantics of whole programs: slow code and runs.
 
     This interpreter defines what a program means independently of the C
-    Rake emits. Slow values follow C's layout rules only where C owns them
+    Kambr emits. Slow values follow C's layout rules only where C owns them
     (extern records); otherwise records and arrays are values, copied when
     bound or assigned, and views and pointers alias the storage they name.
     Integer [+ - *], [/] and [%], checked conversions and checked indexing
@@ -263,7 +263,7 @@ let rec eval env (e : expr) : value =
           let f =
             match name with
             | "sqrt" -> Float.sqrt | "floor" -> Float.floor | "ceil" -> Float.ceil | "abs" -> Float.abs
-            | "exp" -> Rake_math.exp | "log" -> Rake_math.log | "log2" -> Rake_math.log2 | "tanh" -> Rake_math.tanh
+            | "exp" -> Kambr_math.exp | "log" -> Kambr_math.log | "log2" -> Kambr_math.log2 | "tanh" -> Kambr_math.tanh
             | _ -> trap loc "math %s" name
           in
           float_value s (f x)
@@ -400,7 +400,7 @@ and place env (e : expr) : (unit -> value) * (value -> unit) =
         | _ -> trap loc "index of a non-array"
       in
       if checked && (i < 0 || i >= count) then trap loc "index %d outside %d elements" i count;
-      if at < 0 || at >= Array.length store then trap loc "unchecked index %d outside its storage: outside Rake's defined semantics" i;
+      if at < 0 || at >= Array.length store then trap loc "unchecked index %d outside its storage: outside Kambr's defined semantics" i;
       ((fun () -> store.(at)), fun v -> assign_storage_value store at v)
   | _ -> trap loc "not a location"
 
@@ -508,7 +508,7 @@ and vector_call env loc name args =
   | None ->
       (* A scratch with uniform parameters. *)
       let def =
-        List.find (fun (d : Ast.def) -> match d.v with DScratch (n, _, _, _) | DRake (n, _, _, _, _, _, _) -> n = name | _ -> false)
+        List.find (fun (d : Ast.def) -> match d.v with DScratch (n, _, _, _) | DComb (n, _, _, _, _, _, _) -> n = name | _ -> false)
           env.machine.program.vector_defs
       in
       R.definitions := env.machine.program.vector_defs;
@@ -516,7 +516,7 @@ and vector_call env loc name args =
       let result =
         match def.v with
         | DScratch _ -> R.eval_scratch ~lanes:(f32_lanes env.machine) def values
-        | _ -> R.eval_rake ~lanes:(f32_lanes env.machine) def values
+        | _ -> R.eval_comb ~lanes:(f32_lanes env.machine) def values
       in
       (match result with
        | Ok v -> of_reference_scalar loc v
@@ -642,7 +642,7 @@ and exec_rstmt renv ~tail (s : rstmt) =
       let v = view_of view and i = Int64.to_int (as_int loc (eval renv index)) in
       let n = rack_lanes renv.machine element in
       if checked && (i < 0 || i + n > v.count) then trap loc "rack load [%d, %d) outside %d elements" i (i + n) v.count;
-      if v.start + i < 0 || v.start + i + n > Array.length v.store then trap loc "unchecked load outside its storage: outside Rake's defined semantics";
+      if v.start + i < 0 || v.start + i + n > Array.length v.store then trap loc "unchecked load outside its storage: outside Kambr's defined semantics";
       set name (VRack (rack_of_elements element (Array.sub v.store (v.start + i) n)))
   | R_gather (name, element, view, indices, checked) ->
       let v = view_of view in
@@ -760,7 +760,7 @@ let machine ?(externs = Hashtbl.create 1) ?(trace = fun _ -> ()) ?(profile = Tar
     (program : program) =
   List.iter (fun record -> match record.rlayout with
     | C_union _ -> trap record.rloc "C union %s requires compiled C layout; union storage is unavailable in the interpreter" record.rname
-    | Rake_struct | C_struct _ -> ()) program.records;
+    | Kambr_struct | C_struct _ -> ()) program.records;
   let m = { program; profile; globals = Hashtbl.create 16; externs; trace } in
   let env = { machine = m; vars = Hashtbl.create 1 } in
   List.iter (fun (name, _, value) -> Hashtbl.replace m.globals name [| eval env value |]) program.consts;

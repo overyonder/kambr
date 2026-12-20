@@ -1,12 +1,16 @@
 # Changelog
 
-A Rake version identifies one compiler, Tree-sitter grammar, documentation set and
+A Kambr version identifies one compiler, Tree-sitter grammar, documentation set and
 website. Releases before 1.0 may still change the source language and the binary
 boundaries between versions. A design in the documentation gets a version
 only when the compiler implements it and the tests cover it.
 
-## Unreleased
+## 0.8.0
 
+- Rake is now Kambr. Rename `.rk` files to `.kambr`, replace the `rake`
+  declaration keyword with `comb` and call `kambrc` instead of `rakec`.
+  Update build scripts from `RAKE_*` to `KAMBR_*` and `RAKEC` to `KAMBRC`.
+  Editors now use `tree-sitter-kambr` and the `kambr` file type.
 - Counted x86 view runs keep independent scalar and SIMD instructions
   in the same loop. `--schedule source` shows the order before merging.
 - The 128-bit x86 profile can use SHA, SSSE3 and carryless multiplication
@@ -31,12 +35,12 @@ only when the compiler implements it and the tests cover it.
 - Building stack runs prints a kernel report on standard error, with each
   run's domain, columns, selection method and tail transfers. `--no-report`
   omits it.
-- Stack descriptors are `struct rake_stack_P_v2`: an `int64_t count` followed
+- Stack descriptors are `struct kambr_stack_P_v2`: an `int64_t count` followed
   by the column pointers. The result's descriptor is writable, and a
   compaction writes its count there.
-- `rakec --print-capabilities` reports each feature on every profile as
+- `kambrc --print-capabilities` reports each feature on every profile as
   compiled, compiled in part or unavailable, with the reason
-  (`rake-capabilities-v3`). A profile rejects source using an unsupported
+  (`kambr-capabilities-v3`). A profile rejects source using an unsupported
   feature, such as explicit `fma` on SSE2 and WebAssembly, in kernels, slow
   code and runs alike.
 - Run expressions under `wasm-simd128-relaxed` lower with that profile, and

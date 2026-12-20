@@ -1,7 +1,7 @@
-(** Rake abstract syntax tree
+(** Kambr abstract syntax tree
 
     Core design: Tines declare masks, Through executes under masks,
-    Sweep collects results. Data "rakes through" tine patterns.
+    Sweep collects results. Each tine masks a set of lanes.
 *)
 
 (** Source location for error reporting *)
@@ -338,8 +338,8 @@ and def_kind =
   (* Function definitions *)
   | DScratch of ident * param list * result_spec * stmt list
       (** scratch name(parameters) -> type: body return expression *)
-  | DRake of ident * param list * result_spec * stmt list * tine list * through list * sweep
-      (** rake name params -> result: setup tines through* sweep *)
+  | DComb of ident * param list * result_spec * stmt list * tine list * through list * sweep
+      (** comb name params -> result: setup tines through* sweep *)
   | DTine of ident * param list * predicate
       (** tine #name(typed parameters) means predicate *)
   | DRun of ident * param list * result_spec * stmt list
