@@ -1085,11 +1085,15 @@ let rec normalise renv (e : Ast.expr) : Ast.expr =
       if List.length args <> arity + List.length limits then
         fail loc "%s takes %d u32s racks and %d constant controls"
           name arity (List.length limits);
+      let racks, immediates =
+        if limits = [] then args, []
+        else List.filteri (fun i _ -> i < arity) args,
+             List.filteri (fun i _ -> i >= arity) args in
       let controls = List.map2 (fun limit arg ->
         let n = constant_int renv arg name in
         if n < 0L || n > Int64.of_int limit then
           fail arg.loc "%s control must be in 0..%d" name limit;
-        Int64.to_int n) limits (List.drop arity args) in
+        Int64.to_int n) limits immediates in
       let ty = Rack Types.SUint in
       let operands = List.map (fun arg ->
         let x = normalise renv arg in
@@ -1100,7 +1104,7 @@ let rec normalise renv (e : Ast.expr) : Ast.expr =
             let n = fresh renv.env "operand" in
             emit renv loc (R_pure (n, ty, x, false));
             renv_bind_rack renv n ty;
-            n) (List.take arity args) in
+            n) racks in
       let n = fresh renv.env "words" in
       emit renv loc (R_words (n, Word_group.select op controls, operands));
       renv_bind_rack renv n ty;
