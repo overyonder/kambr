@@ -65,8 +65,8 @@ let emit ~profile ~features ~order ~forward buffer (run : Tier_ir.run) =
      Register zero is the implicit SHA operand and the scratch
      for cycles of simultaneous assignments at the back edge. *)
   let gprs =
-    let args = List.drop parameters
-      (Array.to_list Target.x86_arguments) in
+    let free = Array.length Target.x86_arguments - parameters in
+    let args = List.init free (fun i -> Target.x86_arguments.(parameters + i)) in
     List.map dword ("rax" :: args @ Target.x86_callee_saved) in
   let vectors = List.init (Target.x86_register_count profile - 1)
     (fun i -> vector (1 + i)) in
