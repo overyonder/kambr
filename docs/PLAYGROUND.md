@@ -1,6 +1,6 @@
 # The Kambr playground
 
-[Run and edit the examples in your browser](https://kambr.over-yonder.tech/docs/playground/). Choose a target to see how Kambr compiles the same code for WebAssembly, x86 or Arm.
+[Run and edit the examples in your browser](https://kambr-lang.org/docs/playground/). Choose a target to see how Kambr compiles the same code for WebAssembly, x86 or Arm.
 
 ## Tabs and targets
 

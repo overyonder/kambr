@@ -1,8 +1,8 @@
-# [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr.over-yonder.tech/)
+# [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr-lang.org/)
 
 **Kambr** is a language and compiler that does for speed what Rust does for safety. It guarantees that vector operations compile to SIMD instructions or the build fails. You mark scalar code with [`slow`](docs/spec/08_slow_tier.md#slow-blocks).
 
-[Try Kambr in your browser](https://kambr.over-yonder.tech/docs/playground/) or [build the compiler](#using-the-compiler).
+[Try Kambr in your browser](https://kambr-lang.org/docs/playground/) or [build the compiler](#using-the-compiler).
 
 A rack holds one vector register on a CPU or one `v128` value in WebAssembly. If your target can’t perform a rack operation, Kambr rejects it at compile time.
 
@@ -48,7 +48,7 @@ The [operation reference](docs/spec/01_primitives_operations_and_targets.md) lis
 
 ## Mixing scalar and vector code
 
-In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can interleave independent scalar and vector instructions. [Hashr](https://github.com/overyonder/hashr) uses this schedule on supported x86-64 CPUs to compute four checksums while [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files. [Compare the schedules](https://kambr.over-yonder.tech/docs/playground/#lesson-13) or [run the benchmark](demo/hashr/README.md).
+In [counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs), Kambr can interleave independent scalar and vector instructions. [Hashr](https://github.com/overyonder/hashr) uses this schedule on supported x86-64 CPUs to compute four checksums while [Archivist](https://archivist.over-yonder.tech/?utm_source=github&utm_medium=organic-social&utm_campaign=archivist-tools&utm_content=kambr-readme) unpacks game files. [Compare the schedules](https://kambr-lang.org/docs/playground/#lesson-13) or [run the benchmark](demo/hashr/README.md).
 
 To process an array of records, define a `pack` and store each field in its own column in a `stack`. A `run` processes the columns in racks and handles the last partial rack. The scalar `main` function owns the data and calls the vector code.
 

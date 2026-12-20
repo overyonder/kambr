@@ -44,7 +44,7 @@
             menhir
             ppx_deriving
 
-            # Browser build of the compiler used by kambr.over-yonder.tech/playground.
+            # Browser build of the compiler used by kambr-lang.org/docs/playground/.
             js_of_ocaml
             js_of_ocaml-compiler
             js_of_ocaml-ppx
