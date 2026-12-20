@@ -10,8 +10,8 @@
  (authors "Kieran Hannigan")
  (license LicenseRef-MIT-SLOP)
  (homepage "https://kambr.over-yonder.tech")
- (bug_reports "https://github.com/rakelang/kambr/issues")
- (source (github rakelang/kambr))
+ (bug_reports "https://github.com/overyonder/kambr/issues")
+ (source (github overyonder/kambr))
  (synopsis "Kambr: A vector-first language for predictable SIMD")
  (description "Kambr makes predicated SIMD execution a first-class language construct.
 Tines mark the lanes that take part in each calculation. A sweep selects the result

@@ -79,14 +79,21 @@ expect_literal "${tree_sitter_root}/pyproject.toml" "version = \"${grammar_versi
 expect_literal "${tree_sitter_root}/CMakeLists.txt" "set(KAMBR_PACKAGE_VERSION \"${grammar_version}\")"
 expect_literal "${tree_sitter_root}/Makefile" "VERSION := ${grammar_version}"
 expect_literal "${tree_sitter_root}/package.json" \
-  "https://github.com/rakelang/tree-sitter-kambr.git"
+  "https://github.com/overyonder/tree-sitter-kambr.git"
 expect_literal "${tree_sitter_root}/tree-sitter.json" \
-  "https://github.com/rakelang/tree-sitter-kambr"
+  "https://github.com/overyonder/tree-sitter-kambr"
+
+for manifest in Cargo.toml pyproject.toml; do
+  expect_literal "${tree_sitter_root}/${manifest}" "https://github.com/overyonder/tree-sitter-kambr"
+done
+expect_literal "${tree_sitter_root}/go.mod" "module github.com/overyonder/tree-sitter-kambr"
+expect_literal "${project_root}/dune-project" "(source (github overyonder/kambr))"
+expect_literal "${project_root}/kambr.opam" "https://github.com/overyonder/kambr.git"
 
 repositories=("${project_root}" "${tree_sitter_root}")
 if "$check_website"; then
   expect_literal "${website_root}/public/index.html" "Kambr ${version}."
-  expect_literal "${website_root}/public/index.html" "https://github.com/rakelang/kambr"
+  expect_literal "${website_root}/public/index.html" "https://github.com/overyonder/kambr"
   repositories+=("${website_root}")
 fi
 
@@ -94,7 +101,7 @@ for repo in "${repositories[@]}"; do
   git -C "${repo}" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
     || fail "expected a Git working tree at ${repo}"
   expect_absent_maintained "${repo}" \
-    'github\.com/(KaiStarkk|kaistarkk|overyonderstudios|over-yonder-tech)/(kambr|tree-sitter-kambr|kambr-site)'
+    'github\.com/(KaiStarkk|kaistarkk|overyonderstudios|over-yonder-tech|rakelang)/(kambr|tree-sitter-kambr|kambr-site)'
 done
 
 if test -x "${project_root}/_build/default/src/bin/main.exe"; then

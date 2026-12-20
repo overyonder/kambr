@@ -249,7 +249,7 @@ possible traps, branches, transfers between register classes and
 fused boundaries end a window. The compiler assumes no separation
 between two views, even when their parameter names differ.
 
-`--schedule source` skips the merge. The [Hashr benchmark](https://github.com/rakelang/kambr/tree/main/demo/hashr)
+`--schedule source` skips the merge. The [Hashr benchmark](https://github.com/overyonder/kambr/tree/main/demo/hashr)
 compares the instructions in the two objects before timing them.
 
 ## Object verification

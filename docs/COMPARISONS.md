@@ -87,7 +87,7 @@ MD5 step depends on the last. The SHA instructions have their own
 chain of dependencies. While the CPU waits for the next MD5 input,
 it can work on SHA.
 
-In [the Kambr implementation](https://github.com/rakelang/kambr/tree/main/demo/hashr),
+In [the Kambr implementation](https://github.com/overyonder/kambr/tree/main/demo/hashr),
 MD5 runs inside a `slow` block. The [x86 scheduler](BACKEND.md#scheduling-x86-view-runs)
 mixes that scalar work with independent SIMD instructions. Switching
 from source order to interleaving cut CPU time by **22%**. The two
@@ -142,4 +142,4 @@ These are median elapsed times over 21 runs on the same Ryzen,
 including allocation of the results and excluding file I/O and
 validation. We used [Rezo Bolkvadze's Mk code](https://pastebin.com/8mRh8GDp)
 and the benchmark's C, Odin, Rust and Zig distance functions.
-[Run the comparison](https://github.com/rakelang/kambr/tree/main/demo/levenshtein).
+[Run the comparison](https://github.com/overyonder/kambr/tree/main/demo/levenshtein).

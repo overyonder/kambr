@@ -1,15 +1,15 @@
 source_parent	1e5087dbf326a4b96f68854df9676afeb1949441
-fa47ff9d312bba8a63cf8ea9b73bbacd3d4977d829fd6f9a391553dc8e0150f9  /home/user/code/github.com/rakelang/rake/_build/default/src/bin/main.exe
-8e436053f9daf8adcbb439e7969ef6e58bda498bedd331274f9b5861675e134c  /home/user/code/github.com/rakelang/rake/demo/safe-root/compare.c
-c88e0be15fe2d72cbbe4ab0c99230c2cd9dce30ca8ab66ae84339dc578222742  /home/user/code/github.com/rakelang/rake/demo/safe-root/safe_root.c
-b4e44125e1fb5f2083ab712cd6a729cb9db8dd46b6172adec47f2c5722f83110  /home/user/code/github.com/rakelang/rake/demo/safe-root/safe_root_avx2.c
-adff84669f1d117c36de0a5a72566d9e85a005643a574bd38b4cef75d270957a  /home/user/code/github.com/rakelang/rake/demo/safe-root/safe_root.rk
-ab0e687479c281be31abb9440cd7b6eebf7f56ccea43850e42db2c3405ebd6c4  /home/user/code/github.com/rakelang/rake/demo/safe-root/run.sh
-e01ea1fa84be2a4d5cff9d873dbb82a8a55465e94ec8494b9b9361ec85821861  /home/user/code/github.com/rakelang/rake/.build/safe-root/compare
-3956c411b7bb1840ff3671eaf42ee7d0c8a7e34d560c376862d39170b82cfc0c  /home/user/code/github.com/rakelang/rake/.build/safe-root/c.o
-e454c09816ae7c44e7dabf69431f77a3dea6d27d025620af23e3127bf78e08c6  /home/user/code/github.com/rakelang/rake/.build/safe-root/c-scalar.o
-800b36879b024f9c549e3357c9cb895f25c2e27149606ef693e0e0869fe58e29  /home/user/code/github.com/rakelang/rake/.build/safe-root/c-intrinsics.o
-c23dc45a59eeb40cba068d117f92259d70b25a8ed67f664cbc5919f281e57694  /home/user/code/github.com/rakelang/rake/.build/safe-root/safe_root.o
+fa47ff9d312bba8a63cf8ea9b73bbacd3d4977d829fd6f9a391553dc8e0150f9  _build/default/src/bin/main.exe
+8e436053f9daf8adcbb439e7969ef6e58bda498bedd331274f9b5861675e134c  demo/safe-root/compare.c
+c88e0be15fe2d72cbbe4ab0c99230c2cd9dce30ca8ab66ae84339dc578222742  demo/safe-root/safe_root.c
+b4e44125e1fb5f2083ab712cd6a729cb9db8dd46b6172adec47f2c5722f83110  demo/safe-root/safe_root_avx2.c
+adff84669f1d117c36de0a5a72566d9e85a005643a574bd38b4cef75d270957a  demo/safe-root/safe_root.rk
+ab0e687479c281be31abb9440cd7b6eebf7f56ccea43850e42db2c3405ebd6c4  demo/safe-root/run.sh
+e01ea1fa84be2a4d5cff9d873dbb82a8a55465e94ec8494b9b9361ec85821861  .build/safe-root/compare
+3956c411b7bb1840ff3671eaf42ee7d0c8a7e34d560c376862d39170b82cfc0c  .build/safe-root/c.o
+e454c09816ae7c44e7dabf69431f77a3dea6d27d025620af23e3127bf78e08c6  .build/safe-root/c-scalar.o
+800b36879b024f9c549e3357c9cb895f25c2e27149606ef693e0e0869fe58e29  .build/safe-root/c-intrinsics.o
+c23dc45a59eeb40cba068d117f92259d70b25a8ed67f664cbc5919f281e57694  .build/safe-root/safe_root.o
 c_compiler	gcc (GCC) 14.3.0
 c_flags	-std=gnu11 -O3 -mavx2 -ffp-contract=off -fno-fast-math -fno-math-errno -Wall -Wextra -Werror
 scalar_extra_flags	-fno-tree-vectorize -Dsafe_root_c=safe_root_c_scalar
