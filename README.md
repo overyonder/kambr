@@ -1,4 +1,4 @@
-# [![Kambr · Eight lanes computing square roots](.github/kambr.svg)](https://kambr.over-yonder.tech/)
+# [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr.over-yonder.tech/)
 
 Kambr is a programming language for SIMD kernels. Its values are racks, one
 vector register each on a physical CPU target and one `v128` value in the
