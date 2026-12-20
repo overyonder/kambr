@@ -169,6 +169,7 @@ type rstmt = { r : rkind; rloc : Ast.loc }
 and rkind =
   | R_uniform of string * expr  (** let <x: T> = e, a uniform scalar *)
   | R_slow of expr  (** a discarded slow block result *)
+  | R_words of string * Word_group.t * string list
   | R_pure of string * ty * Ast.expr * bool
       (** a pure rack, mask or uniform-scalar result of rack operations; its
           free names are racks, masks and uniform scalars bound earlier *)
@@ -295,6 +296,11 @@ and string_of_rstmt indent (st : rstmt) =
   match st.r with
   | R_uniform (n, e) -> Printf.sprintf "%suniform %s : %s = %s\n" pad n (string_of_ty e.ty) (string_of_expr e)
   | R_slow e -> Printf.sprintf "%sslow %s\n" pad (string_of_expr e)
+  | R_words (n, op, args) ->
+      let controls = List.map (Printf.sprintf "<%d>")
+        (Word_group.controls op) in
+      Printf.sprintf "%swords %s = %s(%s)\n" pad n
+        (Word_group.name op) (String.concat ", " (args @ controls))
   | R_pure (n, ty, e, fused) -> Printf.sprintf "%s%s %s : %s = %s\n" pad (if fused then "fused" else "pure") n (string_of_ty ty) (string_of_ast e)
   | R_load (n, el, v, i, c) -> Printf.sprintf "%sload %s : %s = %s[%s%s]\n" pad n (string_of_ty (Rack el)) (string_of_expr v) (if c then "" else "unchecked ") (string_of_expr i)
   | R_gather (n, el, v, i, c) -> Printf.sprintf "%sgather %s : %s = %s[%s%s]\n" pad n (string_of_ty (Rack el)) (string_of_expr v) (if c then "" else "unchecked ") i

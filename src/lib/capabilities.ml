@@ -235,15 +235,18 @@ let profile_exceptions =
     ( Expr_fma,
       Target.[ X86_sse2; Wasm_simd128; Wasm_simd128_relaxed ],
       Not_compiled "the profile has no single-rounding fused multiply-add" );
-    ( Value_non_f32,
-      physical_profiles,
-      Compiled_slice "i32 and u32 racks; 8-, 16- and 64-bit racks compile only for WebAssembly" );
+    ( Value_non_f32, Target.[X86_sse2; X86_avx2],
+      Compiled_slice "i32 and u32 racks, plus i16 and u16 in view runs" );
+    ( Value_non_f32, Target.[X86_avx512; Aarch64_neon],
+      Compiled_slice "i32 and u32 racks" );
     ( Def_run,
-      physical_profiles,
-      Compiled_slice "stack runs; general runs over views compile only for WebAssembly" );
+      Target.[X86_sse2; X86_avx2; X86_avx512],
+      Compiled_slice "stack runs and counted integer view runs with straight-line scalar blocks" );
+    ( Def_run, [Target.Aarch64_neon],
+      Compiled_slice "stack runs" );
     ( Expr_gather,
       physical_profiles,
-      Not_compiled "gathers read views, which native stack runs and general runs don't compile yet" );
+      Not_compiled "native view runs require contiguous rack loads" );
   ]
 
 let profile_support profile feature =

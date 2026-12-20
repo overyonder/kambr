@@ -1072,6 +1072,9 @@ and run_stmt u rs scope indent (s : rstmt) =
       if Node_table.mem scope.dropped (Obj.repr s) then ""
       else Printf.sprintf "%sconst %s %s = %s;\n" pad (ctype u e.ty) (C_identifier.local name) (uniform e)
   | R_slow e -> Printf.sprintf "%s(void)%s;\n" pad (uniform e)
+  | R_words (_, op, _) ->
+      fail s.rloc "%s requires the 128-bit x86 profile"
+        (Word_group.name op)
   | R_pure (name, ty, pure, fused) ->
       record_type rs name ty;
       let c = match ty with Sc st -> scalar_c st | _ -> "v128_t" in
@@ -1328,6 +1331,7 @@ and loop u rs scope indent var from upto by body =
         match st.r with
         | R_uniform (_, e) -> (not (Node_table.mem scope.dropped (Obj.repr st))) && expr_uses name e
         | R_slow e -> expr_uses name e
+        | R_words (_, _, args) -> List.mem name args
         | R_pure (_, _, pure, _) -> List.mem name (free_names pure)
         | R_load (_, _, view, index, _) | R_store (view, index, _, _) -> expr_uses name view || index_uses name index
         | R_gather (_, _, view, _, _) -> expr_uses name view
@@ -1905,7 +1909,8 @@ let run_report profile (run : run) =
          | Compacted p -> "selection: compacted by " ^ p) ]
   | _ -> []
 
-let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_simd128) ~source (program : program) =
+let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_simd128)
+    ?(features = []) ?(order = X86_schedule.Balanced) ~source (program : program) =
   (match execution_target with
    | WebAssembly _ -> ()
    | Native_program profile ->
@@ -1977,7 +1982,7 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
     | WebAssembly _, _ -> List.map (run_function u) program.runs, None
     | Native_program _, [] -> [], None
     | Native_program profile, _ ->
-        let selected = try Native_traversal.compile ~profile program with
+        let selected = try Native_traversal.compile ~profile ~features ~order program with
           Native_traversal.Unsupported (loc, message) -> fail loc "%s" message in
         let prototypes = List.map (fun run ->
           let parameters = List.map (function
@@ -1985,6 +1990,9 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
                 let result = Option.map fst run.run_result = Some name in
                 Printf.sprintf "%s%s *%s" (if result then "" else "const ") (stack_type u schema) (C_identifier.local name)
             | Run_uniform (name, scalar) -> Printf.sprintf "%s %s" (scalar_c scalar) (C_identifier.local name)
+            | Run_view (_, scalar, writable) ->
+                Printf.sprintf "%s%s *, int32_t"
+                  (if writable then "" else "const ") (scalar_c scalar)
             | _ -> assert false) run.run_params in
           Printf.sprintf "extern void %s(%s);\n" run.run_name (String.concat ", " parameters)) program.runs in
         prototypes @ [ native_assembly_literal ~profile selected.assembly ], Some selected in
@@ -2031,5 +2039,7 @@ let emit ?(addressing = Barrier) ?(execution_target = WebAssembly Target.Wasm_si
             @ [ "tail: lane-sized loads and stores" ])) program.runs in
   let report = List.map (fun run ->
     (run.run_name, run_report (target_profile execution_target) run @ Option.value (List.assoc_opt run.run_name backend_facts) ~default:[]))
-    (List.filter (fun run -> run.run_result <> None) program.runs) in
+    (List.filter (fun run ->
+       run.run_result <> None || Option.is_some traversals)
+       program.runs) in
   (unit_text, u.run_facts, native_kernels, report)

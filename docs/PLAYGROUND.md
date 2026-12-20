@@ -13,13 +13,12 @@ The editor has four output tabs:
 | Code | the selected target's output: C with WebAssembly intrinsics, native kernel assembly, or native mixed C with opaque kernel assembly |
 | Messages | the compiler's errors, each also underlined in the editor at its line and column |
 
-The target menu offers WebAssembly, SSE2, AVX2, AVX-512 and NEON. Lessons
-with a whole program start on WebAssembly, which compiles stack runs and
-general runs over views. The native targets compile stack runs, while general
-runs over views and runtime inner loops give the compiler's work-in-progress
-diagnostic there. Results and lane traces come from Rake's interpreter at
-the selected profile's `f32` rack width, and Code displays the generated C or
-assembly without executing it.
+The target menu offers WebAssembly, SSE2, AVX2, AVX-512 and NEON.
+Whole programs start on WebAssembly, except for lesson 13, which
+uses SSE2 to show how Rake schedules a loop. Results and lane traces
+come from the interpreter at the selected width. Code shows the
+compiler's output. For a mixed x86 loop you can compare the two
+instruction orders and inspect the full C unit.
 
 ## The browser compiler
 
@@ -68,7 +67,10 @@ Result: `main returned 20`, the sum of 0, 2, 4, 6 and 8. If you change `total :=
 
 ## 3. A rack
 
-`f32s` is a rack: it is a vector of four `f32` values packed into a WebAssembly `v128`. A run is vector code: it accesses memory and writes to memory. Its inputs `x: []f32` is a view of floats; `out: mut []f32` is a view of floats you can write to. `x[<0>]` reads the rack of 4 floats from position 0 of the vector; `out[<0>] <- ...` writes one; `<2.0>` is the number 2 in each lane of the rack.
+On WebAssembly an `f32s` rack holds four floats in one `v128`. The run
+reads from `x: []f32` and writes to `out: mut []f32`. The expression
+`x[<0>]` reads four floats starting at position 0. Multiplying by
+`<2.0>` doubles every lane. `out[<0>] <- ...` writes all four results.
 
 <!-- rake-check: run 20 -->
 <!-- playground-starter -->
@@ -223,7 +225,12 @@ slow main() -> i32:
   return i32(rooted[0] + rooted[1] + rooted[2] + rooted[3])
 ```
 
-Result: trap on the last line because `-nan` is out of range of `i32`, so the NaN has made Lanes: `4 NaN 3 1`. There's a rake protecting the lanes. The predicate `tine #valid(values: f32s) means values >= <0.0>` is defined separately from the rake, and `#valid(values)` generates a mask of lanes that have valid values to take the root of. `through #valid(values) into rooted:` assigns values to the lanes for which the predicate holds, and undefined values elsewhere, so that when the sweep is run it will only be run over the lanes for which the tine is valid, and the gaps arm will fill in a zero for any others.
+The last line traps. The square root of −4 is NaN, so **Lanes**
+shows `4 NaN 3 1` and the sum won't fit in an `i32`.
+
+The editor starts with a fix. The tine `#valid(values)` selects the
+nonnegative inputs. The `through` block defines `rooted` only in those
+lanes. The sweep takes the roots there and fills the gaps with zero.
 
 <!-- rake-check: run 8 -->
 <!-- playground-starter -->
@@ -252,7 +259,12 @@ Result: `main returned 8`, and the NaN has now left Lanes: `4 0 3 1`.
 
 Set the value of the gaps arm to `<-1.0>` and run. Result is now `main returned 7`, output lanes `4 -1 3 1`. Note there is no intermediate zero to modify because rooted has a value only when the predicate `#valid(values)` holds.
 
-Remove the gaps arm and run. Compiler error: `Sweep does not provably cover every lane`. Re-instate the arm and change its value to rooted. That also fails: the compiler won't allow reading the negative value lane for which no root was calculated. To fix it, insert `else <999.0>` before `into rooted` in the through header, then run with rooted still in both sweep arms: now we get 1007. Reset the lesson to return to the original state.
+Remove the gaps arm and run. The compiler reports
+`Sweep does not provably cover every lane`. Restore the arm and change
+its value to `rooted`. The compiler rejects that too, because the
+negative input has no defined root. Insert `else <999.0>` before
+`into rooted` in the through header. With `rooted` still in both arms,
+the sum is now 1007. Reset the lesson to restore the original program.
 
 ## 9. Columns
 
@@ -404,6 +416,45 @@ Result: `main returned 15`. The fill starts at bit 3 of the first row, and bit
 `open` from `239` to `255` and run, and Result becomes `main returned 255`
 because the fill reaches the whole row. Lanes shows sixteen decimal byte
 values, one per lane, and each shift updates all sixteen at once.
+
+## 13. Scalar and vector instructions
+
+Each trip through this loop reads four words. The rack calculation
+updates four lanes together. Inside `slow`, a scalar calculation uses
+the second word to update a separate total. Neither calculation
+needs the other's result, so the CPU can work on both at once.
+
+<!-- playground-target x86-sse2 -->
+<!-- rake-check: run 186 -->
+<!-- playground-starter -->
+```rake
+run mix(input: []u32, out: mut []u32, <n: i32>):
+  v := out[<0>]
+  for <i: i32> from <0> up to <n> by <4>:
+    let x = input[unchecked <i>]
+    v <- bit_xor(v + x, x)
+    slow {
+      let a = wrap_add(out[unchecked 4], input[unchecked i + 1])
+      out[unchecked 4] <- rotate_bits_left(a, 3)
+    }
+  out[<0>] <- v
+
+slow main() -> i32:
+  data: [8]u32 := [1, 2, 3, 4, 5, 6, 7, 8]
+  out: [5]u32 := [1, 2, 3, 4, 0]
+  mix(data, out, <8>)
+  return i32(out[1] + out[4])
+```
+
+With `x86-sse2` selected, open **Code**. Switch between **Source
+order** and **Interleaved**. The highlights show which instructions
+changed position. In source order, `paddd` and `pxor` finish the rack
+update before the scalar add. Interleaving puts the scalar rotate
+(`rol`) between them. Both orders return 186.
+
+Change the rotation from 3 to 2 and run again. The result falls to 66,
+but the rows under **Lanes** stay the same. A `slow` block can read
+the input directly. It can't read individual lanes from `v`.
 
 ## Reading Rake
 

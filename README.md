@@ -13,9 +13,12 @@ or helper calls. The language and its documentation are at
 [rake-lang.org](https://rake-lang.org).
 
 What Rust does for safety with `unsafe {}`, Rake does for speed with
-`slow {}`. A run explicitly enters scalar code at `slow {` and resumes vector
-work at `}`. [Slow blocks](docs/spec/08_slow_tier.md#slow-blocks) are available
-in 0.7.0 and in the playground.
+`slow {}`. Mark the scalar part of a calculation with a
+[slow block](docs/spec/08_slow_tier.md#slow-blocks). In a counted x86
+loop, Rake can interleave the scalar instructions with independent
+rack work. Try changing the order in
+[lesson 13](https://rake-lang.org/docs/playground/#lesson-13) or
+[run the four-checksum benchmark](demo/hashr/README.md).
 
 Release: 0.7.0.
 
@@ -48,15 +51,15 @@ multiply-add.
 
 | Profile | Rack | What compiles |
 | --- | --- | --- |
-| `x86-sse2` | one 128-bit XMM register, 4 32-bit lanes | float racks, a 32-bit integer subset and stack runs, as assembly |
-| `x86-avx2` | one 256-bit YMM register, 8 32-bit lanes | float racks, a 32-bit integer subset and stack runs, as assembly |
-| `x86-avx512` | one 512-bit ZMM register, 16 32-bit lanes | float racks, a 32-bit integer subset and stack runs, as assembly |
+| `x86-sse2` | one 128-bit XMM register, 4 32-bit lanes | float racks, stack runs and integer view runs |
+| `x86-avx2` | one 256-bit YMM register, 8 32-bit lanes | float racks, stack runs and integer view runs |
+| `x86-avx512` | one 512-bit ZMM register, 16 32-bit lanes | float racks, stack runs and integer view runs |
 | `aarch64-neon` | one 128-bit vector register, 4 32-bit lanes | float racks, a 32-bit integer subset and stack runs, as assembly |
 | `wasm-simd128` | one `v128`, 4 `f32` lanes | scratches and rakes over float and integer racks, runs over memory, and whole programs with scalar `slow` code, as C |
 | `wasm-simd128-relaxed` | as `wasm-simd128` | adds the relaxed SIMD operations, by opt-in |
 
 The scalar fallback remains WIP (work in progress), and the compiler rejects
-code for it. General native runs are also WIP. Rake 0.7.0
+code for it. Rake 0.7.0
 compiles slow orchestration with register kernels as native C and
 objects. It embeds Rake's selected assembly, checks the kernels in the final
 object, and supports uniform `f32`, `i32`, `u32` and `bool` parameters and `f32`,
@@ -82,8 +85,9 @@ and mask reductions. `sum`, `product`, `minimum` and `maximum` reduce an
 The corresponding `scan_` operations keep every inclusive prefix in a rack.
 The [operation reference](docs/spec/01_primitives_operations_and_targets.md#integer-racks)
 lists the implemented subset and remaining work.
-The 32-bit integer and C ABI additions are included in 0.7.0, and stack runs
-are unreleased. On
+The 32-bit integer and C ABI additions are included in 0.7.0, and the current
+development branch adds stack runs and
+[counted x86 loops](docs/spec/02_packs_and_run.md#x86-view-runs). On
 `wasm-simd128`, a whole program becomes one C file
 with a C entry point, and every selected instruction is written as one
 `wasm_simd128.h` intrinsic.
@@ -134,15 +138,15 @@ nix develop --command dune exec rakec -- --emit-asm --target x86-avx2 -o kernels
 nix develop --command dune exec rakec -- --verify-native --target wasm-simd128 -o program.o program.rk
 ```
 
-`--interpret` runs main in the semantics of the Rake executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit incorporates Rake's selection of assembly and the slow code is lowered by the platform C compiler. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a rake contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Rake adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `rakec --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
+`--interpret` runs main in the semantics of the Rake executable. `--emit-c` creates a C unit corresponding to an entire program or to register kernels. On physical targets the C unit includes Rake's assembly for kernels and runs. The platform C compiler lowers ordinary slow functions. `--emit-asm` produces register-kernel assembly for a physical target. `--verify-native` creates an object and then disassembles it and verifies the vector functions against the rules in the profile. A scratch or a rake contains only register work from the instruction list of the profile: no calls and no stack. On x86 and AArch64, each rack is an entire physical register and the object contains exactly the fused multiply-adds chosen by the compiler. In WebAssembly, Rake adheres to the `v128` values and SIMD instructions of the virtual machine, and does not attempt to override the physical register allocation of the runtime. A wasm run also includes the uniform address/loop/bounds work which is expressed in the source, but never scalarises the rack work. See `rakec --help` for all the modes, `--print-targets` for the profiles and `--print-capabilities` for the status of each language feature in the frontend and on each profile.
 
 ## Documentation
 
-The [syntax reference](docs/spec/00_syntax.md) lists every form, and the
-pages it links define what each means. [Goals](docs/GOALS.md) states the
+The [syntax reference](docs/spec/00_syntax.md) lists each form and links
+to its definition. [Goals](docs/GOALS.md) states the
 language's promises, [the backend](docs/BACKEND.md) how the compiler keeps
 them, and [the roadmap](docs/ROADMAP.md) what comes next. [The
-playground](docs/PLAYGROUND.md) is an interactive tutorial in twelve lessons,
+playground](docs/PLAYGROUND.md) is an interactive tutorial in thirteen lessons,
 [the glossary](docs/GLOSSARY.md) defines the terms, and [Rake and other
 languages](docs/COMPARISONS.md) and [GPU profiles](docs/GPU.md) set Rake
 beside ISPC and Bend 2. The GPU contract is a design, not an implemented

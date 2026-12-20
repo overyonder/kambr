@@ -78,7 +78,10 @@ A pack is the description of one record. A stack is a collection of them in stru
 
 Stacks are moved to the run that returns them and thus updates are always in place and copying is done only where the source code calls for it. A run may select records by masking, with where, or compaction, with compact, and the kernel report indicates which was used on which targets.
 
-Today: stack runs compile on SSE2, AVX2, AVX-512, NEON and `wasm-simd128`, general runs over views on `wasm-simd128`. [Packs and runs](spec/02_packs_and_run.md) define their boundaries and have checked tails.
+[Stack runs](spec/02_packs_and_run.md#stack-runs) compile on SSE2,
+AVX2, AVX-512, NEON and WebAssembly. WebAssembly also compiles general
+runs over views. The [x86 subset](spec/02_packs_and_run.md#x86-view-runs)
+covers counted loops over integer racks.
 
 ## Scalar code stays scalar
 
@@ -86,6 +89,11 @@ A program's scalar work, its records, state, control flow and calls to C, is
 slow code, marked `slow`. A run enters it explicitly with `slow { ... }` and
 resumes vector mode at `}`. Slow code can't hold a rack, and reaches vector
 work only through calls with marked uniform arguments.
+
+A block marks which instructions may be scalar. In an x86 view run,
+the compiler can schedule those instructions alongside independent
+vector work while preserving data dependencies, visible stores and
+the order of checks that can trap.
 
 Today: whole programs compile on `wasm-simd128`, as [the slow
 tier](spec/08_slow_tier.md) describes. The development compiler also builds
@@ -114,7 +122,12 @@ them, and `--verify-native` checks the result.
 
 For a GPU rack, the lanes will be mapped to a given warp, wave or subgroup, so per-invocation arithmetic is the parallel work, and you are not allowed to have a hidden loop over the rack per invocation. Uniformity of values, lane masks, collective participation, memory address patterns and synchronisation scopes will be explicit parts of the profile, and you will be able to check that the declared lane mapping and control flow allowed by the profile are respected at compile time.
 
-The same principle applies to tensor cores on NVIDIA: you will either run the matrix product with tensor core instructions, or your compilation will fail. `slow { ... }` marks a matrix product kept on the CUDA cores. The declared number format will be executed as such, so if you declare a number format that has no corresponding instruction in the profile you will be rejected (and never widened), and you will be warned if you declare a wider format than needed where a narrower one runs at the same speed. The fused region will compile as a single kernel, with all intermediate values kept in registers and shared memory.
+On NVIDIA GPUs, a matrix product will require tensor core instructions
+unless you explicitly choose CUDA cores with `slow { ... }`. If the
+profile lacks an instruction for the declared number format, compilation
+will fail. The compiler will warn if a narrower format runs at the same
+speed. A fused region will compile to one kernel, with intermediate values
+in registers and shared memory.
 
 The initial NVIDIA PTX route postpones final register allocation and instruction scheduling to NVIDIA, and then checks the exact cubin. You can check register count, memory address structure, absence of forbidden lowering, but you need to measure occupancy, cache behaviour, elapsed time, etc. Every resource policy has its own explicit profile, and your program will be rejected if it requires a different one.
 

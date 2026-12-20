@@ -6,7 +6,9 @@ This is the roadmap of what we are planning to work on next. [The changelog](../
 
 ### Native runs
 
-General native runs, runtime counted inner loops, and the remaining scalar kernel boundaries, together with the run model itself. General view runs continue to rely on explicit counted loops over record prefixes and over neighbours, both of which will be converted to stack runs, as column scans and shifted column reads. The pairwise interaction between two stacks, formerly expressed with the now-deleted nested traversal, will re-emerge as an explicit outer form. On native profiles, stack runs will introduce replacements for byte/16-bit fields, views, gathers and 64-bit domains, and on WebAssembly, they will introduce compaction for 8-bit domains. Loop-invariant work (such as broadcasting a uniform) will be lifted out of each iteration.
+Counted x86 loops now cover integer views and straight-line scalar
+blocks. Work remains on floating-point views, nested loops, NEON view
+runs and scalar kernel boundaries. General view runs continue to rely on explicit counted loops over record prefixes and over neighbours, both of which will be converted to stack runs, as column scans and shifted column reads. The pairwise interaction between two stacks, formerly expressed with the now-deleted nested traversal, will re-emerge as an explicit outer form. On native profiles, stack runs will introduce replacements for byte/16-bit fields, views, gathers and 64-bit domains, and on WebAssembly, they will introduce compaction for 8-bit domains. Loop-invariant work (such as broadcasting a uniform) will be lifted out of each iteration.
 
 ### C interoperation
 

@@ -394,34 +394,46 @@ let compare_u8 loc operation predicate left right =
 
 (** Lane [i] of the result is lane [indices.(i)] of the racks laid end to end. *)
 let shuffle_racks loc racks indices =
-  let concatenated_f32 = List.filter_map (function F32_rack xs -> Some xs | _ -> None) racks in
-  let concatenated_u8 = List.filter_map (function U8_rack xs -> Some xs | _ -> None) racks in
-  let concatenated_i32 = List.filter_map (function I32_rack xs -> Some xs | _ -> None) racks in
-  let concatenated_u32 = List.filter_map (function U32_rack xs -> Some xs | _ -> None) racks in
-  let pick source lanes make =
-    if List.length indices <> lanes then
-      error loc (Lane_count_mismatch { expected = lanes; actual = List.length indices })
-    else if List.exists (fun index -> index < 0 || index >= Array.length source) indices then
-      error loc (Unsupported_expression "shuffle index outside its racks")
-    else Ok (make (Array.of_list (List.map (fun index -> source.(index)) indices)))
+  let pick first get make =
+    let sources = List.filter_map get racks in
+    let lanes = Array.length first in
+    let source = Array.concat sources in
+    if List.length sources <> List.length racks then
+      error loc (Unsupported_expression "unequal shuffle racks")
+    else if List.length indices <> lanes then
+      error loc (Lane_count_mismatch {
+        expected = lanes; actual = List.length indices })
+    else if List.exists (fun index ->
+      index < 0 || index >= Array.length source) indices then
+      error loc
+        (Unsupported_expression "shuffle index outside its racks")
+    else
+      Ok (make (Array.of_list (List.map (Array.get source) indices)))
   in
   match racks with
   | [] -> error loc (Unsupported_expression "shuffle of no racks")
-  | first :: _ when List.length concatenated_f32 = List.length racks ->
-      let lanes = match first with F32_rack xs -> Array.length xs | _ -> 0 in
-      pick (Array.concat concatenated_f32) lanes (fun xs -> F32_rack xs)
-  | first :: _ when List.length concatenated_u8 = List.length racks ->
-      let lanes = match first with U8_rack xs -> Array.length xs | _ -> 0 in
-      pick (Array.concat concatenated_u8) lanes (fun xs -> U8_rack xs)
-  | first :: _ when List.length concatenated_i32 = List.length racks ->
-      let lanes = match first with I32_rack xs -> Array.length xs | _ -> 0 in
-      pick (Array.concat concatenated_i32) lanes (fun xs -> I32_rack xs)
-  | first :: _ when List.length concatenated_u32 = List.length racks ->
-      let lanes = match first with U32_rack xs -> Array.length xs | _ -> 0 in
-      pick (Array.concat concatenated_u32) lanes (fun xs -> U32_rack xs)
+  | F32_rack a :: _ ->
+      pick a (function F32_rack x -> Some x | _ -> None)
+        (fun xs -> F32_rack xs)
+  | U8_rack a :: _ ->
+      pick a (function U8_rack x -> Some x | _ -> None)
+        (fun xs -> U8_rack xs)
+  | I16_rack a :: _ ->
+      pick a (function I16_rack x -> Some x | _ -> None)
+        (fun xs -> I16_rack xs)
+  | I32_rack a :: _ ->
+      pick a (function I32_rack x -> Some x | _ -> None)
+        (fun xs -> I32_rack xs)
+  | U32_rack a :: _ ->
+      pick a (function U32_rack x -> Some x | _ -> None)
+        (fun xs -> U32_rack xs)
+  | I64_rack a :: _ ->
+      pick a (function I64_rack x -> Some x | _ -> None)
+        (fun xs -> I64_rack xs)
   | first :: _ ->
-      error loc
-        (Operand_kind_mismatch { operation = "shuffle"; left = value_kind first; right = None })
+      error loc (Operand_kind_mismatch {
+        operation = "shuffle"; left = value_kind first;
+        right = None })
 
 (* ─── Integer racks of every width, bit reinterpretation and literals ── *)
 

@@ -25,6 +25,8 @@ Options:
                  (default: native).
   --width <n>    Compatibility assertion. It must equal the selected profile's
                  f32 lane count; it never changes or splits a native rack.
+  --x86-features <list>  Opt into ssse3,pclmul,sha,bmi1 for view runs.
+  --schedule <order>  balanced (default) or source for x86 view runs.
   --wasm-addressing <a>  barrier (default) keeps run addresses opaque to
                  loop strength reduction with an empty i32 asm, so constant
                  offsets fold into load and store immediates; plain emits
@@ -45,7 +47,8 @@ verification; --verify-native compiles, disassembles and checks the object.
 Native programs call register kernels through f32/i32/u32/bool uniform C boundaries.
 Native SSE2, AVX2, AVX-512 and NEON compile stack runs over f32/i32/u32 and
 widened byte and 16-bit columns, with masked and compacted selections and
-guarded partial racks. General native runs over views remain WIP.
+guarded partial racks. The x86 profiles also compile counted runs over
+integer views and interleave independent scalar and rack instructions.
 
 |}
 
@@ -98,6 +101,8 @@ type opts = {
   mutable filename : string option;
   mutable program_arguments : string list option;
   mutable addressing : Rake.Tier_c.addressing;
+  mutable features : Rake.Target.x86_feature list;
+  mutable order : Rake.X86_schedule.order option;
   mutable report : bool;
 }
 
@@ -120,6 +125,9 @@ let resolve_target_config opts =
     Option.value opts.target_selection ~default:Rake.Target.Native
   in
   match Rake.Target.make ?width:opts.width ~selection Rake.Target.Cpu with
+  | Ok config when not (Rake.Target.is_x86 config.profile)
+      && (opts.features <> [] || opts.order <> None) ->
+      fail "Error: --x86-features and --schedule require an x86 profile"
   | Ok config -> config
   | Error message ->
       prerr_endline ("Error: " ^ message);
@@ -150,10 +158,11 @@ let tier_check ?target filename program =
   | Ok checked -> checked
   | Error message -> fail message
 
-let whole_program_c ~addressing ~profile filename program =
+let whole_program_c opts ~profile filename program =
   let checked = tier_check ~target:(Rake.Capabilities.Profile profile) filename program in
   let execution_target = Rake.Tier_c.execution_target profile in
-  match Rake.Tier_c.emit ~addressing ~execution_target ~source:filename checked with
+  match Rake.Tier_c.emit ~addressing:opts.addressing ~execution_target
+    ~features:opts.features ?order:opts.order ~source:filename checked with
   | text, facts, native_kernels, report -> (checked, text, facts, native_kernels, report)
   | exception Rake.Tier_c.Emission_error (loc, message) ->
       fail (Printf.sprintf "%s:%d:%d: %s emission: %s" loc.file loc.line loc.col
@@ -201,6 +210,8 @@ let () =
           filename = None;
           program_arguments = None;
           addressing = Rake.Tier_c.Barrier;
+          features = [];
+          order = None;
           report = true;
         }
       in
@@ -245,6 +256,24 @@ let () =
                 | Error message -> fail ("Error: " ^ message)));
             parse rest
         | [ "--target" ] -> fail "Error: --target requires a profile"
+        | "--x86-features" :: value :: rest ->
+            let feature name =
+              match List.assoc_opt name Rake.Target.x86_features with
+              | Some f -> f
+              | None -> fail ("Error: unknown x86 feature " ^ name) in
+            opts.features <- List.map feature
+              (String.split_on_char ',' value) @ opts.features;
+            parse rest
+        | [ "--x86-features" ] ->
+            fail "Error: --x86-features requires a list"
+        | "--schedule" :: value :: rest ->
+            opts.order <- Some (match value with
+              | "balanced" -> Rake.X86_schedule.Balanced
+              | "source" -> Rake.X86_schedule.Source
+              | _ -> fail "Error: --schedule expects balanced or source");
+            parse rest
+        | [ "--schedule" ] ->
+            fail "Error: --schedule requires an order"
         | "--no-report" :: rest ->
             opts.report <- false;
             parse rest
@@ -326,7 +355,8 @@ let () =
           if mode = Assembly && (whole_program || Rake.Target.is_wasm config.profile) then
             fail "Error: --emit-asm requires physical-target register kernels; use --emit-c for whole programs or WebAssembly";
           if whole_program || (mode = C_source && not (Rake.Target.is_wasm config.profile)) then (
-            let checked, c_source, facts, native_kernels, report = whole_program_c ~addressing:opts.addressing ~profile:config.profile filename program in
+            let checked, c_source, facts, native_kernels, report =
+              whole_program_c opts ~profile:config.profile filename program in
             (* A successful build ends with the facts the compiler used. *)
             let write_output contents path =
               write_output contents path;

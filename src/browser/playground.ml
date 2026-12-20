@@ -53,6 +53,13 @@ let compile source target_name =
           ("ok", Js.Unsafe.inject Js._true);
           ("result", js_option_string output.result);
           ("code", js_string output.code);
+          ("schedules",
+           match output.schedules with
+           | None -> Js.Unsafe.inject Js.null
+           | Some (balanced, source) ->
+               Js.Unsafe.inject (Js.Unsafe.obj
+                 [| ("balanced", js_string balanced);
+                    ("source", js_string source) |]));
           ( "traces",
             Js.Unsafe.inject
               (Js.array

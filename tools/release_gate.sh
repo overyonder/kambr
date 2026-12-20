@@ -41,6 +41,7 @@ run "native and WebAssembly numeric conversions and C ABI" bash test/native_conv
 run "whole-program differential under wasmtime" bash test/program_test.sh
 run "wasm32 run boundary and C interop" bash test/abi_test.sh
 run "native program semantics and C ABI" bash test/native_program_test.sh
+run "x86 view runs and mixed scheduling" bash test/native_view_test.sh
 run "AVX2 and AVX-512 stream semantics and tail memory" bash test/native_stream_test.sh
 run "native stream semantics, tail memory and bounded C comparison" bash demo/safe-root/run.sh
 run "compiler/Tree-sitter parser differential" bash test/parser_differential.sh

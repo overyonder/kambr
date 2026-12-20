@@ -1,0 +1,126 @@
+~~ Scores are row + column - edit distance. Moving left or
+~~ up costs nothing in these coordinates. The diagonal adds
+~~ two for a match and one for a substitution. Borders are 0.
+~~
+~~ Each rack spans an anti-diagonal. Lane 15 works on the
+~~ first row in this band, lane 0 on the last. The shuffle
+~~ brings in the previous band's final row at lane 15.
+run band(x: []i16, top: []i16, out: mut []i16):
+  let <stop: i32> = slow { count(out) - 15 }
+  let letter = out[unchecked <0>]
+  let zero = bit_xor(letter, letter)
+  let one = zero + 1
+  left := zero
+  diagonal := zero
+  for <i: i32> from <0> up to <stop>:
+    let col = x[unchecked <i>]
+    let matched = bitcast(i16s, col = letter)
+    let score = diagonal + (min(col, one) - matched)
+    let carry = top[unchecked <i>]
+    let above = shuffle(left, carry, [1,2,3,4,5,6,7,8,
+                                   9,10,11,12,13,14,15,16])
+    left <- max(max(left, score), above)
+    diagonal <- above
+    out[unchecked <i>] <- left
+
+~~ A second rack advances the next sixteen rows. Its top
+~~ neighbour is the first rack's previous result. Only the
+~~ bottom edge needs to survive into the next band.
+run double_band(x: []i16, top: []i16, out: mut []i16):
+  let <stop: i32> = slow { count(out) - 15 }
+  let letter = out[unchecked <0>]
+  let zero = bit_xor(letter, letter)
+  let one = zero + 1
+  let letter2 = out[unchecked <16>]
+  lower := zero
+  previous := zero
+  left := zero
+  diagonal := zero
+  for <i: i32> from <0> up to <stop>:
+    let col = x[unchecked <i> + <16>]
+    let matched = bitcast(i16s, col = letter)
+    let score = diagonal + (min(col, one) - matched)
+    let here = x[unchecked <i>]
+    let same = bitcast(i16s, here = letter2)
+    let score2 = previous + (min(here, one) - same)
+    let carry = top[unchecked <i>]
+    let above = shuffle(left, carry, [1,2,3,4,5,6,7,8,
+                                   9,10,11,12,13,14,15,16])
+    let mid = shuffle(lower, left, [1,2,3,4,5,6,7,8,
+                                   9,10,11,12,13,14,15,16])
+    lower <- max(max(lower, score2), mid)
+    previous <- mid
+    left <- max(max(left, score), above)
+    diagonal <- above
+    out[unchecked <i>] <- lower
+
+extern slow calloc(n: u64, size: u64) -> ptr () from "stdlib.h"
+extern slow free(p: ptr ()) from "stdlib.h"
+
+slow distance(
+  x: ptr const u8, n: i32, y: ptr const u8, m: i32
+) -> i32:
+  if n < 0:
+    return -1
+  if n > m:
+    return distance(y, m, x, n)
+  if n = 0:
+    return m
+  ~~ The largest score is twice the shorter length.
+  if n > 16383:
+    return -1
+  ~~ 31 leading cells, up to n + 31 diagonals, 15 more
+  ~~ cells for the final full-width load. The last store
+  ~~ puts the answer at column n of the last row.
+  let width = n + 77
+  let memory = calloc(3, u64(width) * 2)
+  if is_null(memory):
+    return -1
+  let chars = bitcast(ptr i16, memory)
+  top := addr(chars[unchecked width])
+  out := addr(top[unchecked width])
+  ~~ Add one to every byte so zero marks padding. It
+  ~~ contributes no score before the first real column.
+  for i from 0 up to n:
+    chars[unchecked 31 + i] <- i16(x[unchecked i]) + 1
+  for row from 0 up to m by 32:
+    ~~ Letters in out are loaded before its first store.
+    let height = min(32, m - row)
+    let last = if height > 16 then 15 else 31
+    for i from 0 up to min(16, height):
+      out[unchecked last - i] <- i16(y[unchecked row + i]) + 1
+    let cells = n + height + 14
+    if height > 16:
+      for i from 16 up to height:
+        out[unchecked 47 - i] <- i16(y[unchecked row + i]) + 1
+      double_band(unchecked_view(chars, cells + 16),
+                  unchecked_view(addr(top[unchecked 31]), cells),
+                  unchecked_view(out, cells))
+    else:
+      band(unchecked_view(addr(chars[unchecked 16]), cells),
+           unchecked_view(addr(top[unchecked 31]), cells),
+           unchecked_view(addr(out[unchecked 16]), cells))
+    let tmp = top
+    top <- out
+    out <- tmp
+  let result = m + (n - i32(top[unchecked n + 30]))
+  free(memory)
+  return result
+
+slow distances(
+  words: ptr const u8, offsets: ptr const i32,
+  count_words: i32, pairs: ptr i32, ordered: bool
+):
+  k := 0
+  for i from 0 up to count_words:
+    let a = offsets[unchecked i]
+    let n = offsets[unchecked i + 1] - a
+    let first = if ordered then 0 else i + 1
+    for j from first up to count_words:
+      if i != j:
+        let b = offsets[unchecked j]
+        let m = offsets[unchecked j + 1] - b
+        pairs[unchecked k] <- distance(
+          addr(words[unchecked a]), n,
+          addr(words[unchecked b]), m)
+        k <- k + 1

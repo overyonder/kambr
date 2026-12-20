@@ -616,6 +616,13 @@ and exec_rstmt renv ~tail (s : rstmt) =
   let view_of e = match eval renv e with VView v -> v | _ -> trap loc "a view" in
   match s.r with
   | R_uniform (name, e) -> set name (eval renv e)
+  | R_words (name, op, args) ->
+      let words n = match (lookup renv loc n).(0) with
+        | VRack (R.U32_rack a) when Array.length a = 4 -> a
+        | _ -> trap loc "%s requires four u32 lanes"
+            (Word_group.name op) in
+      let out = Word_group.evaluate op (List.map words args) in
+      set name (VRack (R.U32_rack out))
   | R_pure (name, ty, pure, _) -> (
       R.definitions := renv.machine.program.vector_defs;
       match R.eval_expr ~lanes:(f32_lanes renv.machine) (reference_env renv) pure with

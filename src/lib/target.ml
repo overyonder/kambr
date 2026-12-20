@@ -17,6 +17,20 @@ type profile =
 
 type selection = Native | Explicit of profile
 
+(** Extra instructions do not change the selected rack width.
+    A cross build must opt into them independently of the host. *)
+type x86_feature = Ssse3 | Pclmul | Sha | Bmi1
+
+let x86_features =
+  ["ssse3", Ssse3; "pclmul", Pclmul; "sha", Sha; "bmi1", Bmi1]
+
+let x86_arguments = [| "rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9" |]
+let x86_callee_saved = [ "rbx"; "rbp"; "r12"; "r13"; "r14"; "r15" ]
+let x86_dword = function
+  | "rax" -> "eax" | "rbx" -> "ebx" | "rcx" -> "ecx"
+  | "rdx" -> "edx" | "rsi" -> "esi" | "rdi" -> "edi"
+  | "rbp" -> "ebp" | r -> r ^ "d"
+
 type profile_info = {
   profile : profile;
   id : string;

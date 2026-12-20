@@ -37,8 +37,9 @@ compile slow code that calls register kernels, and `--emit-obj` produces a
 platform C object with verified kernels. Slow-only native units have no
 vector function to verify, so they use `--emit-obj` instead of
 `--verify-native`. SSE2, AVX2, AVX-512 and NEON also compile
-[stack runs](spec/02_packs_and_run.md#stack-runs), while general runs over
-views are still in progress there. A successful build of stack runs ends with
+[stack runs](spec/02_packs_and_run.md#stack-runs). The x86 profiles also
+compile [integer view runs](spec/02_packs_and_run.md#x86-view-runs).
+A successful build of a stack run or native view run ends with
 the [kernel report](spec/02_packs_and_run.md#kernel-report) on standard error,
 unless `--no-report` is given. A native kernel called from slow code takes
 uniform `f32`, `bool`, `i32` and `u32` parameters and returns one of those
@@ -67,6 +68,8 @@ what `--verify-native` checks.
 | --- | --- |
 | `--target p` | the profile: `native` (the default), `x86-sse2`, `x86-avx2`, `x86-avx512`, `aarch64-neon`, `wasm-simd128`, `wasm-simd128-relaxed`, or the WIP scalar fallback |
 | `--width n` | asserts that the profile's `f32` rack has `n` lanes |
+| `--schedule order` | for x86 view runs, `balanced` interleaves independent scalar and rack instructions by default. `source` keeps the order after selection and allocation |
+| `--x86-features list` | comma-separated extensions for x86 view runs. [Word operations](spec/01_primitives_operations_and_targets.md#four-word-operations) can require `sha`, `ssse3` or `pclmul`. `bmi1` permits scalar AND-NOT |
 | `--wasm-addressing a` | `barrier`, the default, keeps a run's pointers opaque to clang's loop strength reduction so constant offsets fold into loads and stores, and `plain` emits intrinsics alone |
 | `-o path`, `--output path` | the output file |
 | `-- args...` | process arguments for `--interpret`, including strings that begin with `-` |
@@ -75,7 +78,7 @@ what `--verify-native` checks.
 
 `--interpret` executes the source according to the reference semantics and does not execute the generated machine code. Without `--target` it will use the four `f32` lanes of WebAssembly. The target selects the rack width: for example, AVX2 float reduction uses eight lanes, and AVX-512 one uses sixteen lanes.
 
-See [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#profiles) for how native selects a profile. See `--width` and [packs and runs](spec/02_packs_and_run.md#addressing) for the checks it does.
+See [primitives, operations, and targets](spec/01_primitives_operations_and_targets.md#profiles) for how native selects a profile. For the width and addressing checks, see `--width` and [packs and runs](spec/02_packs_and_run.md#addressing).
 
 ## Tools and environment
 
@@ -85,8 +88,7 @@ Native profiles use GNU ELF assemblers and disassemblers on every host
 operating system, and a Mach-O or PE assembler can't stand in for them.
 
 For x86, Rake searches for `x86_64-linux-gnu-`, `x86_64-unknown-linux-gnu-`
-and `x86_64-elf-` tools before unprefixed `as` and `objdump`. For AArch64 it
-searches for `aarch64-linux-gnu-`, `aarch64-unknown-linux-gnu-`,
+and `x86_64-elf-` tools before unprefixed `as` and `objdump`. The AArch64 search uses `aarch64-linux-gnu-`, `aarch64-unknown-linux-gnu-`,
 `aarch64-none-linux-gnu-` and `aarch64-elf-` tools, so an AArch64 Linux host
 with unprefixed tools sets the overrides to `as` and `objdump`. An override is
 one executable path, with no flags or shell expansion. A failed tool or

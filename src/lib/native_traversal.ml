@@ -252,15 +252,13 @@ let compile_kernel ~profile program (run : run) traverse uniforms ~tail =
 let run_traversal (run : run) =
   match run.run_body, run.run_result with
   | [ { r = R_traverse t; _ } ], Some (result, _) when t.t_stack = result -> t
-  | _ -> reject run.run_loc "native code compiles stack runs; general runs over views are work in progress on physical targets"
+  | _ -> reject run.run_loc "expected a stack traversal on this profile; integer view runs require an x86 profile"
 
 (* ─── x86 ───────────────────────────────────────────────────────────── *)
 
-let x86_argument_registers = [| "rdi"; "rsi"; "rdx"; "rcx"; "r8"; "r9" |]
-let x86_dword = function
-  | "rax" -> "eax" | "rbx" -> "ebx" | "rcx" -> "ecx" | "rdx" -> "edx" | "rsi" -> "esi" | "rdi" -> "edi"
-  | "rbp" -> "ebp" | r -> r ^ "d"
-let x86_callee_saved = [ "rbx"; "rbp"; "r12"; "r13"; "r14"; "r15" ]
+let x86_argument_registers = Target.x86_arguments
+let x86_dword = Target.x86_dword
+let x86_callee_saved = Target.x86_callee_saved
 
 let x86_kernel_registers = function
   | Native_backend.X86 (_, [ f ]) -> List.concat_map (fun i -> X86_simd_asm.registers i.X86_simd_regalloc.operation) f.instructions
@@ -838,7 +836,7 @@ let emit_neon_run program buffer (run : run) =
   Printf.bprintf buffer ".size %s, .-%s\n" run.run_name run.run_name;
   (if compacting then [ "compaction: tbl by a 16-entry byte table" ] else []) @ [ "tail: count-guarded lane transfers" ]
 
-let compile ~profile program =
+let compile ~profile ~features ~order program =
   if not (Target.is_x86 profile || profile = Target.Aarch64_neon) then (
     match program.runs with
     | run :: _ -> reject run.run_loc "native runs require a physical x86 or NEON SIMD profile"
@@ -848,6 +846,13 @@ let compile ~profile program =
     let facts, constant_prefix = if profile = Target.Aarch64_neon then (
       let facts = emit_neon_run program buffer run in
       (facts, ".Lrake_neon_const_"))
+    else if List.exists (function Run_view _ -> true | _ -> false)
+        run.run_params then (
+      let facts = try
+        X86_view_asm.compile ~profile ~features ~order buffer run
+      with X86_view.Unsupported (loc, message) ->
+        reject loc "%s" message in
+      (facts, ".Lrake_const_"))
     else (
       let facts = emit_x86_run ~profile program buffer run in
       (facts, ".Lrake_const_")) in

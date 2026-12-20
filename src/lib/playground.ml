@@ -18,6 +18,7 @@ type lane_trace = {
 type output = {
   result : string option;
   code : string;
+  schedules : (string * string) option;
   traces : lane_trace list;
 }
 
@@ -89,14 +90,32 @@ let checked_program source =
   let* _ = Typecheck.check program in
   Ok program
 
+(* Both views come from the compiler. Keep the full C unit
+   available alongside the two readable assembly listings. *)
+let schedules profile program selection =
+  match selection with
+  | Some {Tier_c.traversals = Some balanced; _}
+      when Target.is_x86 profile &&
+        List.exists (fun run ->
+          List.exists (function Tier_ir.Run_view _ -> true
+            | _ -> false) run.Tier_ir.run_params)
+          program.Tier_ir.runs ->
+      let source = Native_traversal.compile ~profile ~features:[]
+        ~order:X86_schedule.Source program in
+      if source.assembly = balanced.assembly then None
+      else Some (balanced.assembly, source.assembly)
+  | _ -> None
+
 let whole_program_code target program =
   let profile = target_profile target in
   let execution_target = Tier_c.execution_target profile in
-  match Tier_check.check ~base_dir:"." program with
+  match Tier_check.check ~target:(Capabilities.Profile profile)
+          ~base_dir:"." program with
   | Error message -> Error message
   | Ok checked -> (
       match Tier_c.emit ~addressing:Barrier ~execution_target ~source:"playground.rk" checked with
-      | code, _, _, _ -> Ok (checked, code)
+      | code, _, selection, _ ->
+          Ok (checked, code, schedules profile checked selection)
       | exception Tier_c.Emission_error (loc, message) ->
           Error
             (Printf.sprintf "%s:%d:%d: %s emission: %s" loc.file
@@ -112,7 +131,8 @@ let compile ~source ~target =
   let ( let* ) = Result.bind in
   let* program = checked_program source in
   if is_whole_program program then
-      let* checked, code = whole_program_code target program in
+      let* checked, code, schedules =
+        whole_program_code target program in
       let traces = ref [] in
       let trace value =
         if List.length !traces < 256 then
@@ -128,7 +148,7 @@ let compile ~source ~target =
         else Ok None
       in
       let* result = result in
-      Ok { result; code; traces = List.rev !traces }
+      Ok { result; code; schedules; traces = List.rev !traces }
   else
     let* code = vector_code target program in
-    Ok { result = None; code; traces = [] }
+    Ok { result = None; code; schedules = None; traces = [] }

@@ -19,6 +19,10 @@ WIP: work in progress and rejected by the compiler.
 
 `--target native` is the default and selects the strongest available profile, i.e. AVX-512F, then AVX2 with FMA, then SSE2 on x86 or Advanced SIMD on AArch64. Other targets are rejected, including the proposed [GPU profiles](../GPU.md). `--width n` asserts the `f32` lane count and any mismatch with the profile is an error (the compiler never splits or narrows a rack).
 
+The x86 profiles also support [counted integer view runs](02_packs_and_run.md#x86-view-runs).
+SSE2 and AVX2 can use 16-bit lanes in these runs. The SSE2 profile
+can opt into [four-word operations](#four-word-operations).
+
 ## Float racks
 
 Rake 0.7.0 compiles these operations on `f32s` racks:
@@ -213,6 +217,38 @@ scratch requantise(low: i32s, high: i32s, low_scale: f32s, high_scale: f32s) -> 
   max(narrow(a, b), <0>)
 ```
 
+## Four-word operations
+
+In an [x86 view run](02_packs_and_run.md#x86-view-runs) on
+`x86-sse2`, a `u32s` rack contains four words. These operations
+act on that group as a whole. Lane 0 holds the word at the lowest
+address. The result is another `u32s` rack.
+
+Use `--x86-features` to enable the required instructions on the
+destination CPU. The option leaves the rack width unchanged.
+For example, `--x86-features sha,ssse3,pclmul` enables all the
+operations below. The compiler rejects a missing extension during
+instruction selection.
+
+| Operation | Effect | Extension |
+| --- | --- | --- |
+| `reverse_bytes(x)` | Reverse the bytes within each word | SSSE3 |
+| `carryless_mul(a, b, <i>, <j>)` | Multiply half `i` of `a` by half `j` of `b` as binary polynomials and return the full 128-bit product | PCLMUL |
+| `sha1_message1(a, b)`, `sha1_message2(a, b)` | First and second stages of SHA-1 message expansion | SHA |
+| `sha1_next_e(a, w)` | Add the next SHA-1 E value from `a` to the high word of `w` | SHA |
+| `sha1_rounds4(a, w, <phase>)` | Four SHA-1 rounds, starting in lane 3 with E included in the first message word | SHA |
+| `sha256_message1(a, b)`, `sha256_message2(a, b)` | First and second stages of SHA-256 message expansion | SHA |
+| `sha256_rounds2(cdgh, abef, wk)` | Two SHA-256 rounds using the low two message words plus their constants in `wk`. Return the updated A, B, E and F | SHA |
+
+The half selectors are constants, 0 for the low 64 bits and 1 for
+the high 64 bits. The SHA-1 phase is a constant from 0 through 3,
+one per group of 20 rounds. SHA-1 packs A through D in lanes 3
+through 0. The two SHA-256 state racks use the same high-to-low
+order within each group.
+
+The [four-checksum example](https://github.com/rakelang/rake/tree/main/demo/hashr)
+uses these operations and a scalar MD5 calculation in one loop.
+
 ## Bitwise operations and bit shifts
 
 Bitwise operations `bit_and(a, b)`, `bit_or(a, b)` and `bit_xor(a, b)` perform bitwise operations on two integer racks of the same bit width. `bit_andnot(a, b)` performs `a & ~b`. a or b may be marked uniforms of the same type, and the result is a rack even if both a and b are.
@@ -393,7 +429,7 @@ scratch blend(a: f32s, b: f32s, weight: f32s) -> f32s:
 
 ## Calling conventions
 
-A scratch or rake is a function that C can call. Its parameters arrive in
+C can call a scratch or a rake. Its parameters arrive in
 registers and its result returns in one. No profile passes an argument on
 the stack, so a function that would need to is rejected.
 
@@ -491,7 +527,8 @@ one, such as a splatted zero for a constant, or compute arithmetic on splats
 of uniforms as scalars and splat the result. The verifier accepts both,
 because both stay in registers.
 
-Native stack runs have explicit loop and memory instructions. Their verifier
+Native stack runs and x86 view runs include loop and memory
+instructions. Their verifier
 compares each complete function with the separately assembled selection,
 including its literal bytes, and rejects unresolved relocations.
 [The C boundary](02_packs_and_run.md#the-c-boundary) defines the callers'

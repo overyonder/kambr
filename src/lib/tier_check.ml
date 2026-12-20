@@ -726,16 +726,22 @@ and vector_call env loc name signature args =
       in
       mk (Vector_call (name, args)) result loc
 
-(* Blocks in a run become a non-inlined scalar helper. Its captures are scalar
-   values and memory views only, so a vector value never crosses the boundary.
-   Blocks already in scalar code remain lexical scopes, sharing outer locations. *)
+(* A block in a run can use only scalar values and views.
+   Native x86 selection keeps that scope in the enclosing run.
+   WebAssembly uses a non-inlined scalar helper. *)
 and slow_expression env ?expected loc body tail =
   let inner = { env with mode = Slow_mode; loops = (if env.mode = Vector_mode then 0 else env.loops) } in
   let checked_env, body = check_slow_statements inner body in
   let tail = Option.map (check_uniform checked_env ?expected) tail in
   let ty = match tail with None -> Void | Some value -> value.ty in
   (match ty with Sc _ | Void -> () | _ -> fail loc "a slow block produces a scalar value or nothing");
-  if env.mode = Slow_mode then mk (Block (body, tail)) ty loc
+  (* Keep the scalar graph visible to the native scheduler.
+     WebAssembly still verifies the calls to extracted helpers. *)
+  let native = match env.ctx.tc.target with
+    | Capabilities.Profile p -> Target.is_x86 p
+    | Frontend -> false in
+  if env.mode = Slow_mode || native then
+    mk (Block (body, tail)) ty loc
   else (
     let captures =
       SM.bindings env.vars
@@ -1065,6 +1071,40 @@ let rec normalise renv (e : Ast.expr) : Ast.expr =
   | EField ({ v = EVar chunk; _ }, field) -> chunk_column renv loc chunk field false
   | ECall ("widen", [ { v = EField ({ v = EVar chunk; _ }, field); loc = floc } ]) -> chunk_column renv floc chunk field true
   | EField _ -> fail loc "vector code reads the columns of its stacks only"
+  | ECall (name, args)
+      when not (Hashtbl.mem renv.env.ctx.vectors name)
+        && Option.is_some (Word_group.signature name) ->
+      if Option.is_some renv.scope then
+        fail loc "%s operates on whole racks in a view run" name;
+      (match renv.env.ctx.tc.target with
+       | Capabilities.Frontend | Profile Target.X86_sse2 -> ()
+       | Profile _ ->
+           fail loc "%s requires the 128-bit x86 profile" name);
+      let op, arity, limits =
+        Option.get (Word_group.signature name) in
+      if List.length args <> arity + List.length limits then
+        fail loc "%s takes %d u32s racks and %d constant controls"
+          name arity (List.length limits);
+      let controls = List.map2 (fun limit arg ->
+        let n = constant_int renv arg name in
+        if n < 0L || n > Int64.of_int limit then
+          fail arg.loc "%s control must be in 0..%d" name limit;
+        Int64.to_int n) limits (List.drop arity args) in
+      let ty = Rack Types.SUint in
+      let operands = List.map (fun arg ->
+        let x = normalise renv arg in
+        require x.loc ty (infer_pure renv x) name;
+        match x.v with
+        | EVar n -> n
+        | _ ->
+            let n = fresh renv.env "operand" in
+            emit renv loc (R_pure (n, ty, x, false));
+            renv_bind_rack renv n ty;
+            n) (List.take arity args) in
+      let n = fresh renv.env "words" in
+      emit renv loc (R_words (n, Word_group.select op controls, operands));
+      renv_bind_rack renv n ty;
+      var n
   | ECall (name, args) -> re (ECall (name, List.map (normalise renv) args))
   | EBinop (a, op, b) -> re (EBinop (normalise renv a, op, normalise renv b))
   | EUnop (op, a) -> re (EUnop (op, normalise renv a))

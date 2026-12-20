@@ -1,0 +1,623 @@
+~~ Hashr's four catalogue checksums for one buffer.
+~~ Each rack holds four words from the same file. The first
+~~ 64 constants belong to SHA-256 and the last four are the
+~~ CRC-32 folding coefficients.
+
+const rounds: [68]u32 = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5,
+  0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+  0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc,
+  0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+  0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+  0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
+  0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  0x751997d0, 1, 0xccaa009e, 0
+]
+
+~~ The caller passes a whole number of 64-byte blocks.
+~~ The state contains MD5, SHA-1 (two racks), SHA-256 (two
+~~ racks) and the last unreduced CRC, in that order.
+run compress(
+  data: []u32, chain: mut []u32, k: []u32
+):
+  let <n: i32> = slow { count(data) }
+  crc := chain[<20>]
+  abcd := chain[<4>]
+  e := chain[<8>]
+  abef := chain[<12>]
+  cdgh := chain[<16>]
+  for <i: i32> from <0> up to <n> by <16>:
+
+    let key = k[unchecked <64>]
+    ~~ Feed each load to CRC before reversing the bytes
+    ~~ for SHA-1 and SHA-256. Start with SHA-1 rounds 0 to 19.
+    let raw0 = data[unchecked <i> + <0>]
+    let v0 = bit_xor(crc, raw0)
+    crc <- bit_xor(carryless_mul(v0, key, <0>, <0>),
+      carryless_mul(v0, key, <1>, <1>))
+    w0 := reverse_bytes(raw0)
+    m0 := shuffle(w0, [3, 2, 1, 0])
+    e <- sha1_rounds4(abcd, e + m0, <0>)
+    let t0 = w0 + k[unchecked <0>]
+    cdgh <- sha256_rounds2(cdgh, abef, t0)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t0, [2, 3, 0, 0]))
+    let raw1 = data[unchecked <i> + <4>]
+    let v1 = bit_xor(crc, raw1)
+    crc <- bit_xor(carryless_mul(v1, key, <0>, <0>),
+      carryless_mul(v1, key, <1>, <1>))
+    w1 := reverse_bytes(raw1)
+    m1 := shuffle(w1, [3, 2, 1, 0])
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m1), <0>)
+    let t1 = w1 + k[unchecked <4>]
+    cdgh <- sha256_rounds2(cdgh, abef, t1)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t1, [2, 3, 0, 0]))
+    let raw2 = data[unchecked <i> + <8>]
+    let v2 = bit_xor(crc, raw2)
+    crc <- bit_xor(carryless_mul(v2, key, <0>, <0>),
+      carryless_mul(v2, key, <1>, <1>))
+    w2 := reverse_bytes(raw2)
+    m2 := shuffle(w2, [3, 2, 1, 0])
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m2), <0>)
+    let t2 = w2 + k[unchecked <8>]
+    cdgh <- sha256_rounds2(cdgh, abef, t2)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t2, [2, 3, 0, 0]))
+    let raw3 = data[unchecked <i> + <12>]
+    let v3 = bit_xor(crc, raw3)
+    crc <- bit_xor(carryless_mul(v3, key, <0>, <0>),
+      carryless_mul(v3, key, <1>, <1>))
+    w3 := reverse_bytes(raw3)
+    m3 := shuffle(w3, [3, 2, 1, 0])
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m3), <0>)
+    let t3 = w3 + k[unchecked <12>]
+    cdgh <- sha256_rounds2(cdgh, abef, t3)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t3, [2, 3, 0, 0]))
+    m0 <- sha1_message2(
+      bit_xor(sha1_message1(m0, m1), m2), m3)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m0), <0>)
+
+    ~~ SHA-1 rounds 20 through 39
+    m1 <- sha1_message2(
+      bit_xor(sha1_message1(m1, m2), m3), m0)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m1), <1>)
+    w0 <- sha256_message2(sha256_message1(w0, w1)
+      + shuffle(w2, w3, [1, 2, 3, 4]), w3)
+    let t4 = w0 + k[unchecked <16>]
+    cdgh <- sha256_rounds2(cdgh, abef, t4)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t4, [2, 3, 0, 0]))
+    m2 <- sha1_message2(
+      bit_xor(sha1_message1(m2, m3), m0), m1)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m2), <1>)
+    w1 <- sha256_message2(sha256_message1(w1, w2)
+      + shuffle(w3, w0, [1, 2, 3, 4]), w0)
+    let t5 = w1 + k[unchecked <20>]
+    cdgh <- sha256_rounds2(cdgh, abef, t5)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t5, [2, 3, 0, 0]))
+    m3 <- sha1_message2(
+      bit_xor(sha1_message1(m3, m0), m1), m2)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m3), <1>)
+    w2 <- sha256_message2(sha256_message1(w2, w3)
+      + shuffle(w0, w1, [1, 2, 3, 4]), w1)
+    let t6 = w2 + k[unchecked <24>]
+    cdgh <- sha256_rounds2(cdgh, abef, t6)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t6, [2, 3, 0, 0]))
+    m0 <- sha1_message2(
+      bit_xor(sha1_message1(m0, m1), m2), m3)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m0), <1>)
+    w3 <- sha256_message2(sha256_message1(w3, w0)
+      + shuffle(w1, w2, [1, 2, 3, 4]), w2)
+    let t7 = w3 + k[unchecked <28>]
+    cdgh <- sha256_rounds2(cdgh, abef, t7)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t7, [2, 3, 0, 0]))
+    m1 <- sha1_message2(
+      bit_xor(sha1_message1(m1, m2), m3), m0)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m1), <1>)
+
+    ~~ SHA-1 rounds 40 through 59
+    m2 <- sha1_message2(
+      bit_xor(sha1_message1(m2, m3), m0), m1)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m2), <2>)
+    w0 <- sha256_message2(sha256_message1(w0, w1)
+      + shuffle(w2, w3, [1, 2, 3, 4]), w3)
+    let t8 = w0 + k[unchecked <32>]
+    cdgh <- sha256_rounds2(cdgh, abef, t8)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t8, [2, 3, 0, 0]))
+    m3 <- sha1_message2(
+      bit_xor(sha1_message1(m3, m0), m1), m2)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m3), <2>)
+    w1 <- sha256_message2(sha256_message1(w1, w2)
+      + shuffle(w3, w0, [1, 2, 3, 4]), w0)
+    let t9 = w1 + k[unchecked <36>]
+    cdgh <- sha256_rounds2(cdgh, abef, t9)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t9, [2, 3, 0, 0]))
+    m0 <- sha1_message2(
+      bit_xor(sha1_message1(m0, m1), m2), m3)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m0), <2>)
+    w2 <- sha256_message2(sha256_message1(w2, w3)
+      + shuffle(w0, w1, [1, 2, 3, 4]), w1)
+    let t10 = w2 + k[unchecked <40>]
+    cdgh <- sha256_rounds2(cdgh, abef, t10)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t10, [2, 3, 0, 0]))
+    m1 <- sha1_message2(
+      bit_xor(sha1_message1(m1, m2), m3), m0)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m1), <2>)
+    w3 <- sha256_message2(sha256_message1(w3, w0)
+      + shuffle(w1, w2, [1, 2, 3, 4]), w2)
+    let t11 = w3 + k[unchecked <44>]
+    cdgh <- sha256_rounds2(cdgh, abef, t11)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t11, [2, 3, 0, 0]))
+    m2 <- sha1_message2(
+      bit_xor(sha1_message1(m2, m3), m0), m1)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m2), <2>)
+
+    ~~ SHA-1 rounds 60 through 79
+    m3 <- sha1_message2(
+      bit_xor(sha1_message1(m3, m0), m1), m2)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m3), <3>)
+    w0 <- sha256_message2(sha256_message1(w0, w1)
+      + shuffle(w2, w3, [1, 2, 3, 4]), w3)
+    let t12 = w0 + k[unchecked <48>]
+    cdgh <- sha256_rounds2(cdgh, abef, t12)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t12, [2, 3, 0, 0]))
+    m0 <- sha1_message2(
+      bit_xor(sha1_message1(m0, m1), m2), m3)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m0), <3>)
+    w1 <- sha256_message2(sha256_message1(w1, w2)
+      + shuffle(w3, w0, [1, 2, 3, 4]), w0)
+    let t13 = w1 + k[unchecked <52>]
+    cdgh <- sha256_rounds2(cdgh, abef, t13)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t13, [2, 3, 0, 0]))
+    m1 <- sha1_message2(
+      bit_xor(sha1_message1(m1, m2), m3), m0)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m1), <3>)
+    w2 <- sha256_message2(sha256_message1(w2, w3)
+      + shuffle(w0, w1, [1, 2, 3, 4]), w1)
+    let t14 = w2 + k[unchecked <56>]
+    cdgh <- sha256_rounds2(cdgh, abef, t14)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t14, [2, 3, 0, 0]))
+    m2 <- sha1_message2(
+      bit_xor(sha1_message1(m2, m3), m0), m1)
+    e <- sha1_rounds4(abcd, sha1_next_e(e, m2), <3>)
+    w3 <- sha256_message2(sha256_message1(w3, w0)
+      + shuffle(w1, w2, [1, 2, 3, 4]), w2)
+    let t15 = w3 + k[unchecked <60>]
+    cdgh <- sha256_rounds2(cdgh, abef, t15)
+    abef <- sha256_rounds2(abef, cdgh,
+      shuffle(t15, [2, 3, 0, 0]))
+    m3 <- sha1_message2(
+      bit_xor(sha1_message1(m3, m0), m1), m2)
+    abcd <- sha1_rounds4(e, sha1_next_e(abcd, m3), <3>)
+
+    abcd <- abcd + chain[unchecked <4>]
+    e <- sha1_next_e(e, chain[unchecked <8>])
+    abef <- abef + chain[unchecked <12>]
+    cdgh <- cdgh + chain[unchecked <16>]
+
+    ~~ MD5 uses scalar registers. Its dependencies run
+    ~~ through a, b, c and d, independently of the racks.
+    slow {
+      a := chain[unchecked 0]
+      b := chain[unchecked 1]
+      c := chain[unchecked 2]
+      d := chain[unchecked 3]
+
+      ~~ MD5 round 1
+      a <- wrap_add(a, data[unchecked i + 0])
+      a <- wrap_add(a, 0xd76aa478)
+      a <- wrap_add(a, bit_or(
+        bit_and(b, c), bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 7), b)
+      d <- wrap_add(d, data[unchecked i + 1])
+      d <- wrap_add(d, 0xe8c7b756)
+      d <- wrap_add(d, bit_or(
+        bit_and(a, b), bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 12), a)
+      c <- wrap_add(c, data[unchecked i + 2])
+      c <- wrap_add(c, 0x242070db)
+      c <- wrap_add(c, bit_or(
+        bit_and(d, a), bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 17), d)
+      b <- wrap_add(b, data[unchecked i + 3])
+      b <- wrap_add(b, 0xc1bdceee)
+      b <- wrap_add(b, bit_or(
+        bit_and(c, d), bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 22), c)
+      a <- wrap_add(a, data[unchecked i + 4])
+      a <- wrap_add(a, 0xf57c0faf)
+      a <- wrap_add(a, bit_or(
+        bit_and(b, c), bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 7), b)
+      d <- wrap_add(d, data[unchecked i + 5])
+      d <- wrap_add(d, 0x4787c62a)
+      d <- wrap_add(d, bit_or(
+        bit_and(a, b), bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 12), a)
+      c <- wrap_add(c, data[unchecked i + 6])
+      c <- wrap_add(c, 0xa8304613)
+      c <- wrap_add(c, bit_or(
+        bit_and(d, a), bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 17), d)
+      b <- wrap_add(b, data[unchecked i + 7])
+      b <- wrap_add(b, 0xfd469501)
+      b <- wrap_add(b, bit_or(
+        bit_and(c, d), bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 22), c)
+      a <- wrap_add(a, data[unchecked i + 8])
+      a <- wrap_add(a, 0x698098d8)
+      a <- wrap_add(a, bit_or(
+        bit_and(b, c), bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 7), b)
+      d <- wrap_add(d, data[unchecked i + 9])
+      d <- wrap_add(d, 0x8b44f7af)
+      d <- wrap_add(d, bit_or(
+        bit_and(a, b), bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 12), a)
+      c <- wrap_add(c, data[unchecked i + 10])
+      c <- wrap_add(c, 0xffff5bb1)
+      c <- wrap_add(c, bit_or(
+        bit_and(d, a), bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 17), d)
+      b <- wrap_add(b, data[unchecked i + 11])
+      b <- wrap_add(b, 0x895cd7be)
+      b <- wrap_add(b, bit_or(
+        bit_and(c, d), bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 22), c)
+      a <- wrap_add(a, data[unchecked i + 12])
+      a <- wrap_add(a, 0x6b901122)
+      a <- wrap_add(a, bit_or(
+        bit_and(b, c), bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 7), b)
+      d <- wrap_add(d, data[unchecked i + 13])
+      d <- wrap_add(d, 0xfd987193)
+      d <- wrap_add(d, bit_or(
+        bit_and(a, b), bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 12), a)
+      c <- wrap_add(c, data[unchecked i + 14])
+      c <- wrap_add(c, 0xa679438e)
+      c <- wrap_add(c, bit_or(
+        bit_and(d, a), bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 17), d)
+      b <- wrap_add(b, data[unchecked i + 15])
+      b <- wrap_add(b, 0x49b40821)
+      b <- wrap_add(b, bit_or(
+        bit_and(c, d), bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 22), c)
+
+      ~~ MD5 round 2
+      a <- wrap_add(a, data[unchecked i + 1])
+      a <- wrap_add(a, 0xf61e2562)
+      a <- wrap_add(a, bit_andnot(c, d))
+      a <- wrap_add(a, bit_and(d, b))
+      a <- wrap_add(rotate_bits_left(a, 5), b)
+      d <- wrap_add(d, data[unchecked i + 6])
+      d <- wrap_add(d, 0xc040b340)
+      d <- wrap_add(d, bit_andnot(b, c))
+      d <- wrap_add(d, bit_and(c, a))
+      d <- wrap_add(rotate_bits_left(d, 9), a)
+      c <- wrap_add(c, data[unchecked i + 11])
+      c <- wrap_add(c, 0x265e5a51)
+      c <- wrap_add(c, bit_andnot(a, b))
+      c <- wrap_add(c, bit_and(b, d))
+      c <- wrap_add(rotate_bits_left(c, 14), d)
+      b <- wrap_add(b, data[unchecked i + 0])
+      b <- wrap_add(b, 0xe9b6c7aa)
+      b <- wrap_add(b, bit_andnot(d, a))
+      b <- wrap_add(b, bit_and(a, c))
+      b <- wrap_add(rotate_bits_left(b, 20), c)
+      a <- wrap_add(a, data[unchecked i + 5])
+      a <- wrap_add(a, 0xd62f105d)
+      a <- wrap_add(a, bit_andnot(c, d))
+      a <- wrap_add(a, bit_and(d, b))
+      a <- wrap_add(rotate_bits_left(a, 5), b)
+      d <- wrap_add(d, data[unchecked i + 10])
+      d <- wrap_add(d, 0x02441453)
+      d <- wrap_add(d, bit_andnot(b, c))
+      d <- wrap_add(d, bit_and(c, a))
+      d <- wrap_add(rotate_bits_left(d, 9), a)
+      c <- wrap_add(c, data[unchecked i + 15])
+      c <- wrap_add(c, 0xd8a1e681)
+      c <- wrap_add(c, bit_andnot(a, b))
+      c <- wrap_add(c, bit_and(b, d))
+      c <- wrap_add(rotate_bits_left(c, 14), d)
+      b <- wrap_add(b, data[unchecked i + 4])
+      b <- wrap_add(b, 0xe7d3fbc8)
+      b <- wrap_add(b, bit_andnot(d, a))
+      b <- wrap_add(b, bit_and(a, c))
+      b <- wrap_add(rotate_bits_left(b, 20), c)
+      a <- wrap_add(a, data[unchecked i + 9])
+      a <- wrap_add(a, 0x21e1cde6)
+      a <- wrap_add(a, bit_andnot(c, d))
+      a <- wrap_add(a, bit_and(d, b))
+      a <- wrap_add(rotate_bits_left(a, 5), b)
+      d <- wrap_add(d, data[unchecked i + 14])
+      d <- wrap_add(d, 0xc33707d6)
+      d <- wrap_add(d, bit_andnot(b, c))
+      d <- wrap_add(d, bit_and(c, a))
+      d <- wrap_add(rotate_bits_left(d, 9), a)
+      c <- wrap_add(c, data[unchecked i + 3])
+      c <- wrap_add(c, 0xf4d50d87)
+      c <- wrap_add(c, bit_andnot(a, b))
+      c <- wrap_add(c, bit_and(b, d))
+      c <- wrap_add(rotate_bits_left(c, 14), d)
+      b <- wrap_add(b, data[unchecked i + 8])
+      b <- wrap_add(b, 0x455a14ed)
+      b <- wrap_add(b, bit_andnot(d, a))
+      b <- wrap_add(b, bit_and(a, c))
+      b <- wrap_add(rotate_bits_left(b, 20), c)
+      a <- wrap_add(a, data[unchecked i + 13])
+      a <- wrap_add(a, 0xa9e3e905)
+      a <- wrap_add(a, bit_andnot(c, d))
+      a <- wrap_add(a, bit_and(d, b))
+      a <- wrap_add(rotate_bits_left(a, 5), b)
+      d <- wrap_add(d, data[unchecked i + 2])
+      d <- wrap_add(d, 0xfcefa3f8)
+      d <- wrap_add(d, bit_andnot(b, c))
+      d <- wrap_add(d, bit_and(c, a))
+      d <- wrap_add(rotate_bits_left(d, 9), a)
+      c <- wrap_add(c, data[unchecked i + 7])
+      c <- wrap_add(c, 0x676f02d9)
+      c <- wrap_add(c, bit_andnot(a, b))
+      c <- wrap_add(c, bit_and(b, d))
+      c <- wrap_add(rotate_bits_left(c, 14), d)
+      b <- wrap_add(b, data[unchecked i + 12])
+      b <- wrap_add(b, 0x8d2a4c8a)
+      b <- wrap_add(b, bit_andnot(d, a))
+      b <- wrap_add(b, bit_and(a, c))
+      b <- wrap_add(rotate_bits_left(b, 20), c)
+
+      ~~ MD5 round 3
+      a <- wrap_add(a, data[unchecked i + 5])
+      a <- wrap_add(a, 0xfffa3942)
+      a <- wrap_add(a, bit_xor(bit_xor(c, d), b))
+      a <- wrap_add(rotate_bits_left(a, 4), b)
+      d <- wrap_add(d, data[unchecked i + 8])
+      d <- wrap_add(d, 0x8771f681)
+      d <- wrap_add(d, bit_xor(bit_xor(b, c), a))
+      d <- wrap_add(rotate_bits_left(d, 11), a)
+      c <- wrap_add(c, data[unchecked i + 11])
+      c <- wrap_add(c, 0x6d9d6122)
+      c <- wrap_add(c, bit_xor(bit_xor(a, b), d))
+      c <- wrap_add(rotate_bits_left(c, 16), d)
+      b <- wrap_add(b, data[unchecked i + 14])
+      b <- wrap_add(b, 0xfde5380c)
+      b <- wrap_add(b, bit_xor(bit_xor(d, a), c))
+      b <- wrap_add(rotate_bits_left(b, 23), c)
+      a <- wrap_add(a, data[unchecked i + 1])
+      a <- wrap_add(a, 0xa4beea44)
+      a <- wrap_add(a, bit_xor(bit_xor(c, d), b))
+      a <- wrap_add(rotate_bits_left(a, 4), b)
+      d <- wrap_add(d, data[unchecked i + 4])
+      d <- wrap_add(d, 0x4bdecfa9)
+      d <- wrap_add(d, bit_xor(bit_xor(b, c), a))
+      d <- wrap_add(rotate_bits_left(d, 11), a)
+      c <- wrap_add(c, data[unchecked i + 7])
+      c <- wrap_add(c, 0xf6bb4b60)
+      c <- wrap_add(c, bit_xor(bit_xor(a, b), d))
+      c <- wrap_add(rotate_bits_left(c, 16), d)
+      b <- wrap_add(b, data[unchecked i + 10])
+      b <- wrap_add(b, 0xbebfbc70)
+      b <- wrap_add(b, bit_xor(bit_xor(d, a), c))
+      b <- wrap_add(rotate_bits_left(b, 23), c)
+      a <- wrap_add(a, data[unchecked i + 13])
+      a <- wrap_add(a, 0x289b7ec6)
+      a <- wrap_add(a, bit_xor(bit_xor(c, d), b))
+      a <- wrap_add(rotate_bits_left(a, 4), b)
+      d <- wrap_add(d, data[unchecked i + 0])
+      d <- wrap_add(d, 0xeaa127fa)
+      d <- wrap_add(d, bit_xor(bit_xor(b, c), a))
+      d <- wrap_add(rotate_bits_left(d, 11), a)
+      c <- wrap_add(c, data[unchecked i + 3])
+      c <- wrap_add(c, 0xd4ef3085)
+      c <- wrap_add(c, bit_xor(bit_xor(a, b), d))
+      c <- wrap_add(rotate_bits_left(c, 16), d)
+      b <- wrap_add(b, data[unchecked i + 6])
+      b <- wrap_add(b, 0x04881d05)
+      b <- wrap_add(b, bit_xor(bit_xor(d, a), c))
+      b <- wrap_add(rotate_bits_left(b, 23), c)
+      a <- wrap_add(a, data[unchecked i + 9])
+      a <- wrap_add(a, 0xd9d4d039)
+      a <- wrap_add(a, bit_xor(bit_xor(c, d), b))
+      a <- wrap_add(rotate_bits_left(a, 4), b)
+      d <- wrap_add(d, data[unchecked i + 12])
+      d <- wrap_add(d, 0xe6db99e5)
+      d <- wrap_add(d, bit_xor(bit_xor(b, c), a))
+      d <- wrap_add(rotate_bits_left(d, 11), a)
+      c <- wrap_add(c, data[unchecked i + 15])
+      c <- wrap_add(c, 0x1fa27cf8)
+      c <- wrap_add(c, bit_xor(bit_xor(a, b), d))
+      c <- wrap_add(rotate_bits_left(c, 16), d)
+      b <- wrap_add(b, data[unchecked i + 2])
+      b <- wrap_add(b, 0xc4ac5665)
+      b <- wrap_add(b, bit_xor(bit_xor(d, a), c))
+      b <- wrap_add(rotate_bits_left(b, 23), c)
+
+      ~~ MD5 round 4
+      a <- wrap_add(a, data[unchecked i + 0])
+      a <- wrap_add(a, 0xf4292243)
+      a <- wrap_sub(a, bit_xor(c, bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 6), b)
+      d <- wrap_add(d, data[unchecked i + 7])
+      d <- wrap_add(d, 0x432aff96)
+      d <- wrap_sub(d, bit_xor(b, bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 10), a)
+      c <- wrap_add(c, data[unchecked i + 14])
+      c <- wrap_add(c, 0xab9423a6)
+      c <- wrap_sub(c, bit_xor(a, bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 15), d)
+      b <- wrap_add(b, data[unchecked i + 5])
+      b <- wrap_add(b, 0xfc93a038)
+      b <- wrap_sub(b, bit_xor(d, bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 21), c)
+      a <- wrap_add(a, data[unchecked i + 12])
+      a <- wrap_add(a, 0x655b59c2)
+      a <- wrap_sub(a, bit_xor(c, bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 6), b)
+      d <- wrap_add(d, data[unchecked i + 3])
+      d <- wrap_add(d, 0x8f0ccc91)
+      d <- wrap_sub(d, bit_xor(b, bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 10), a)
+      c <- wrap_add(c, data[unchecked i + 10])
+      c <- wrap_add(c, 0xffeff47c)
+      c <- wrap_sub(c, bit_xor(a, bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 15), d)
+      b <- wrap_add(b, data[unchecked i + 1])
+      b <- wrap_add(b, 0x85845dd0)
+      b <- wrap_sub(b, bit_xor(d, bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 21), c)
+      a <- wrap_add(a, data[unchecked i + 8])
+      a <- wrap_add(a, 0x6fa87e4e)
+      a <- wrap_sub(a, bit_xor(c, bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 6), b)
+      d <- wrap_add(d, data[unchecked i + 15])
+      d <- wrap_add(d, 0xfe2ce6df)
+      d <- wrap_sub(d, bit_xor(b, bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 10), a)
+      c <- wrap_add(c, data[unchecked i + 6])
+      c <- wrap_add(c, 0xa3014313)
+      c <- wrap_sub(c, bit_xor(a, bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 15), d)
+      b <- wrap_add(b, data[unchecked i + 13])
+      b <- wrap_add(b, 0x4e0811a0)
+      b <- wrap_sub(b, bit_xor(d, bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 21), c)
+      a <- wrap_add(a, data[unchecked i + 4])
+      a <- wrap_add(a, 0xf7537e81)
+      a <- wrap_sub(a, bit_xor(c, bit_andnot(d, b)))
+      a <- wrap_add(rotate_bits_left(a, 6), b)
+      d <- wrap_add(d, data[unchecked i + 11])
+      d <- wrap_add(d, 0xbd3af234)
+      d <- wrap_sub(d, bit_xor(b, bit_andnot(c, a)))
+      d <- wrap_add(rotate_bits_left(d, 10), a)
+      c <- wrap_add(c, data[unchecked i + 2])
+      c <- wrap_add(c, 0x2ad7d2ba)
+      c <- wrap_sub(c, bit_xor(a, bit_andnot(b, d)))
+      c <- wrap_add(rotate_bits_left(c, 15), d)
+      b <- wrap_add(b, data[unchecked i + 9])
+      b <- wrap_add(b, 0xeb86d390)
+      b <- wrap_sub(b, bit_xor(d, bit_andnot(a, c)))
+      b <- wrap_add(rotate_bits_left(b, 21), c)
+
+      chain[unchecked 0] <- wrap_add(a, chain[unchecked 0])
+      chain[unchecked 1] <- wrap_add(b, chain[unchecked 1])
+      chain[unchecked 2] <- wrap_add(c, chain[unchecked 2])
+      chain[unchecked 3] <- wrap_add(d, chain[unchecked 3])
+    }
+
+    chain[unchecked <20>] <- v3
+    chain[unchecked <4>] <- abcd
+    chain[unchecked <8>] <- e
+    chain[unchecked <12>] <- abef
+    chain[unchecked <16>] <- cdgh
+
+const reduction: [8]u32 = [
+  0x751997d0, 1, 0xccaa009e, 0,
+  0xf7011641, 0xb4e5b025, 0xdb710641, 1
+]
+
+run reduce_crc(chain: mut []u32, k: []u32):
+  let v = chain[<20>]
+  let zero = bit_xor(v, v)
+  let key = k[<0>]
+  let poly = k[<4>]
+  let upper = shuffle(v, zero, [2, 3, 4, 5])
+  let r = bit_xor(carryless_mul(v, key, <0>, <1>), upper)
+  let q = carryless_mul(r, poly, <0>, <0>)
+  chain[<20>] <- bit_xor(r, carryless_mul(q, poly, <0>, <1>))
+
+~~ Initialise and finish the four digests in Rake's slow tier.
+~~ The state layout matches the order of the words in each rack.
+slow put_word(out: ptr u8, pos: i32, word: u32, big: bool):
+  for b from 0 up to 4:
+    let i = if big then 3 - b else b
+    let byte = shift_bits_right(word, 8 * b)
+    out[unchecked pos + i] <- wrap(u8, byte)
+
+~~ The caller supplies n bytes and room for 72 output bytes.
+~~ Write CRC-32, MD5, SHA-1 and SHA-256 in catalogue order.
+slow rake_sum(p: ptr const u8, n: i32, out: ptr u8):
+  chain: [24]u32 := [
+    0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476,
+    0x10325476, 0x98badcfe, 0xefcdab89, 0x67452301,
+    0, 0, 0, 0xc3d2e1f0,
+    0x9b05688c, 0x510e527f, 0xbb67ae85, 0x6a09e667,
+    0x5be0cd19, 0x1f83d9ab, 0xa54ff53a, 0x3c6ef372,
+    0xffffffff, 0, 0, 0
+  ]
+  crc: u32 := 0xffffffff
+  let whole = n - n % 64
+  if whole > 0:
+    let head = bitcast(ptr const (), p)
+    let start = bitcast(ptr const u32, head)
+    let words = unchecked_view(start, whole / 4)
+    ~~ Like Hashr, consume 32 KiB at a time. Resume each
+    ~~ chunk with the reduced CRC in the low word.
+    for i from 0 up to whole / 4 by 8192:
+      let size = min(8192, whole / 4 - i)
+      compress(slice(words, i, size), chain, rounds)
+      reduce_crc(chain, reduction)
+      crc <- chain[22]
+      chain[20] <- crc
+      chain[21] <- 0
+      chain[22] <- 0
+      chain[23] <- 0
+
+  ~~ The final length is little endian in MD5 and big endian
+  ~~ in the two SHA digests. Only the data contributes to CRC.
+  tail: [32]u32 := [0; 32]
+  let base = bitcast(ptr (), addr(tail[0]))
+  let bytes = bitcast(ptr u8, base)
+  let left = n - whole
+  for i from 0 up to left:
+    let v = p[unchecked whole + i]
+    bytes[unchecked i] <- v
+    crc <- bit_xor(crc, u32(v))
+    for j from 0 up to 8:
+      let odd = wrap_sub(u32(0), bit_and(crc, 1))
+      let term = bit_and(odd, 0xedb88320)
+      crc <- bit_xor(shift_bits_right(crc, 1), term)
+  bytes[unchecked left] <- 128
+  let end = if left < 56 then 64 else 128
+  let bits = u64(n) * 8
+  let last = slice(tail, 0, end / 4)
+  md := chain
+  for i from 0 up to 8:
+    bytes[unchecked end - 8 + i] <- wrap(u8,
+      shift_bits_right(bits, i * 8))
+  compress(last, md, rounds)
+  for i from 0 up to 8:
+    bytes[unchecked end - 1 - i] <- wrap(u8,
+      shift_bits_right(bits, i * 8))
+  compress(last, chain, rounds)
+  put_word(out, 0, bit_not(crc), true)
+  for i from 0 up to 4:
+    put_word(out, 4 + i * 4, md[i], false)
+    put_word(out, 20 + i * 4, chain[7 - i], true)
+  put_word(out, 36, chain[11], true)
+  for i from 0 up to 2:
+    put_word(out, 40 + 4 * i, chain[15 - i], true)
+    put_word(out, 48 + 4 * i, chain[19 - i], true)
+    put_word(out, 56 + 4 * i, chain[13 - i], true)
+    put_word(out, 64 + 4 * i, chain[17 - i], true)

@@ -7,6 +7,13 @@ only when the compiler implements it and the tests cover it.
 
 ## Unreleased
 
+- Counted x86 view runs keep independent scalar and SIMD instructions
+  in the same loop. `--schedule source` shows the order before merging.
+- The 128-bit x86 profile can use SHA, SSSE3 and carryless multiplication
+  for four-word operations. Enable these with `--x86-features`.
+- [Hashr](demo/hashr/README.md) compares both schedules on four checksums.
+  [Levenshtein](demo/levenshtein/README.md) uses 16-bit racks on AVX2.
+
 - Runs apply calculations to whole stacks. `run name(...) -> stack P` ends with
   `s with { field: e }`, optionally masked by `where p`, or `compact s where p`.
   The `for chunk in s using D up to <count>` traversal, `yield`, `mut stack`

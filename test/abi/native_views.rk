@@ -1,0 +1,41 @@
+~~ Exercise a cycle of simultaneous rack transfers and a
+~~ scalar store which can alias either rack access.
+run evolve(src: []u32, dst: mut []u32, <n: i32>):
+  a := dst[<64>]
+  b := dst[<80>]
+  c := dst[<96>]
+  for <i: i32> from <0> up to <n>:
+    let row = src[unchecked <i>]
+    let next = bit_xor(row + a, b)
+    let <bias: u32> = slow {
+      let value = wrap_add(dst[unchecked 48], src[unchecked i])
+      let r = rotate_bits_left(value, 7)
+      dst[unchecked 48] <- r
+      r
+    }
+    dst[<i>] <- next + <bias>
+    let first = a
+    a <- b
+    b <- c
+    c <- first
+  dst[<64>] <- a
+  dst[<80>] <- b
+  dst[<96>] <- c
+
+~~ A forwarded load is safe only after the first trip check.
+run accumulate(input: []u32, out: mut []u32, <n: i32>):
+  total := out[<0>]
+  for <i: i32> from <0> up to <n>:
+    total <- total + input[unchecked <i>]
+    slow {
+      let s = out[unchecked 32]
+      out[unchecked 32] <- wrap_add(s, input[unchecked i])
+    }
+  out[<0>] <- total
+
+run checked(input: []u32, out: mut []u32):
+  let x = input[<0>]
+  slow {
+    out[0] <- out[0] + input[0]
+  }
+  out[<1>] <- x

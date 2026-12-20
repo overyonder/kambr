@@ -52,7 +52,7 @@ ISPC maintains familiar imperative loop constructs, indices, assignments and poi
 | Divergence | `if`, loops and calls become uniform or varying from their operands | tines define masks, through blocks compute under them, and a sweep picks each lane's result |
 | Back end | LLVM selects instructions and allocates registers, for CPUs and Intel Xe GPUs | Rake's own selection and allocation for SSE2, AVX2, AVX-512F and NEON, and C intrinsics for WebAssembly |
 | Machine rules | gang semantics are preserved | the compiler also rejects split racks, scalar lane loops, spills and helper calls wherever the profile forbids them |
-| Maturity | an established production compiler, used in renderers such as [OSPRay](https://www.ospray.org/index.html) and [Embree](https://github.com/RenderKit/embree) | native stack runs compile on four CPU profiles and WebAssembly, while native general runs and GPU targets are in progress |
+| Maturity | an established production compiler, used in renderers such as [OSPRay](https://www.ospray.org/index.html) and [Embree](https://github.com/RenderKit/embree) | stack runs on four CPU profiles and WebAssembly, integer view runs on x86 and general view runs on WebAssembly |
 
 The ISPC [performance guide](https://ispc.github.io/perfguide.html) and its [Xe guide](https://ispc.github.io/ispc_for_xe.html) explain the penalties for irregular accesses which must become gathers, scatters or serialised loads. Or for register pressure which leads to spills. Rake takes these penalties as hard rules, which it will reject your program for violating. It also includes diagnostics identifying the offending operation. The [ISPC guide](https://ispc.github.io/ispc.html) describes the language.
 
@@ -80,3 +80,66 @@ Bend 2's API requires the programmer to provide independent work that all takes 
 | [Taichi](https://docs.taichi-lang.org/docs/hello_world) | parallel kernels for CPUs and GPUs, embedded in Python | portable parallel iteration and data layout, with no proof of a fixed SIMD representation |
 | [Mojo](https://mojolang.org/docs/manual/types/#simd-and-dtype) | a systems language with parameterised SIMD values and CPU and GPU facilities | the width is a `SIMD` type parameter, whereas a Rake profile fixes it and rejects a rack too wide for one register |
 | Research languages | Impala and AnyDSL, Lift and Shine, Accelerate and Dex | staged compilation, rewrite systems and functional data parallelism |
+## Four checksums in one pass
+
+Hashr computes CRC-32, MD5, SHA-1 and SHA-256 for the same file. Each
+MD5 step depends on the last. The SHA instructions have their own
+chain of dependencies. While the CPU waits for the next MD5 input,
+it can work on SHA.
+
+In [the Rake implementation](https://github.com/rakelang/rake/tree/main/demo/hashr),
+MD5 runs inside a `slow` block. The [x86 scheduler](BACKEND.md#scheduling-x86-view-runs)
+mixes that scalar work with independent SIMD instructions. Switching
+from source order to interleaving cut CPU time by **22%**. The two
+builds used the same instructions in a different order.
+
+| Implementation | CPU time for 64 MiB |
+| --- | ---: |
+| Rake, interleaved | 76.0 ms |
+| Hand-scheduled assembly | 78.9 ms |
+| Hashr in Odin | 90.5 ms |
+| Rake, source order | 97.1 ms |
+| RustCrypto with assembly MD5 | 161.3 ms |
+| RustCrypto | 166.2 ms |
+
+The Rake version used **16% less CPU time** than Hashr in Odin.
+For the assembly comparison we took the loop from the Odin build
+and reordered its instructions by hand. The Rust versions called
+crc32fast and the three RustCrypto hash functions once per chunk.
+
+These are medians of 21 runs per implementation on one logical CPU
+of a Ryzen 7 5800X3D under Linux. Each run read one buffer in 32 KiB
+chunks and wrote all four checksums, including padding and final byte
+order. We rotated the order of the implementations and compared all
+72 output bytes with the Odin standard library after every run.
+
+[Try the two schedules in the tutorial](PLAYGROUND.md#13-scalar-and-vector-instructions).
+
+## Levenshtein distance
+
+The [edit distance benchmark](https://github.com/bddicken/languages/tree/main/levenshtein)
+asks how many insertions, deletions and substitutions turn one word
+into another. Rake computes cells along an anti-diagonal of the table.
+Each cell on that line depends only on earlier lines. Two AVX2 racks
+of 16-bit scores let one loop iteration update 32 cells.
+
+| Implementation | 2,556 pairs | 7,656 ordered pairs |
+| --- | ---: | ---: |
+| Rake, AVX2 | 4.685 ms | 38.607 ms |
+| Mk, SIMD | 11.717 ms | 101.585 ms |
+| Mk, scalar | 35.323 ms | 385.788 ms |
+| C | 57.083 ms | 601.725 ms |
+| Rust | 68.283 ms | 858.211 ms |
+| Odin | 68.959 ms | 754.728 ms |
+| Zig | 83.237 ms | 972.897 ms |
+
+The current list has 72 words, with each pair counted once. The
+older list has 88 words, with both orders counted. We compared
+every distance against the benchmark's C implementation. The sums
+are 554,324 and 2,908,328 respectively.
+
+These are median elapsed times over 21 runs on the same Ryzen,
+including allocation of the results and excluding file I/O and
+validation. We used [Rezo Bolkvadze's Mk code](https://pastebin.com/8mRh8GDp)
+and the benchmark's C, Odin, Rust and Zig distance functions.
+[Run the comparison](https://github.com/rakelang/rake/tree/main/demo/levenshtein).
