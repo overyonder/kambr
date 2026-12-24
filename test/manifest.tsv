@@ -76,7 +76,7 @@ test/abi/process_arguments.kambr	abi	x86-sse2	4	program	native-c-interop	-
 test/abi/native_mixed.kambr	abi	x86-sse2	4	program	native-c-interop	-
 test/abi/native_mixed_x86.kambr	abi	x86-sse2	4	program	native-c-interop	-
 test/abi/native_bits.kambr	abi	x86-sse2	4	program	native-c-interop	-
-test/abi/native_narrow_bits.kambr	abi	x86-sse2	4	program	native-c-interop	-
+test/abi/native_narrow_bits.kambr	abi	x86-avx2	8	program	native-c-interop	-
 test/abi/native_views.kambr	abi	x86-sse2	4	program	native-c-interop	-
 test/abi/native_streams.kambr	abi	x86-avx2	8	program	native-c-interop	-
 test/abi/opaque.kambr	abi	wasm-simd128	4	program	c-interop	-

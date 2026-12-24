@@ -10,18 +10,22 @@ exception Register_pressure of Ast.loc * bank
 let dword = Target.x86_dword
 let fmt = Printf.sprintf
 
-let address a = fmt "[%s%s + %d]" a.pointer
+(* Scalar operations clear the upper half of a register, so an
+   index can use all of it. *)
+let qword r = List.find (fun q -> dword q = r)
+  ("rax" :: Target.x86_callee_saved @ Array.to_list Target.x86_arguments)
+
+let address register a = fmt "[%s%s%s + %d]" a.pointer
   (if a.index then fmt " + r10*%d" a.scale else "")
+  (match a.by with
+   | Some v -> fmt " + %s*%d" (qword (register v)) a.scale | None -> "")
   (a.scale * a.offset)
 
 let count_uses body outputs =
   let counts = Hashtbl.create 64 in
-  let add = function
-    | Id id ->
-        let n = Option.value (Hashtbl.find_opt counts id)
-          ~default:0 in
-        Hashtbl.replace counts id (n + 1)
-    | _ -> () in
+  let add v = List.iter (fun id ->
+    let n = Option.value (Hashtbl.find_opt counts id) ~default:0 in
+    Hashtbl.replace counts id (n + 1)) (reads v) in
   List.iter (fun i -> List.iter add i.args) body;
   List.iter add outputs;
   counts
@@ -118,14 +122,14 @@ let emit ~profile ~features ~order ~forward ~hoist buffer (run : Tier_ir.run) =
     let implicit = fixed_inputs body uses in
     let live id = match Hashtbl.find_opt uses id with
       | Some n -> n > 0 | None -> false in
-    let use = function
-      | Id n -> Hashtbl.replace uses n (Hashtbl.find uses n - 1)
-      | _ -> () in
-    let operand = function
+    let use v = List.iter (fun n ->
+      Hashtbl.replace uses n (Hashtbl.find uses n - 1)) (reads v) in
+    let rec operand = function
       | Id id -> Hashtbl.find regs id
       | Immediate n -> constant n
       | Argument r -> dword r
-      | Memory a -> "DWORD PTR " ^ address a in
+      | Memory a -> "DWORD PTR " ^ address operand a in
+    let address = address operand in
     let rack_operand = function
       | Memory a ->
           (if wide then "ZMMWORD PTR " else "YMMWORD PTR ") ^ address a
@@ -217,7 +221,9 @@ let emit ~profile ~features ~order ~forward ~hoist buffer (run : Tier_ir.run) =
           | Max when byte && not signed -> "pmaxub"
           | Min when byte && not sse -> "pminsb"
           | Max when byte && not sse -> "pmaxsb"
-          | Wrap_mul | Min | Max | Shl | Shr | Shr_signed when byte ->
+          | Shl when byte -> "psllw"
+          | Shr when byte -> "psrlw"
+          | Wrap_mul | Min | Max | Shr_signed when byte ->
               reject loc "x86 has no such operation on bytes"
           | Wrap_add -> if half then "paddw" else "paddd"
           | Wrap_sub -> if half then "psubw" else "psubd"
@@ -361,7 +367,7 @@ let emit ~profile ~features ~order ~forward ~hoist buffer (run : Tier_ir.run) =
              boundary "cmp %s, r11d" (dword count))
            else boundary "cmp %s, %d" (dword count) last;
            trap "jb"
-       | Store a, [x] ->
+       | Store a, x :: _ ->
            if i.bank = Gpr then
              boundary "mov DWORD PTR %s, %s" (address a) (operand x)
            else boundary "%s %s, %s"
@@ -406,6 +412,17 @@ let emit ~profile ~features ~order ~forward ~hoist buffer (run : Tier_ir.run) =
                simd "vpternlogd %s{k1}{z}, %s, %s, 255" d d d)
              else simd "v%s %s, %s, %s" cmp d (operand x) (rack_operand y))
        | Bits, args -> bits args
+       | Lookup, [entries; x] ->
+           if sse then (
+             require loc Target.Ssse3;
+             two "pshufb" entries x)
+           else
+             let d = dst ~flexible:true ~reuse:(if dies x then x else entries) () in
+             simd "vpshufb %s, %s, %s" d (operand entries) (operand x)
+       | Popcount, [x] ->
+           if sse then reject loc "SSE2 has no population count";
+           let d = dst ~reuse:x () in
+           scalar "popcnt %s, %s" d (operand x)
        | Words op, args -> words op args
        | Shuffle indices, args -> shuffle indices args
        | Loop loop, _ ->
@@ -463,9 +480,8 @@ let emit ~profile ~features ~order ~forward ~hoist buffer (run : Tier_ir.run) =
            boundary "jb %s" top;
            mark finish
        | _ -> assert false);
-      List.iter (function
-        | Id n when not (live n) -> Hashtbl.remove regs n
-        | _ -> ()) i.args
+      List.iter (fun v -> List.iter (fun n ->
+        if not (live n) then Hashtbl.remove regs n) (reads v)) i.args
     ) body in
   region (Hashtbl.create 32) instructions [] [];
   let saved = List.filter (fun r -> List.mem (dword r) !saved)

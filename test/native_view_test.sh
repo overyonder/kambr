@@ -33,7 +33,9 @@ for profile in x86-sse2 x86-avx2 x86-avx512; do
     "$root/test/abi/native_bits.kambr" -o "$tmp/bits.o"
   narrow=()
   if [[ "$profile" != x86-avx512 ]]; then
-    "$kambrc" --target "$profile" --verify-native \
+    features=()
+    [[ "$profile" != x86-sse2 ]] || features=(--x86-features ssse3)
+    "$kambrc" --target "$profile" "${features[@]}" --verify-native \
       "$root/test/abi/native_narrow_bits.kambr" -o "$tmp/narrow.o"
     narrow=(-DNARROW "$tmp/narrow.o")
   fi

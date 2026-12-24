@@ -15,9 +15,9 @@ type address = {
   offset : int;
   scale : int;
   step : int;  (* bytes the pointer itself moves on each iteration *)
+  by : value option;  (* an index that isn't the loop's own *)
 }
-
-type value =
+and value =
   | Id of int
   | Immediate of int64
   | Argument of string
@@ -33,6 +33,8 @@ type op =
   | Splat
   | Shuffle of int list
   | Equal
+  | Lookup
+  | Popcount
   | Bits  (* one bit for each lane of one or two masks *)
   | Words of Word_group.t
   | Fence
@@ -53,6 +55,14 @@ and loop = {
   carried : (int * value) list;
 }
 
+(* The values that an operand reads *)
+let rec reads = function
+  | Id id -> [id]
+  | Memory {by = Some v; _} -> reads v
+  | _ -> []
+
+let index_of a = Option.to_list a.by
+
 (* Forward a scalar store to the next iteration's first read.
    Leave the store in place. A later read from another view can
    still observe it. Any possibly overlapping store kills the
@@ -61,7 +71,7 @@ and loop = {
    them after the trip check is safe. *)
 let forwardable lanes body =
   let rec initial acc = function
-    | {op = Load ({index = false; step = 0; _} as a); bank = Gpr;
+    | {op = Load ({index = false; step = 0; by = None; _} as a); bank = Gpr;
        id; _} :: rest -> initial ((id, a) :: acc) rest
     | {op = Check _ | Store _ | Loop _ | Fence
           | Binary ((Add | Sub), _); _} :: _ -> List.rev acc
@@ -71,7 +81,7 @@ let forwardable lanes body =
     | [] -> None
     | {op = Store b; bank; args; _} :: rest ->
         let width = if bank = Gpr then 1 else lanes in
-        if b.pointer <> a.pointer || b.index then None
+        if b.pointer <> a.pointer || b.index || b.by <> None then None
         else if b.offset + width <= a.offset ||
                 b.offset > a.offset then last_write a rest
         else (match bank, args with
@@ -152,7 +162,7 @@ let constant e = match folded e with
    An index divided by a constant advances more slowly than any
    x86 address scale can say, as with one word of bits for 32
    elements. The view's own pointer moves along instead. *)
-let address s base (i : expr) checked width scale =
+let rec address s base (i : expr) checked width scale =
   let pointer, count = view s base in
   if Hashtbl.mem s.moved pointer then
     reject i.loc "a loop with a divided index has used up this view";
@@ -172,30 +182,36 @@ let address s base (i : expr) checked width scale =
     | _ -> reject i.loc
         "a view index divides a loop index whose start and stride are \
          multiples of the divisor" in
+  let counter name = match s.counter with
+    | Some c -> c.name = name | None -> false in
   let index, offset, step = match i.k with
-    | Var name -> affine name 0
+    | Var name when counter name -> affine name 0
     | Binary (Div, {k = Var name; _}, d) -> divided name (constant d) 0
     | Binary ((Add | Wrap_add),
         {k = Binary (Div, {k = Var name; _}, d); _}, delta) ->
         divided name (constant d) (constant delta)
-    | Binary ((Add | Wrap_add), {k = Var name; _}, d) ->
+    | Binary ((Add | Wrap_add), {k = Var name; _}, d) when counter name ->
         affine name (constant d)
-    | _ -> (match folded i with
-        | Some n -> false, n, 0
-        | None -> reject i.loc
-            "expected a constant or affine view index") in
+    | _ -> false, Option.value (folded i) ~default:0, 0 in
+  let by =
+    if index || step > 0 || folded i <> None then None
+    else if checked then reject i.loc
+      "a checked view index is a constant or a loop index plus one"
+    else match scalar s i with
+      | Id _ as v -> Some v
+      | v -> Some (emit s i.loc Gpr Copy [v]) in
   if offset > 0x7fffffff / scale then
     reject i.loc "view offset exceeds a signed x86 displacement";
-  let addr = {pointer; index; offset; scale; step} in
+  let addr = {pointer; index; offset; scale; step; by} in
   if checked then issue s i.loc Gpr (Check (addr, count, width)) [];
   addr
 
-let signed_word (e : expr) =
+and signed_word (e : expr) =
   match e.ty with
   | Sc (SInt | SUint as a) -> a = SInt
   | _ -> reject e.loc "native scalar arithmetic requires i32 or u32"
 
-let rec scalar s (e : expr) =
+and scalar s (e : expr) =
   let loc = e.loc in
   match e.k with
   | Int n -> ignore (signed_word e); Immediate n
@@ -203,7 +219,11 @@ let rec scalar s (e : expr) =
   | Length v -> Argument (snd (view s v))
   | Elem (v, i, checked) ->
       ignore (signed_word e);
-      emit s loc Gpr (Load (address s v i checked 1 4)) []
+      let src = address s v i checked 1 4 in
+      emit s loc Gpr (Load src) (index_of src)
+  | Count_bits (Popcnt, x) ->
+      ignore (signed_word e);
+      emit s loc Gpr Popcount [scalar s x]
   | Unary (Bit_not, x) ->
       emit s loc Gpr Complement [scalar s x]
   | Binary (op, x, y) ->
@@ -226,7 +246,7 @@ let rec scalar s (e : expr) =
             ignore (signed_word x);
             let src = scalar s x in
             let dst = address s v i checked 1 4 in
-            issue s stmt.sloc Gpr (Store dst) [src]
+            issue s stmt.sloc Gpr (Store dst) (src :: index_of dst)
         | Eval x -> ignore (scalar s x)
         | _ -> reject stmt.sloc
             "native slow blocks require straight-line i32/u32 code"
@@ -291,7 +311,17 @@ let rec rack s signed (e : Ast.expr) =
       let op = match n with
         | "shift_bits_left" -> Shl | "shift_bits_right" -> Shr
         | _ -> Shr_signed in
-      make (Binary (op, false)) [lower x; Immediate amount]
+      let shifted = make (Binary (op, false)) [lower x; Immediate amount] in
+      if s.item_size > 1 then shifted
+      else
+        (* x86 shifts words, so take out what came from the other byte. *)
+        let n = Int64.to_int amount in
+        let keep = if op = Shl then 0xff lsl n land 0xff else 0xff lsr n in
+        make (Binary (Bit_and, false))
+          [shifted; splat s loc (Immediate (Int64.of_int keep))]
+  | ECall ("lookup_bytes", [entries; indices]) ->
+      let entries = lower entries in
+      make Lookup [entries; lower indices]
   | EShuffle ({v = ETuple xs; _}, indices) ->
       make (Shuffle indices) (List.map lower xs)
   | EShuffle (x, indices) -> make (Shuffle indices) [lower x]
@@ -344,10 +374,10 @@ let rec statements s body =
         if rack_size loc elem <> s.item_size then
           reject loc "view load changes element width";
         let src = address s base idx checked s.lanes s.item_size in
-        set n (emit s loc Simd (Load src) [])
+        set n (emit s loc Simd (Load src) (index_of src))
     | R_store (base, idx, n, checked) ->
         let dst = address s base idx checked s.lanes s.item_size in
-        issue s loc Simd (Store dst) [lookup n]
+        issue s loc Simd (Store dst) (lookup n :: index_of dst)
     | R_location (n, _, initial) | R_set (n, initial) ->
         set n (lookup initial)
     | R_block block ->
@@ -393,7 +423,9 @@ and loop s loc name first upto by body =
   List.iter (fun i -> Hashtbl.replace local i.id ()) inner.code;
   let carried = List.map (fun (n, id) ->
     id, get inner loc n) headers in
-  let inputs = List.concat_map (fun i -> i.args) inner.code
+  let inputs = List.concat_map (fun i ->
+      List.concat_map (fun v -> List.map (fun n -> Id n) (reads v)) i.args)
+      inner.code
     @ List.map (fun (_, id) -> Id id) headers
     @ List.map snd carried @ [limit]
     |> List.filter (function
