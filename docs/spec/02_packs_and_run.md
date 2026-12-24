@@ -278,9 +278,10 @@ same function. Each view takes two System V AMD64 argument registers,
 one for its address and one for the element count. Each `i32` or `u32`
 uniform takes one. A run can use up to six argument registers.
 
-Choose one element width for the whole run. All three x86 profiles
-support 32-bit integer views. SSE2 and AVX2 also support 16-bit integer
-views. Operations include wrapping rack addition and subtraction,
+All racks in a run have the same element width. The three x86 profiles
+support racks of 32-bit integers. SSE2 and AVX2 also support bytes and
+16-bit integers. A 32-bit view beside a narrower one takes scalar loads
+and stores in a slow block. Operations include wrapping rack addition and subtraction,
 bitwise logic, constant shifts and contiguous loads and stores.
 The exact instruction set depends on the profile. For example, AVX2
 can take the signed maximum of two 16-bit racks. AVX-512F alone
@@ -292,6 +293,27 @@ index plus a nonnegative constant. The compiler checks that the
 addition fits even on the last iteration. An ordinary view access
 then checks the full width at the access. With `unchecked` the caller
 is responsible for every lane, including the final rack.
+
+`bitmask` turns a comparison into a `u32` with one bit for each lane.
+Given two masks, it puts the lanes of the second after those of the
+first, up to 32 bits in all. This run marks the elements of a column
+that hold one value:
+
+<!-- kambr-check: verify x86-avx2 -->
+```kambr
+run marked(column: []u16, <value: u16>, bits: mut []u32):
+  let <n: i32> = slow { count(column) }
+  for <i: i32> from <0> up to <n> by <32>:
+    let low = column[unchecked <i>] = <value>
+    let high = column[unchecked <i> + <16>] = <value>
+    let <word: u32> = bitmask(low, high)
+    slow { bits[unchecked i / 32] <- word }
+```
+
+An index can also be the loop index divided by a constant, as in the last
+line. The loop's start and stride have to be multiples of that constant,
+and the access has to be `unchecked`. The compiler moves the view's own
+pointer along, so the run can't use that view again after the loop.
 
 A [slow block](08_slow_tier.md#slow-blocks) can compute with
 `i32` and `u32` values and update 32-bit views. Keep the block

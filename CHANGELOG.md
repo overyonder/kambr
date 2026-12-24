@@ -5,6 +5,15 @@ website. Releases before 1.0 may still change the source language and the binary
 boundaries between versions. A design in the documentation gets a version
 only when the compiler implements it and the tests cover it.
 
+## Unreleased
+
+- Counted x86 loops can turn comparisons into words of bits. `bitmask` takes one
+  or two masks, and racks of bytes and 16-bit integers compare with a uniform.
+  [Filters](demo/filters) uses this to search a table's columns.
+- AVX2 and AVX-512 loops no longer load a rack in an instruction of its own if
+  the next one can read it from memory. Uniforms are broadcast before the loop,
+  so that's only done once.
+
 ## 0.8.0
 
 - Rake is now Kambr. Rename `.rk` files to `.kambr`, replace the `rake`

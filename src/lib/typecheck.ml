@@ -638,6 +638,17 @@ let rec infer_expr env (expr: Ast.expr) : t =
            | "shift_bits_right_signed") as name, args) ->
       type_errorf expr.loc "%s expects 2 arguments, got %d" name (List.length args)
 
+  | ECall ("lookup_bytes", [entries; indices]) ->
+      require_feature env expr.loc Capabilities.Integer_rack_bits;
+      if not (x86_views env) then
+        type_errorf expr.loc "lookup_bytes requires an x86 view run";
+      List.iter (fun rack -> match infer_expr env rack with
+        | Rack SUint8 -> ()
+        | actual ->
+            type_errorf rack.loc "lookup_bytes takes two u8s racks, got %s" (show_concise actual))
+        [entries; indices];
+      Rack SUint8
+
   | ECall ("bitmask", [mask]) ->
       require_feature env expr.loc Capabilities.Bitmask_reduction;
       (match infer_expr env mask with

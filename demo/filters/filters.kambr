@@ -23,6 +23,24 @@ run match_bytes(
       let <word: u32> = bitmask(found)
       slow { bits[unchecked i / 32 + k] <- word }
 
+~~ The elements whose value is in a set. Value v is bit
+~~ (v >> 4) & 7 of byte v & 15, in low if v is below 128 and in
+~~ high otherwise. A rack looks up in each half of itself, so
+~~ sets holds low twice, high twice, and then twice the 16 bytes
+~~ 1, 2, 4 ... 128, 1, 2, 4 ... 128.
+run match_set(column: []u8, sets: []u8, bits: mut []u32):
+  let <n: i32> = slow { count(column) }
+  let low = sets[unchecked <0>]
+  let high = sets[unchecked <32>]
+  let single = sets[unchecked <64>]
+  for <i: i32> from <0> up to <n> by <64>:
+    repeat <k: i32> from <0> up to <2>:
+      let values = column[unchecked <i> + <k> * <32>]
+      let row = bit_or(lookup_bytes(low, values), lookup_bytes(high, bit_xor(values, <128>)))
+      let bit = lookup_bytes(single, shift_bits_right(values, 4))
+      let <word: u32> = bitmask(bit_and(row, bit) = bit)
+      slow { bits[unchecked i / 32 + k] <- word }
+
 run keep(bits: mut []u32, other: []u32):
   let <n: i32> = slow { count(bits) }
   for <i: i32> from <0> up to <n> by <8>:
@@ -39,3 +57,33 @@ slow list(bits: []u64, out: mut []u32) -> i32:
       n <- wrap_add(n, 1)
     base <- wrap_add(base, 64)
   return wrap(i32, n)
+
+~~ The same numbers as list, eight at a time, in the same time
+~~ however many there are. Row b of the table has the places of
+~~ the set bits of byte b. The run counts in out[0], so that's
+~~ how many there are, and the caller still has to put the first
+~~ number there. It writes up to eight elements past the last.
+run list_eight(bits: []u32, table: []u32, out: mut []u32):
+  let <words: i32> = slow { count(bits) }
+  slow { out[unchecked 0] <- 0 }
+  ~~ Byte 0 has no bits, so its row is all zeros.
+  base := table[unchecked <0>]
+  for <i: i32> from <0> up to <words>:
+    let <w: u32> = slow { bits[unchecked i] }
+    let <n0: u32> = slow { out[unchecked 0] }
+    let <a: u32> = slow { bit_and(shift_bits_left(w, 3), 2040) }
+    out[unchecked <n0>] <- table[unchecked <a>] + base
+    let <n1: u32> = slow { wrap_add(n0, popcount(a)) }
+    base <- base + <8>
+    let <b: u32> = slow { bit_and(shift_bits_right(w, 5), 2040) }
+    out[unchecked <n1>] <- table[unchecked <b>] + base
+    let <n2: u32> = slow { wrap_add(n1, popcount(b)) }
+    base <- base + <8>
+    let <c: u32> = slow { bit_and(shift_bits_right(w, 13), 2040) }
+    out[unchecked <n2>] <- table[unchecked <c>] + base
+    let <n3: u32> = slow { wrap_add(n2, popcount(c)) }
+    base <- base + <8>
+    let <d: u32> = slow { bit_and(shift_bits_right(w, 21), 2040) }
+    out[unchecked <n3>] <- table[unchecked <d>] + base
+    base <- base + <8>
+    slow { out[unchecked 0] <- wrap_add(n3, popcount(d)) }

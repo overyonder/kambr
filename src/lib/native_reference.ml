@@ -919,6 +919,17 @@ let rec eval_expr ~lanes env (expr : expr) =
          | U32_rack xs, U32_rack ys when same xs ys -> Ok (U32_rack (Array.map2 (fun x y -> wrap_u32 (f64 x y)) xs ys))
          | I64_rack xs, I64_rack ys when same xs ys -> Ok (I64_rack (Array.map2 f64 xs ys))
          | _ -> error expr.loc (Operand_kind_mismatch { operation = name; left = value_kind a; right = Some (value_kind b) }))
+    | ECall ("lookup_bytes", [ entries; indices ]) ->
+        let* entries = eval_expr ~lanes env entries in
+        let* indices = eval_expr ~lanes env indices in
+        (match (entries, indices) with
+         | U8_rack xs, U8_rack is when Array.length xs = Array.length is ->
+             (* Each group of 16 lanes looks up in its own 16 entries. *)
+             Ok (U8_rack (Array.mapi (fun lane i ->
+               if i > 127 then 0 else xs.((lane land lnot 15) + (i land 15))) is))
+         | _ ->
+             error expr.loc
+               (Operand_kind_mismatch { operation = "lookup_bytes"; left = value_kind entries; right = Some (value_kind indices) }))
     | ECall (("shift_bits_left" | "shift_bits_right" | "shift_bits_right_signed") as name, [ x; count ]) ->
         let* x = eval_expr ~lanes env x in
         let* count =
