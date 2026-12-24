@@ -1104,6 +1104,17 @@ let rec eval_expr ~lanes env (expr : expr) =
          | value ->
              error expr.loc
                (Operand_kind_mismatch { operation = "bitmask"; left = value_kind value; right = None }))
+    | ECall ("bitmask", [ low; high ]) ->
+        let* low = eval_expr ~lanes env low in
+        let* high = eval_expr ~lanes env high in
+        (match low, high with
+         | Mask a, Mask b when Array.length a + Array.length b <= 32 ->
+             let bits = ref 0 in
+             Array.iteri (fun lane set -> if set then bits := !bits lor (1 lsl lane)) (Array.append a b);
+             Ok (U32_scalar !bits)
+         | _ ->
+             error expr.loc
+               (Operand_kind_mismatch { operation = "bitmask"; left = value_kind low; right = Some (value_kind high) }))
     | EShuffle (operand, indices) ->
         let rack_exprs = match operand.v with ETuple racks -> racks | _ -> [ operand ] in
         let* racks =

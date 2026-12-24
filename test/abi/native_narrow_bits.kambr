@@ -1,0 +1,20 @@
+run words(values: []u16, <field: u16>, <wanted: u16>, out: mut []u32):
+  let <n: i32> = slow { count(values) }
+  for <i: i32> from <0> up to <n> by <32>:
+    let low = bit_and(values[unchecked <i>], <field>) = <wanted>
+    let high = bit_and(values[unchecked <i> + <16>], <field>) = <wanted>
+    let <word: u32> = bitmask(low, high)
+    slow { out[unchecked i / 32] <- word }
+
+run half(values: []u16, <field: u16>, <wanted: u16>, out: mut []u32):
+  let <n: i32> = slow { count(values) }
+  for <i: i32> from <0> up to <n> by <32>:
+    let <word: u32> = bitmask(bit_and(values[unchecked <i>], <field>) = <wanted>)
+    slow { out[unchecked i / 32] <- word }
+
+run bytes(values: []u8, <field: u8>, <wanted: u8>, out: mut []u32):
+  let <n: i32> = slow { count(values) }
+  for <i: i32> from <0> up to <n> by <32>:
+    let sum = bit_and(values[unchecked <i>], <field>) + <1>
+    let <word: u32> = bitmask(sum - <1> = <wanted>)
+    slow { out[unchecked i / 32] <- word }

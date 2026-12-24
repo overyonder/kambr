@@ -433,6 +433,13 @@ let integer_arithmetic loc op t =
   | Mul, _ -> type_errorf loc "wasm-simd128 has no byte multiply; widen the bytes first"
   | _ -> type_errorf loc "integer racks have no lane division"
 
+(** Counted x86 loops compare more element types than the other
+    backends do. *)
+let x86_views env = match env.target with
+  | Capabilities.Frontend
+  | Profile (Target.X86_sse2 | X86_avx2 | X86_avx512) -> true
+  | Profile _ -> false
+
 (** The lane bits of a rack that bitwise operations and shifts take. *)
 let lane_bits = function
   | Rack (SUint8 | SInt8) -> Some 8
@@ -496,7 +503,9 @@ let rec infer_expr env (expr: Ast.expr) : t =
              type_errorf literal.loc "integer literal %Ld does not fit a u8 lane" value;
            let _ = op in
            Mask
-       | Rack (SInt16 | SInt | SUint | SInt64) | Rack SFloat ->
+       | Rack SUint16 when op <> Eq || not (x86_views env) ->
+           type_errorf expr.loc "u16 racks support only the equality comparison, in x86 view runs"
+       | Rack (SInt16 | SUint16 | SInt | SUint | SInt64) | Rack SFloat ->
            let value = integer_literal_value literal in
            if not (literal_fits rack_t value || rack_t = Rack SInt64 || rack_t = Rack SFloat) then
              type_errorf literal.loc "integer literal %Ld does not fit a %s lane" value (show_concise (element_type rack_t));
@@ -533,10 +542,14 @@ let rec infer_expr env (expr: Ast.expr) : t =
            integer_arithmetic expr.loc op (match lt with Rack _ -> lt | _ -> rt)
        | (Lt | Le | Gt | Ge | Eq | Ne)
          when (match (lt, rt) with
-               | (Rack s | Scalar s), (Rack s' | Scalar s') -> s = s' && is_integer_scalar_type s && s <> SUint8
+               | (Rack s | Scalar s), (Rack s' | Scalar s') ->
+                   s = s' && is_integer_scalar_type s
+                   && (s <> SUint8 || lt <> rt && op = Eq && x86_views env)
                | _ -> false) -> (
            match (lt, rt) with
            | Scalar _, Scalar _ -> Scalar SBool
+           | Rack (SUint8 | SUint16), _ | _, Rack (SUint8 | SUint16)
+             when op = Eq && x86_views env -> Mask
            | Rack (SUint16 | SInt8 | SUint64), _ | _, Rack (SUint16 | SInt8 | SUint64) ->
                type_errorf expr.loc "rack comparisons support u8, i16, i32, u32 and i64 lanes; this rack's element remains work in progress"
            | _ -> Mask)
@@ -632,8 +645,19 @@ let rec infer_expr env (expr: Ast.expr) : t =
        | actual ->
            type_errorf expr.loc "bitmask requires a mask, got %s" (show_concise actual))
 
+  | ECall ("bitmask", [low; high]) ->
+      require_feature env expr.loc Capabilities.Bitmask_reduction;
+      if not (x86_views env) then
+        type_errorf expr.loc "bitmask of two masks requires an x86 view run";
+      List.iter (fun mask -> match infer_expr env mask with
+        | Mask -> ()
+        | actual ->
+            type_errorf mask.loc "bitmask requires a mask, got %s" (show_concise actual))
+        [low; high];
+      Scalar SUint
+
   | ECall ("bitmask", args) ->
-      type_errorf expr.loc "bitmask expects exactly one argument, got %d" (List.length args)
+      type_errorf expr.loc "bitmask expects one or two masks, got %d arguments" (List.length args)
 
   | ECall (("abs" | "floor" | "ceil" | "trunc" | "nearest") as name, [ x ]) -> (
       match infer_expr env x with

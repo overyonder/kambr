@@ -14,6 +14,7 @@ type address = {
   index : bool;
   offset : int;
   scale : int;
+  step : int;  (* bytes the pointer itself moves on each iteration *)
 }
 
 type value =
@@ -32,6 +33,7 @@ type op =
   | Splat
   | Shuffle of int list
   | Equal
+  | Bits  (* one bit for each lane of one or two masks *)
   | Words of Word_group.t
   | Fence
   | Loop of loop
@@ -46,6 +48,7 @@ and loop = {
   start : int;
   stride : int;
   limit : value;
+  steps : (string * int) list;  (* pointers that move, in bytes *)
   body : instruction list;
   carried : (int * value) list;
 }
@@ -58,7 +61,7 @@ and loop = {
    them after the trip check is safe. *)
 let forwardable lanes body =
   let rec initial acc = function
-    | {op = Load ({index = false; _} as a); bank = Gpr;
+    | {op = Load ({index = false; step = 0; _} as a); bank = Gpr;
        id; _} :: rest -> initial ((id, a) :: acc) rest
     | {op = Check _ | Store _ | Loop _ | Fence
           | Binary ((Add | Sub), _); _} :: _ -> List.rev acc
@@ -80,12 +83,23 @@ let forwardable lanes body =
     Option.map (fun src -> id, a, src) (last_write a rev))
     (initial [] body)
 
+type counter = {
+  name : string;
+  first : int;
+  by : int;
+  last : int;
+}
+
 type scope = {
   lanes : int;
   item_size : int;
   views : (string, string * string) Hashtbl.t;
   values : (string, value) Hashtbl.t;
-  counter : (string * int) option;
+  hoist : bool;
+  counter : counter option;
+  moved : (string, unit) Hashtbl.t;  (* pointers that a loop has used up *)
+  splats : (value, value) Hashtbl.t;
+  outer : scope option;  (* where a loop's invariant broadcasts go *)
   next : int ref;
   mutable code : instruction list;
 }
@@ -112,34 +126,67 @@ let word loc = function
   | _ -> reject loc "native scalar work requires i32 or u32"
 
 let rack_size loc = function
+  | Types.SInt8 | SUint8 -> 1
   | Types.SInt16 | SUint16 -> 2
   | SInt | SUint -> 4
-  | _ -> reject loc "native views require 16- or 32-bit integers"
+  | _ -> reject loc "native views require 8-, 16- or 32-bit integers"
 
-let constant (e : expr) = match e.k with
-  | Int n when n >= 0L && n <= 0x7fffffffL -> Int64.to_int n
-  | _ -> reject e.loc "expected a nonnegative i32 constant"
+let rec folded (e : expr) = match e.k with
+  | Int n when n >= 0L && n <= 0x7fffffffL -> Some (Int64.to_int n)
+  | Binary ((Add | Mul) as op, a, b) ->
+      (match folded a, folded b with
+       | Some x, Some y ->
+           let n = if op = Add then x + y else x * y in
+           if n <= 0x7fffffff then Some n else None
+       | _ -> None)
+  | _ -> None
+
+let constant e = match folded e with
+  | Some n -> n
+  | None -> reject e.loc "expected a nonnegative i32 constant"
 
 (* Prove that an affine index can't overflow its source type.
    For example a loop starting at 0 by 16 can always add 15,
-   even at the largest possible signed i32 upper bound. *)
-let address s base (i : expr) checked width =
+   even at the largest possible signed i32 upper bound.
+
+   An index divided by a constant advances more slowly than any
+   x86 address scale can say, as with one word of bits for 32
+   elements. The view's own pointer moves along instead. *)
+let address s base (i : expr) checked width scale =
   let pointer, count = view s base in
-  let indexed name delta =
+  if Hashtbl.mem s.moved pointer then
+    reject i.loc "a loop with a divided index has used up this view";
+  let affine name delta =
     match s.counter with
-    | Some (n, last) when n = name && delta <= 0x7fffffff - last ->
-        true, delta
+    | Some c when c.name = name && delta <= 0x7fffffff - c.last ->
+        true, delta, 0
     | _ -> reject i.loc
         "view index must be a loop index plus a provably safe offset" in
-  let index, offset = match i.k with
-    | Int _ -> false, constant i
-    | Var name -> indexed name 0
+  let divided name d delta =
+    match s.counter with
+    | Some c when c.name = name && d > 0
+        && c.first mod d = 0 && c.by mod d = 0 ->
+        if checked then reject i.loc
+          "a divided view index needs an unchecked access";
+        false, c.first / d + delta, c.by / d * scale
+    | _ -> reject i.loc
+        "a view index divides a loop index whose start and stride are \
+         multiples of the divisor" in
+  let index, offset, step = match i.k with
+    | Var name -> affine name 0
+    | Binary (Div, {k = Var name; _}, d) -> divided name (constant d) 0
+    | Binary ((Add | Wrap_add),
+        {k = Binary (Div, {k = Var name; _}, d); _}, delta) ->
+        divided name (constant d) (constant delta)
     | Binary ((Add | Wrap_add), {k = Var name; _}, d) ->
-        indexed name (constant d)
-    | _ -> reject i.loc "expected a constant or affine view index" in
-  if offset > 0x7fffffff / s.item_size then
+        affine name (constant d)
+    | _ -> (match folded i with
+        | Some n -> false, n, 0
+        | None -> reject i.loc
+            "expected a constant or affine view index") in
+  if offset > 0x7fffffff / scale then
     reject i.loc "view offset exceeds a signed x86 displacement";
-  let addr = {pointer; index; offset; scale = s.item_size} in
+  let addr = {pointer; index; offset; scale; step} in
   if checked then issue s i.loc Gpr (Check (addr, count, width)) [];
   addr
 
@@ -156,7 +203,7 @@ let rec scalar s (e : expr) =
   | Length v -> Argument (snd (view s v))
   | Elem (v, i, checked) ->
       ignore (signed_word e);
-      emit s loc Gpr (Load (address s v i checked 1)) []
+      emit s loc Gpr (Load (address s v i checked 1 4)) []
   | Unary (Bit_not, x) ->
       emit s loc Gpr Complement [scalar s x]
   | Binary (op, x, y) ->
@@ -165,7 +212,7 @@ let rec scalar s (e : expr) =
       let b = match op, y.k with
         | (Add | Sub | Wrap_add | Wrap_sub | Wrap_mul
           | Bit_xor | Bit_or | Bit_and), Elem (v, i, checked) ->
-            Memory (address s v i checked 1)
+            Memory (address s v i checked 1 4)
         | _ -> scalar s y in
       emit s loc Gpr (Binary (op, signed)) [a; b]
   | Block (body, tail) ->
@@ -178,7 +225,7 @@ let rec scalar s (e : expr) =
         | Assign ({k = Elem (v, i, checked); _}, x) ->
             ignore (signed_word x);
             let src = scalar s x in
-            let dst = address s v i checked 1 in
+            let dst = address s v i checked 1 4 in
             issue s stmt.sloc Gpr (Store dst) [src]
         | Eval x -> ignore (scalar s x)
         | _ -> reject stmt.sloc
@@ -190,6 +237,24 @@ let rec scalar s (e : expr) =
       v
   | _ -> reject loc "unsupported operation in a native scalar block"
 
+(* A broadcast of a value from outside the loop runs once, ahead
+   of it. A value from inside has to be broadcast where it is. *)
+let splat s loc v =
+  let invariant = match v with
+    | Immediate _ -> true
+    | Argument r -> r <> "r10"
+    | Id id -> not (List.exists (fun i -> i.id = id) s.code)
+    | Memory _ -> false in
+  match s.outer with
+  | Some outer when invariant ->
+      (match Hashtbl.find_opt outer.splats v with
+       | Some r -> r
+       | None ->
+           let r = emit outer loc Simd Splat [v] in
+           Hashtbl.add outer.splats v r;
+           r)
+  | _ -> emit s loc Simd Splat [v]
+
 let rec rack s signed (e : Ast.expr) =
   let loc = e.loc in
   let lower = rack s signed in
@@ -200,9 +265,9 @@ let rec rack s signed (e : Ast.expr) =
     make (Binary (op, signed)) [a; b] in
   match e.v with
   | EVar n -> get s loc n
-  | EScalarVar n -> make Splat [get s loc n]
+  | EScalarVar n | EBroadcast {v = EScalarVar n; _} -> splat s loc (get s loc n)
   | EInt n | EBroadcast {v = EInt n; _} ->
-      make Splat [Immediate n]
+      splat s loc (Immediate n)
   | EBinop (x, Add, y) -> binary Wrap_add x y
   | EBinop (x, Sub, y) -> binary Wrap_sub x y
   | EBinop (x, Mul, y) -> binary Wrap_mul x y
@@ -261,6 +326,10 @@ let rec statements s body =
     match st.r with
     | R_slow e -> ignore (scalar s e)
     | R_uniform (n, e) -> set n (scalar s e)
+    | R_pure (n, Sc SUint, {v = ECall ("bitmask", masks); _}, _) ->
+        if s.lanes * List.length masks > 32 then
+          reject loc "bitmask returns at most 32 lanes";
+        set n (emit s loc Gpr Bits (List.map (rack s false) masks))
     | R_pure (n, (Rack el | Mask el), e, fused) ->
         if rack_size loc el <> s.item_size then
           reject loc "native view runs use a single element width";
@@ -274,10 +343,10 @@ let rec statements s body =
     | R_load (n, elem, base, idx, checked) ->
         if rack_size loc elem <> s.item_size then
           reject loc "view load changes element width";
-        let src = address s base idx checked s.lanes in
+        let src = address s base idx checked s.lanes s.item_size in
         set n (emit s loc Simd (Load src) [])
     | R_store (base, idx, n, checked) ->
-        let dst = address s base idx checked s.lanes in
+        let dst = address s base idx checked s.lanes s.item_size in
         issue s loc Simd (Store dst) [lookup n]
     | R_location (n, _, initial) | R_set (n, initial) ->
         set n (lookup initial)
@@ -314,31 +383,51 @@ and loop s loc name first upto by body =
       let v = emit s loc Simd Copy [get s loc n] in
       bind s n v;
       match v with Id id -> Some (n, id) | _ -> assert false) in
-  let inner = {s with counter = Some (name, last);
+  let inner = {s with
+    counter = Some {name; first = start; by = stride; last};
+    outer = if s.hoist then Some s else None;
     values = Hashtbl.copy s.values; code = []} in
   bind inner name (Argument "r10");
-  let first_id = !(s.next) in
   statements inner body;
+  let local = Hashtbl.create 64 in
+  List.iter (fun i -> Hashtbl.replace local i.id ()) inner.code;
   let carried = List.map (fun (n, id) ->
     id, get inner loc n) headers in
   let inputs = List.concat_map (fun i -> i.args) inner.code
     @ List.map (fun (_, id) -> Id id) headers
     @ List.map snd carried @ [limit]
-    |> List.filter (function Id id -> id < first_id | _ -> false)
+    |> List.filter (function
+         | Id id -> not (Hashtbl.mem local id) | _ -> false)
     |> List.sort_uniq compare in
+  let addresses = List.concat_map (fun i ->
+    (match i.op with Load a | Store a -> [a] | _ -> [])
+    @ List.filter_map (function Memory a -> Some a | _ -> None) i.args)
+    inner.code in
+  let moving = List.filter (fun a -> a.step > 0) addresses in
+  List.iter (fun a ->
+    if List.exists (fun b ->
+      b.pointer = a.pointer && b.step <> a.step) addresses then
+      reject loc "every index into a view has to be divided alike";
+    Hashtbl.replace s.moved a.pointer ()) moving;
   let op = Loop {start; stride; limit;
+    steps = List.map (fun a -> a.pointer, a.step) moving
+      |> List.sort_uniq compare;
     body = List.rev inner.code; carried} in
   issue s loc Gpr op inputs
 
-let select ~profile (run : run) =
-  let item_size = List.find_map (function
+let select ~profile ~hoist (run : run) =
+  (* Racks have one element width in a run. A 32-bit view beside
+     narrower ones takes scalar loads and stores. *)
+  let item_size = List.filter_map (function
     | Run_view (_, elem, _) -> Some (rack_size run.run_loc elem)
-    | _ -> None) run.run_params |> Option.get in
-  if item_size = 2 && profile = Target.X86_avx512 then
-    reject run.run_loc "AVX-512F has no 16-bit integer arithmetic";
+    | _ -> None) run.run_params |> List.fold_left min 4 in
+  if item_size < 4 && profile = Target.X86_avx512 then
+    reject run.run_loc "AVX-512F has no %d-bit integer arithmetic"
+      (item_size * 8);
   let lanes = (Target.info profile).f32_lanes * 4 / item_size in
-  let s = {lanes; item_size;
+  let s = {lanes; item_size; hoist;
     views = Hashtbl.create 4; values = Hashtbl.create 32;
+    moved = Hashtbl.create 4; splats = Hashtbl.create 8; outer = None;
     counter = None; next = ref 0; code = []} in
   let next = ref 0 in
   let argument () =
@@ -350,11 +439,13 @@ let select ~profile (run : run) =
     r in
   List.iter (function
     | Run_uniform (n, elem) ->
-        word run.run_loc elem;
+        ignore (rack_size run.run_loc elem);
         bind s n (Argument (argument ()))
     | Run_view (n, elem, _) ->
-        if rack_size run.run_loc elem <> item_size then
-          reject run.run_loc "native view runs use a single element width";
+        let size = rack_size run.run_loc elem in
+        if size <> item_size && size <> 4 then
+          reject run.run_loc
+            "racks use a single element width in a native view run";
         let ptr = argument () in
         Hashtbl.add s.views n (ptr, argument ())
     | _ -> reject run.run_loc "expected a view or uniform argument"

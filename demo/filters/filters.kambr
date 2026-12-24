@@ -1,0 +1,41 @@
+~~ One bit for each element of a column, and what's left when
+~~ several of those are combined. Element i is bit i % 32 of
+~~ word i / 32. Every count is a multiple of 64 elements.
+
+run match_words(
+  column: []u16, <within: u16>, <value: u16>, bits: mut []u32
+):
+  let <n: i32> = slow { count(column) }
+  for <i: i32> from <0> up to <n> by <64>:
+    repeat <k: i32> from <0> up to <2>:
+      let low = bit_and(column[unchecked <i> + <k> * <32>], <within>) = <value>
+      let high = bit_and(column[unchecked <i> + (<k> * <32> + <16>)], <within>) = <value>
+      let <word: u32> = bitmask(low, high)
+      slow { bits[unchecked i / 32 + k] <- word }
+
+run match_bytes(
+  column: []u8, <within: u8>, <value: u8>, bits: mut []u32
+):
+  let <n: i32> = slow { count(column) }
+  for <i: i32> from <0> up to <n> by <64>:
+    repeat <k: i32> from <0> up to <2>:
+      let found = bit_and(column[unchecked <i> + <k> * <32>], <within>) = <value>
+      let <word: u32> = bitmask(found)
+      slow { bits[unchecked i / 32 + k] <- word }
+
+run keep(bits: mut []u32, other: []u32):
+  let <n: i32> = slow { count(bits) }
+  for <i: i32> from <0> up to <n> by <8>:
+    bits[unchecked <i>] <- bit_and(bits[unchecked <i>], other[unchecked <i>])
+
+slow list(bits: []u64, out: mut []u32) -> i32:
+  n: i64 := 0
+  base: u32 := 0
+  for w from 0 up to count(bits):
+    word: u64 := bits[unchecked w]
+    while word != 0:
+      out[unchecked n] <- wrap_add(base, wrap(u32, count_trailing_zeros(word)))
+      word <- bit_and(word, wrap_sub(word, 1))
+      n <- wrap_add(n, 1)
+    base <- wrap_add(base, 64)
+  return wrap(i32, n)
