@@ -1,8 +1,9 @@
 # [![Kambr, an eight-toothed comb and a longship under the aurora](.github/kambr.svg)](https://kambr-lang.org/)
 
 **Kambr** is a language and compiler that does for speed what Rust does for
-safety. It guarantees that vector operations compile to SIMD instructions or
-the build fails. You mark scalar code with
+safety. Vector operations compile without scalar fallback or the build fails.
+That covers both SIMD instructions and specialised instructions such as
+SHA-NI. You mark scalar code with
 [`slow`](docs/spec/08_slow_tier.md#slow-blocks).
 
 [Try Kambr in your browser](https://kambr-lang.org/docs/playground/) or
